@@ -1,0 +1,108 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mes.local/ai/contracts/hydration.grant.schema.json",
+  "title": "ai.hydrationGrant",
+  "description": "TNET hydration grant request envelope. Envelope fields (schemaVersion / idempotencyKey / payload) are frozen by u21-core.1.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "idempotencyKey", "payload"],
+  "properties": {
+    "schemaVersion": {
+      "description": "Contract envelope version, frozen by u21-core.1.",
+      "const": "u21-core.1"
+    },
+    "idempotencyKey": {
+      "description": "Client supplied idempotency key. Replaying the same key must return the same result and must not create a second grant.",
+      "type": "string",
+      "minLength": 8,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9._:-]+$"
+    },
+    "payload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["grantId", "tenantId", "agentId", "scopes", "ttlSeconds", "requestedAt"],
+      "properties": {
+        "grantId": {
+          "description": "Stable identifier of the grant being created.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9._:-]+$"
+        },
+        "tenantId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[A-Za-z0-9._:-]+$"
+        },
+        "agentId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9._:-]+$"
+        },
+        "principalId": {
+          "description": "Optional acting principal on whose behalf the agent runs.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "scopes": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 16,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "ai:query",
+              "ai:draft",
+              "hydration:read",
+              "hydration:write",
+              "tnet:read",
+              "tnet:write"
+            ]
+          }
+        },
+        "ttlSeconds": {
+          "type": "integer",
+          "minimum": 60,
+          "maximum": 86400
+        },
+        "requestedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "metadata": {
+          "type": "object",
+          "maxProperties": 32,
+          "additionalProperties": {
+            "type": "string",
+            "maxLength": 256
+          }
+        }
+      }
+    }
+  },
+  "examples": [
+    {
+      "schemaVersion": "u21-core.1",
+      "idempotencyKey": "grant-01hzx-0001",
+      "payload": {
+        "grantId": "grant-01hzx",
+        "tenantId": "tenant-acme",
+        "agentId": "agent-planner",
+        "pricipalId": null,
+        "scopes": ["ai:query", "hydration:read"],
+        "ttlSeconds": 3600,
+        "requestedAt": "2025-01-01T00:00:00Z",
+        "reason": "nightly planning job"
+      }
+    }
+  ]
+}

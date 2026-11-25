@@ -1,0 +1,133 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mes.local/ai/contracts/ai.draft.schema.json",
+  "title": "ai.draft",
+  "description": "AI draft generation request envelope. Envelope fields (schemaVersion / idempotencyKey / payload) are frozen by u21-core.1.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "idempotencyKey", "payload"],
+  "properties": {
+    "schemaVersion": {
+      "description": "Contract envelope version, frozen by u21-core.1.",
+      "const": "u21-core.1"
+    },
+    "idempotencyKey": {
+      "description": "Client supplied idempotency key. A replay must return the previously produced draft instead of generating a new one.",
+      "type": "string",
+      "minLength": 8,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9._:-]+$"
+    },
+    "payload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["draftId", "tenantId", "draftType", "prompt", "requestedAt"],
+      "properties": {
+        "draftId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9._:-]+$"
+        },
+        "tenantId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[A-Za-z0-9._:-]+$"
+        },
+        "agentId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "draftType": {
+          "enum": [
+            "work_order_note",
+            "quality_report",
+            "shift_handover",
+            "incident_summary",
+            "sop_step"
+          ]
+        },
+        "prompt": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32000
+        },
+        "tone": {
+          "enum": ["neutral", "formal", "concise"],
+          "default": "neutral"
+        },
+        "outputFormat": {
+          "enum": ["markdown", "plain_text", "json"],
+          "default": "markdown"
+        },
+        "locale": {
+          "type": "string",
+          "pattern": "^[a-z]{2}(-[A-Z]{2})?$",
+          "default": "zh-CN"
+        },
+        "maxTokens": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 8192,
+          "default": 1024
+        },
+        "temperature": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 2,
+          "default": 0.3
+        },
+        "references": {
+          "description": "References to hydrated TNET entities the draft must stay consistent with.",
+          "type": "array",
+          "maxItems": 32,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind", "id"],
+            "properties": {
+              "kind": {
+                "enum": ["order", "workcenter", "material", "document", "trace"]
+              },
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              },
+              "version": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              }
+            }
+          }
+        },
+        "requestedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    }
+  },
+  "examples": [
+    {
+      "schemaVersion": "u21-core.1",
+      "idempotencyKey": "draft-01ja0-0001",
+      "payload": {
+        "draftId": "draft-01ja0",
+        "tenantId": "tenant-acme",
+        "draftType": "shift_handover",
+        "prompt": "summarise the night shift for line 3",
+        "tone": "concise",
+        "outputFormat": "markdown",
+        "locale": "zh-CN",
+        "maxTokens": 768,
+        "temperature": 0.3,
+        "references": [{ "kind": "workcenter", "id": "wc-003" }],
+        "requestedAt": "2025-01-01T03:00:00Z"
+      }
+    }
+  ]
+}

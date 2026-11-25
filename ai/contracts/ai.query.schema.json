@@ -1,0 +1,125 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mes.local/ai/contracts/ai.query.schema.json",
+  "title": "ai.query",
+  "description": "AI query request envelope. Envelope fields (schemaVersion / idempotencyKey / payload) are frozen by u21-core.1.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "idempotencyKey", "payload"],
+  "properties": {
+    "schemaVersion": {
+      "description": "Contract envelope version, frozen by u21-core.1.",
+      "const": "u21-core.1"
+    },
+    "idempotencyKey": {
+      "description": "Client supplied idempotency key. A replay must return the cached result instead of issuing a second model call.",
+      "type": "string",
+      "minLength": 8,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9._:-]+$"
+    },
+    "payload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["queryId", "tenantId", "prompt", "requestedAt"],
+      "properties": {
+        "queryId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9._:-]+$"
+        },
+        "tenantId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[A-Za-z0-9._:-]+$"
+        },
+        "agentId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "prompt": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32000
+        },
+        "model": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "default": "default"
+        },
+        "locale": {
+          "type": "string",
+          "pattern": "^[a-z]{2}(-[A-Z]{2})?$",
+          "default": "zh-CN"
+        },
+        "maxTokens": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 8192,
+          "default": 1024
+        },
+        "temperature": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 2,
+          "default": 0.2
+        },
+        "stream": {
+          "type": "boolean",
+          "default": false
+        },
+        "contextRefs": {
+          "description": "Opaque references to context already hydrated into the TNET surface.",
+          "type": "array",
+          "maxItems": 32,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind", "id"],
+            "properties": {
+              "kind": {
+                "enum": ["order", "workcenter", "material", "document", "trace"]
+              },
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              },
+              "version": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              }
+            }
+          }
+        },
+        "requestedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    }
+  },
+  "examples": [
+    {
+      "schemaVersion": "u21-core.1",
+      "idempotencyKey": "query-01hzz-0001",
+      "payload": {
+        "queryId": "query-01hzz",
+        "tenantId": "tenant-acme",
+        "prompt": "which work orders are at risk today?",
+        "model": "default",
+        "locale": "zh-CN",
+        "maxTokens": 512,
+        "temperature": 0.2,
+        "stream": false,
+        "contextRefs": [{ "kind": "workcenter", "id": "wc-001" }],
+        "requestedAt": "2025-01-01T02:00:00Z"
+      }
+    }
+  ]
+}

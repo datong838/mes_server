@@ -1,0 +1,91 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mes.local/ai/contracts/hydration.revoke.schema.json",
+  "title": "ai.hydrationRevoke",
+  "description": "TNET hydration revoke request envelope. Envelope fields (schemaVersion / idempotencyKey / payload) are frozen by u21-core.1.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "idempotencyKey", "payload"],
+  "properties": {
+    "schemaVersion": {
+      "description": "Contract envelope version, frozen by u21-core.1.",
+      "const": "u21-core.1"
+    },
+    "idempotencyKey": {
+      "description": "Client supplied idempotency key. Replaying the same key must return the same result and must not revoke twice.",
+      "type": "string",
+      "minLength": 8,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9._:-]+$"
+    },
+    "payload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["revokeId", "tenantId", "grantId", "reason", "requestedAt"],
+      "properties": {
+        "revokeId": {
+          "description": "Stable identifier of this revoke operation.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9._:-]+$"
+        },
+        "tenantId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[A-Za-z0-9._:-]+$"
+        },
+        "grantId": {
+          "description": "Identifier of the grant being revoked.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9._:-]+$"
+        },
+        "agentId": {
+          "description": "Optional expected owner of the grant; when present the revoke fails with a conflict if it does not match.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "requestedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "cascade": {
+          "description": "When true, derived sub-grants of the target grant are revoked as well.",
+          "type": "boolean",
+          "default": false
+        },
+        "metadata": {
+          "type": "object",
+          "maxProperties": 32,
+          "additionalProperties": {
+            "type": "string",
+            "maxLength": 256
+          }
+        }
+      }
+    }
+  },
+  "examples": [
+    {
+      "schemaVersion": "u21-core.1",
+      "idempotencyKey": "revoke-01hzy-0001",
+      "payload": {
+        "revokeId": "revoke-01hzy",
+        "tenantId": "tenant-acme",
+        "grantId": "grant-01hzx",
+        "reason": "job finished",
+        "requestedAt": "2025-01-01T01:00:00Z",
+        "cascade": true
+      }
+    }
+  ]
+}
