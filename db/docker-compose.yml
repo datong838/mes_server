@@ -1,19 +1,58 @@
-# 云端本地依赖：只在 cloud/ 下运行，端机器不需要 Docker
+# ============================================================================
+# MES 本地/CI 数据库编排（S4.pg / 模块 TNET / 域 infra）
+# 镜像固定 postgres:18，初始化脚本来自 ./migrations/0001_init.sql
+# 说明：postgres:18 官方镜像的 VOLUME 为 /var/lib/postgresql，PGDATA 默认
+#       /var/lib/postgresql/18/docker，此处显式声明以便数据卷可持久化复用。
+# ============================================================================
+name: mrpmes-db
+
 services:
   postgres:
     image: postgres:18
-    container_name: mrpmes-pg18
+    container_name: mrpmes-postgres
+    restart: unless-stopped
     environment:
-      POSTGRES_USER: mrpmes
-      POSTGRES_PASSWORD: mrpmes_dev
-      POSTGRES_DB: mrpmes
-    ports: ["5433:5432"]
+      POSTGRES_USER: ${POSTGRES_USER:-mes}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-mes_dev_pwd}
+      POSTGRES_DB: ${POSTGRES_DB:-mes}
+      POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=C"
+      PGDATA: /var/lib/postgresql/18/docker
+      TZ: ${TZ:-Asia/Shanghai}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    command:
+      - postgres
+      - -c
+      - max_connections=200
+      - -c
+      - shared_buffers=512MB
+      - -c
+      - timezone=Asia/Shanghai
+      - -c
+      - log_min_duration_statement=500
+      - -c
+      - jit=off
     volumes:
-      - pgdata:/var/lib/postgresql/data
-      - ./migrations:/docker-entrypoint-initdb.d:ro
+      - pgdata:/var/lib/postgresql
+      # 仅在数据目录为空（首次初始化）时执行，构建 15 张起步表
+      - ./migrations/0001_init.sql:/docker-entrypoint-initdb.d/0001_init.sql:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U mrpmes -d mrpmes"]
+      test:
+        [
+          "CMD-SHELL",
+          "pg_isready -h 127.0.0.1 -p 5432 -U ${POSTGRES_USER:-mes} -d ${POSTGRES_DB:-mes}",
+        ]
       interval: 5s
-      retries: 10
+      timeout: 5s
+      retries: 20
+      start_period: 20s
+    stop_grace_period: 30s
+    deploy:
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: 2g
+
 volumes:
   pgdata:
+    name: mrpmes-pgdata
