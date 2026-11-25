@@ -1,0 +1,7 @@
+{
+  "name": "@mrpmes/contracts",
+  "version": "0.1.0",
+  "private": true,
+  "main": "INDEX.json",
+  "description": "605 契约 / 1181 schema，云端产出、端按版本消费"
+}

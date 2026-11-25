@@ -1,0 +1,1 @@
+{"type": "object", "additionalProperties": false, "properties": {"runId": {"type": "string", "format": "uuid"}, "includeArchivedBodies": {"type": "boolean"}}, "required": ["runId", "includeArchivedBodies"], "$schema": "https://json-schema.org/draft/2020-12/schema", "$id": "urn:mrpmes:u21:native-evaluation.1:ruleEvaluation.run.get.request.schema.json"}

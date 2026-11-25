@@ -1,0 +1,19 @@
+# 云端本地依赖：只在 cloud/ 下运行，端机器不需要 Docker
+services:
+  postgres:
+    image: postgres:18
+    container_name: mrpmes-pg18
+    environment:
+      POSTGRES_USER: mrpmes
+      POSTGRES_PASSWORD: mrpmes_dev
+      POSTGRES_DB: mrpmes
+    ports: ["5433:5432"]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./migrations:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mrpmes -d mrpmes"]
+      interval: 5s
+      retries: 10
+volumes:
+  pgdata:

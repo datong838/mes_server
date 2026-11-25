@@ -1,0 +1,1 @@
+{"type": "object", "additionalProperties": false, "properties": {"formulaRevisionId": {"type": "string", "format": "uuid"}, "includeContent": {"type": "boolean"}}, "required": ["formulaRevisionId", "includeContent"], "$schema": "https://json-schema.org/draft/2020-12/schema", "$id": "urn:mrpmes:u21:formula299:formula.revision.get.request.schema.json"}

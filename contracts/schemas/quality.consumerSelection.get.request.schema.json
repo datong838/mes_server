@@ -1,0 +1,1 @@
+{"type": "object", "additionalProperties": false, "properties": {"draftId": {"type": "string", "format": "uuid"}, "includeIntent": {"type": "boolean"}}, "required": ["draftId", "includeIntent"], "$schema": "https://json-schema.org/draft/2020-12/schema", "$id": "urn:mrpmes:u21:quality-selection-prepare:quality.consumerSelection.get.request.schema.json"}

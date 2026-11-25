@@ -1,0 +1,1 @@
+{"type": "object", "additionalProperties": false, "properties": {"inputSetId": {"type": "string", "format": "uuid"}, "includeSummary": {"type": "boolean"}}, "required": ["inputSetId", "includeSummary"], "$schema": "https://json-schema.org/draft/2020-12/schema", "$id": "urn:mrpmes:u21:import-provenance:importNormalizationCapture.get.request.schema.json"}

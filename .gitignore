@@ -1,0 +1,9 @@
+node_modules/
+dist/
+*.tsbuildinfo
+.env
+.env.local
+coverage/
+.DS_Store
+# 本地数据库实例数据（PG 数据目录不入库）
+db/pgdata/
