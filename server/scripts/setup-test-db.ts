@@ -18,6 +18,8 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const DB = join(HERE, '..', 'db');
 
 const TEST_DB = process.env.MES_TEST_DB_NAME ?? 'mes_shard_01_test';
+/** 固定测试租户（唯一一个），与生产租户 id 不同，避免误触生产数据。 */
+export const TEST_TENANT_ID = '22222222-2222-4222-8222-222222222222';
 
 async function main(): Promise<void> {
   if (!TEST_DB.endsWith('_test')) {
@@ -32,9 +34,22 @@ async function main(): Promise<void> {
     const test = await connect(shardUrl(u.hostname, Number(u.port || 5432), TEST_DB));
     try {
       await ensureLedger(test);
+      // 控制面表也建在测试库里：分片解析（sr-01）要查 shard_control，
+      // 若连生产控制面跑测试就是往生产写测试数据。
+      const ctl = await applyDir(test, join(DB, 'control'), 'control');
       const a = await applyDir(test, join(DB, 'shard'), 'shard');
       const b = await applyDir(test, join(DB, 'migrations'), 'migrations');
-      console.log(`测试库结构：shard ${a} + migrations ${b} 个新版本`);
+      console.log(`测试库结构：control ${ctl} + shard ${a} + migrations ${b} 个新版本`);
+
+      // 固定测试租户：records_data.tenant_id 有外键，没有租户则任何写入都失败。
+      // 只建这一个（生产也只有旭德铝制品一个租户，不造多租户模型）。
+      await test.query(
+        `insert into auth.tenant (tenant_id, name, status)
+         values ($1, '测试租户', 'active')
+         on conflict (tenant_id) do update set status = 'active'`,
+        [TEST_TENANT_ID],
+      );
+      console.log(`测试租户：${TEST_TENANT_ID}`);
     } finally {
       await test.end();
     }
