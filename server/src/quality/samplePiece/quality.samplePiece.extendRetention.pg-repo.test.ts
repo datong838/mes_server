@@ -80,7 +80,7 @@ describe('extendRetention pg-repo（真库）', () => {
 
     // 真实流程：先读（版本由行派生），再用读到的版本做 CAS
     const before = await repo.getPieceControl('P-1');
-    expect(before?.version).toBe('1');
+    expect(before?.version).toBe('7'); // 业务版本来自 doc，不是行计数器
 
     const updated = await repo.casPieceControl('P-1', before!.version, {
       retentionUntil: '2025-12-31T00:00:00.000000Z',
@@ -88,7 +88,7 @@ describe('extendRetention pg-repo（真库）', () => {
     });
 
     expect(updated).toBeDefined();
-    expect(updated?.version).toBe('2');
+    expect(updated?.version).toBe('8');
     expect(updated?.retentionUntil).toBe('2025-12-31T00:00:00.000000Z');
 
     // 关键：dispose 的字段没有被抹掉
@@ -105,12 +105,12 @@ describe('extendRetention pg-repo（真库）', () => {
       id: 'P-2', pieceId: 'PIECE-2', version: '3',
     } as unknown as PieceControlRecord);
 
-    // 读到版本 1
+    // 读到业务版本 3
     const before = await repo.getPieceControl('P-2');
-    expect(before?.version).toBe('1');
+    expect(before?.version).toBe('3');
 
-    // 模拟并发写：别的路径把行版本推到 2
-    await store.put('pieceControl', 'P-2', { ...(before as unknown as Record<string, unknown>) });
+    // 模拟并发写：别的路径把业务版本推到 4
+    await store.put('pieceControl', 'P-2', { ...(before as unknown as Record<string, unknown>), version: '4' });
 
     const out = await repo.casPieceControl('P-2', before!.version, {
       retentionUntil: '2026-01-01T00:00:00.000000Z',
@@ -119,7 +119,7 @@ describe('extendRetention pg-repo（真库）', () => {
     expect(out).toBeUndefined();
 
     const after = await store.get<PieceControlRecord>('pieceControl', 'P-2');
-    expect(after?.version).toBe(2);
+    expect(after?.doc.version).toBe('4');
   });
 
   it('casApprovalBinding：保留 status 与 commandCode（另一个 api 的视角）', async () => {
@@ -131,11 +131,11 @@ describe('extendRetention pg-repo（真库）', () => {
     } as unknown as ApprovalBindingRecord & { commandCode?: string });
 
     const before = await repo.getApprovalBinding('AB-1');
-    expect(before?.version).toBe('1');
+    expect(before?.version).toBe('3');
 
     const updated = await repo.casApprovalBinding('AB-1', before!.version, '2025-03-02T00:00:00.000000Z');
 
-    expect(updated?.version).toBe('2');
+    expect(updated?.version).toBe('4');
     expect(updated?.status).toBe('approved');
     expect((updated as unknown as Record<string, unknown>)['commandCode']).toBe('quality.samplePiece.dispose');
   });

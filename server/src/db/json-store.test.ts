@@ -95,47 +95,52 @@ describe('JsonStore（真库）', () => {
     await expect(s.insert(KIND, 'k1', { id: 'k1' })).rejects.toMatchObject({ code: 'RECORD_ALREADY_EXISTS' });
   });
 
-  it('cas 版本匹配 → 推进；版本不匹配 → undefined 且数据不动', async () => {
+  it('patch 版本匹配 → 写回；版本不匹配 → undefined 且数据不动', async () => {
     const s = storeFor(TENANT_ID);
-    await s.put(KIND, 'k1', { id: 'k1', n: 1 });
+    await s.put(KIND, 'k1', { id: 'k1', n: 1, version: '7' });
 
-    const ok = await s.cas(KIND, 'k1', 1, { id: 'k1', n: 2 });
-    expect(ok).toBe(2);
+    const ok = await s.patch<{ n: number; version: string }>(KIND, 'k1', '7', (cur) => ({
+      ...cur, n: 2, version: '8',
+    }));
+    expect(ok).toEqual({ id: 'k1', n: 2, version: '8' });
 
-    const stale = await s.cas(KIND, 'k1', 1, { id: 'k1', n: 999 });
+    const stale = await s.patch<{ n: number; version: string }>(KIND, 'k1', '7', (cur) => ({
+      ...cur, n: 999, version: '99',
+    }));
     expect(stale).toBeUndefined();
 
-    const got = await s.get<{ n: number }>(KIND, 'k1');
-    expect(got?.doc).toEqual({ id: 'k1', n: 2 });
-    expect(got?.version).toBe(2);
+    const got = await s.get<{ n: number; version: string }>(KIND, 'k1');
+    expect(got?.doc).toEqual({ id: 'k1', n: 2, version: '8' });
+    expect(got?.version).toBe(2); // 行版本（内部修订号）
   });
 
-  it('两个并发 cas 抢同一个版本：只有一个成功（不静默双写）', async () => {
+  it('两个并发 patch 抢同一个业务版本：只有一个成功（不静默双写）', async () => {
     const s = storeFor(TENANT_ID);
-    await s.put(KIND, 'race', { id: 'race', winner: '' });
+    await s.put(KIND, 'race', { id: 'race', winner: '', version: '1' });
 
     const [a, b] = await Promise.all([
-      s.cas(KIND, 'race', 1, { id: 'race', winner: 'A' }),
-      s.cas(KIND, 'race', 1, { id: 'race', winner: 'B' }),
+      s.patch<{ winner: string; version: string }>(KIND, 'race', '1', (c) => ({ ...c, winner: 'A', version: '2' })),
+      s.patch<{ winner: string; version: string }>(KIND, 'race', '1', (c) => ({ ...c, winner: 'B', version: '2' })),
     ]);
 
     const okCount = [a, b].filter((x) => x !== undefined).length;
     expect(okCount).toBe(1);
-    const got = await s.get<{ winner: string }>(KIND, 'race');
-    expect(got?.version).toBe(2);
+    const got = await s.get<{ winner: string; version: string }>(KIND, 'race');
+    expect(got?.doc.version).toBe('2');
     expect(['A', 'B']).toContain(got?.doc.winner);
   });
 
   it('patch：读-打补丁-写回，且不丢其它字段（K2 的正确写法）', async () => {
     const s = storeFor(TENANT_ID);
     // 模拟另一个 api 先写了 retiredAt
-    await s.put(KIND, 'mold-1', { id: 'mold-1', status: 'UNQUALIFIED', retiredAt: '2025-01-01', version: 'x' });
+    await s.put(KIND, 'mold-1', { id: 'mold-1', status: 'UNQUALIFIED', retiredAt: '2025-01-01', version: '3' });
 
-    const out = await s.patch<Record<string, unknown>>(KIND, 'mold-1', 1, (cur) => ({
+    const out = await s.patch<Record<string, unknown>>(KIND, 'mold-1', '3', (cur) => ({
       ...cur,
       status: 'QUALIFIED', // 只改自己的字段
+      version: '4',
     }));
-    expect(out?.version).toBe(2);
+    expect(out?.['version']).toBe('4');
 
     const got = await s.get<Record<string, unknown>>(KIND, 'mold-1');
     expect(got?.doc['status']).toBe('QUALIFIED');
@@ -144,10 +149,10 @@ describe('JsonStore（真库）', () => {
 
   it('patch 版本不匹配 → undefined，不产生半更新', async () => {
     const s = storeFor(TENANT_ID);
-    await s.put(KIND, 'k1', { id: 'k1', a: 1 });
-    await s.put(KIND, 'k1', { id: 'k1', a: 2 }); // 版本到 2
+    await s.put(KIND, 'k1', { id: 'k1', a: 1, version: '1' });
+    await s.put(KIND, 'k1', { id: 'k1', a: 2, version: '2' }); // 业务版本到 2
 
-    const out = await s.patch<{ a: number }>(KIND, 'k1', 1, (cur) => ({ ...cur, a: 3 }));
+    const out = await s.patch<{ a: number; version: string }>(KIND, 'k1', '1', (cur) => ({ ...cur, a: 3, version: '9' }));
     expect(out).toBeUndefined();
     expect((await s.get<{ a: number }>(KIND, 'k1'))?.doc.a).toBe(2);
   });
