@@ -1,12 +1,12 @@
 {
   "generated_by": "scripts/gen-entity-kind-map.ts",
-  "generated_at": "2026-11-29T08:00:46.100Z",
+  "generated_at": "2026-11-29T09:40:15.641Z",
   "summary": {
     "apis": 43,
-    "methods": 169,
-    "entities": 88,
-    "shared_entities": 14,
-    "unknown_methods": 3
+    "methods": 186,
+    "entities": 94,
+    "shared_entities": 17,
+    "unknown_methods": 1
   },
   "shared": [
     {
@@ -129,6 +129,7 @@
         "rule.energyMeter.createDraft",
         "rule.partitionCapacity.createDraft",
         "rule.retireFuture",
+        "rule.simulateDraft",
         "rule.submitDraft"
       ],
       "uses": [
@@ -163,6 +164,16 @@
           "access": "write"
         },
         {
+          "apiId": "rule.simulateDraft",
+          "method": "get",
+          "access": "read"
+        },
+        {
+          "apiId": "rule.simulateDraft",
+          "method": "set",
+          "access": "write"
+        },
+        {
           "apiId": "rule.submitDraft",
           "method": "getIdempotencyRecord",
           "access": "read"
@@ -177,11 +188,22 @@
     {
       "entity": "mold.mold",
       "apis": [
+        "mold.approveMaintenanceRequest",
         "mold.createMaintenanceRequest",
         "mold.restoreQualified",
         "mold.retire"
       ],
       "uses": [
+        {
+          "apiId": "mold.approveMaintenanceRequest",
+          "method": "getMold",
+          "access": "read"
+        },
+        {
+          "apiId": "mold.approveMaintenanceRequest",
+          "method": "saveMold",
+          "access": "write"
+        },
         {
           "apiId": "mold.createMaintenanceRequest",
           "method": "findById",
@@ -299,6 +321,64 @@
           "apiId": "master.team.createDraft",
           "method": "persistDraft",
           "access": "probe"
+        }
+      ]
+    },
+    {
+      "entity": "mold.idempotency",
+      "apis": [
+        "mold.approveMaintenanceRequest",
+        "mold.restoreQualified"
+      ],
+      "uses": [
+        {
+          "apiId": "mold.approveMaintenanceRequest",
+          "method": "get",
+          "access": "read"
+        },
+        {
+          "apiId": "mold.approveMaintenanceRequest",
+          "method": "set",
+          "access": "write"
+        },
+        {
+          "apiId": "mold.restoreQualified",
+          "method": "findIdempotency",
+          "access": "read"
+        },
+        {
+          "apiId": "mold.restoreQualified",
+          "method": "saveIdempotency",
+          "access": "write"
+        }
+      ]
+    },
+    {
+      "entity": "production.command",
+      "apis": [
+        "production.releaseOrder",
+        "production.report.createDraft"
+      ],
+      "uses": [
+        {
+          "apiId": "production.releaseOrder",
+          "method": "get",
+          "access": "read"
+        },
+        {
+          "apiId": "production.releaseOrder",
+          "method": "set",
+          "access": "write"
+        },
+        {
+          "apiId": "production.report.createDraft",
+          "method": "findCommand",
+          "access": "read"
+        },
+        {
+          "apiId": "production.report.createDraft",
+          "method": "saveCommand",
+          "access": "write"
         }
       ]
     },
@@ -428,6 +508,11 @@
           "apiId": "rule.partitionCapacity.createDraft",
           "method": "getDefinition",
           "access": "read"
+        },
+        {
+          "apiId": "rule.partitionCapacity.createDraft",
+          "method": "compareAndSwapVersion",
+          "access": "probe"
         }
       ]
     },
@@ -459,6 +544,25 @@
           "access": "read"
         }
       ]
+    },
+    {
+      "entity": "rule.ruleRevision",
+      "apis": [
+        "rule.sharedAllocation.createDraft",
+        "rule.simulateDraft"
+      ],
+      "uses": [
+        {
+          "apiId": "rule.sharedAllocation.createDraft",
+          "method": "saveRuleRevision",
+          "access": "write"
+        },
+        {
+          "apiId": "rule.simulateDraft",
+          "method": "get",
+          "access": "read"
+        }
+      ]
     }
   ],
   "unknown": [
@@ -471,26 +575,6 @@
       "basis": "unknown",
       "keyParam": "revisionId:string",
       "returns": "Promise<boolean>"
-    },
-    {
-      "apiId": "rule.partitionCapacity.createDraft",
-      "iface": "CreateDraftRepo",
-      "method": "compareAndSwapVersion",
-      "access": "probe",
-      "entity": "?",
-      "basis": "unknown",
-      "keyParam": "id:string",
-      "returns": "Promise<boolean>"
-    },
-    {
-      "apiId": "transport.route.createDraft",
-      "iface": "CreateDraftRepository",
-      "method": "save",
-      "access": "write",
-      "entity": "?",
-      "basis": "unknown",
-      "keyParam": "idempotencyKey:string",
-      "returns": "Promise<void>"
     }
   ],
   "by_entity": {
@@ -675,6 +759,77 @@
         "access": "write"
       }
     ],
+    "mold.idempotency": [
+      {
+        "apiId": "mold.approveMaintenanceRequest",
+        "method": "get",
+        "access": "read"
+      },
+      {
+        "apiId": "mold.approveMaintenanceRequest",
+        "method": "set",
+        "access": "write"
+      },
+      {
+        "apiId": "mold.restoreQualified",
+        "method": "findIdempotency",
+        "access": "read"
+      },
+      {
+        "apiId": "mold.restoreQualified",
+        "method": "saveIdempotency",
+        "access": "write"
+      }
+    ],
+    "mold.mold": [
+      {
+        "apiId": "mold.approveMaintenanceRequest",
+        "method": "getMold",
+        "access": "read"
+      },
+      {
+        "apiId": "mold.approveMaintenanceRequest",
+        "method": "saveMold",
+        "access": "write"
+      },
+      {
+        "apiId": "mold.createMaintenanceRequest",
+        "method": "findById",
+        "access": "read"
+      },
+      {
+        "apiId": "mold.restoreQualified",
+        "method": "findMold",
+        "access": "read"
+      },
+      {
+        "apiId": "mold.restoreQualified",
+        "method": "saveMold",
+        "access": "write"
+      },
+      {
+        "apiId": "mold.retire",
+        "method": "findById",
+        "access": "read"
+      },
+      {
+        "apiId": "mold.retire",
+        "method": "save",
+        "access": "write"
+      }
+    ],
+    "mold.maintenanceRequest": [
+      {
+        "apiId": "mold.approveMaintenanceRequest",
+        "method": "getRequest",
+        "access": "read"
+      },
+      {
+        "apiId": "mold.approveMaintenanceRequest",
+        "method": "saveRequest",
+        "access": "write"
+      }
+    ],
     "mold.receipt": [
       {
         "apiId": "mold.completeMaintenance",
@@ -767,30 +922,31 @@
         "access": "probe"
       }
     ],
-    "mold.mold": [
+    "mold.transfer": [
       {
-        "apiId": "mold.createMaintenanceRequest",
-        "method": "findById",
+        "apiId": "mold.receiveCustodyTransfer",
+        "method": "getTransfer",
         "access": "read"
-      },
+      }
+    ],
+    "mold.receiveCustodyTransferResponse": [
       {
-        "apiId": "mold.restoreQualified",
-        "method": "findMold",
+        "apiId": "mold.receiveCustodyTransfer",
+        "method": "findReceipt",
         "access": "read"
-      },
+      }
+    ],
+    "mold.digestByTransferKey": [
       {
-        "apiId": "mold.restoreQualified",
-        "method": "saveMold",
-        "access": "write"
-      },
-      {
-        "apiId": "mold.retire",
-        "method": "findById",
+        "apiId": "mold.receiveCustodyTransfer",
+        "method": "findDigestByTransferKey",
         "access": "read"
-      },
+      }
+    ],
+    "mold.commitInput": [
       {
-        "apiId": "mold.retire",
-        "method": "save",
+        "apiId": "mold.receiveCustodyTransfer",
+        "method": "commit",
         "access": "write"
       }
     ],
@@ -803,18 +959,6 @@
       {
         "apiId": "mold.recordMaintenanceExpense",
         "method": "saveMaintenance",
-        "access": "write"
-      }
-    ],
-    "mold.idempotency": [
-      {
-        "apiId": "mold.restoreQualified",
-        "method": "findIdempotency",
-        "access": "read"
-      },
-      {
-        "apiId": "mold.restoreQualified",
-        "method": "saveIdempotency",
         "access": "write"
       }
     ],
@@ -836,6 +980,16 @@
       }
     ],
     "production.command": [
+      {
+        "apiId": "production.releaseOrder",
+        "method": "get",
+        "access": "read"
+      },
+      {
+        "apiId": "production.releaseOrder",
+        "method": "set",
+        "access": "write"
+      },
       {
         "apiId": "production.report.createDraft",
         "method": "findCommand",
@@ -902,6 +1056,18 @@
         "apiId": "quality.consumerSelection.get",
         "method": "findById",
         "access": "read"
+      }
+    ],
+    "quality.grant": [
+      {
+        "apiId": "quality.grantPieceRelease",
+        "method": "find",
+        "access": "read"
+      },
+      {
+        "apiId": "quality.grantPieceRelease",
+        "method": "save",
+        "access": "write"
       }
     ],
     "quality.attemptControl": [
@@ -1182,6 +1348,11 @@
         "apiId": "rule.partitionCapacity.createDraft",
         "method": "getDefinition",
         "access": "read"
+      },
+      {
+        "apiId": "rule.partitionCapacity.createDraft",
+        "method": "compareAndSwapVersion",
+        "access": "probe"
       }
     ],
     "rule.receipt": [
@@ -1278,6 +1449,16 @@
       {
         "apiId": "rule.retireFuture",
         "method": "saveIdempotency",
+        "access": "write"
+      },
+      {
+        "apiId": "rule.simulateDraft",
+        "method": "get",
+        "access": "read"
+      },
+      {
+        "apiId": "rule.simulateDraft",
+        "method": "set",
         "access": "write"
       },
       {
@@ -1420,6 +1601,11 @@
         "apiId": "rule.sharedAllocation.createDraft",
         "method": "saveRuleRevision",
         "access": "write"
+      },
+      {
+        "apiId": "rule.simulateDraft",
+        "method": "get",
+        "access": "read"
       }
     ],
     "rule.applySubmitDraftResult": [
@@ -1498,6 +1684,11 @@
         "apiId": "transport.route.createDraft",
         "method": "findByIdempotencyKey",
         "access": "read"
+      },
+      {
+        "apiId": "transport.route.createDraft",
+        "method": "save",
+        "access": "write"
       }
     ]
   },
@@ -1818,7 +2009,62 @@
       "apiId": "mold.approveMaintenanceRequest",
       "domain": "mold",
       "file": "src/mold/approveMaintenanceRequest/mold.approveMaintenanceRequest.handler.ts",
-      "methods": []
+      "methods": [
+        {
+          "iface": "ApproveIdempotencyStore",
+          "method": "get",
+          "access": "read",
+          "entity": "idempotency",
+          "basis": "return-type",
+          "keyParam": "key:string",
+          "returns": "Promise<IdempotencyEntry|undefined>"
+        },
+        {
+          "iface": "ApproveIdempotencyStore",
+          "method": "set",
+          "access": "write",
+          "entity": "idempotency",
+          "basis": "iface-name",
+          "keyParam": "key:string",
+          "returns": "Promise<void>"
+        },
+        {
+          "iface": "ApproveMoldStore",
+          "method": "getMold",
+          "access": "read",
+          "entity": "mold",
+          "basis": "return-type",
+          "keyParam": "id:string",
+          "returns": "Promise<MoldRecord|undefined>"
+        },
+        {
+          "iface": "ApproveMoldStore",
+          "method": "getRequest",
+          "access": "read",
+          "entity": "maintenanceRequest",
+          "basis": "return-type",
+          "keyParam": "id:string",
+          "returns": "Promise<MaintenanceRequestRecord|undefined>"
+        },
+        {
+          "iface": "ApproveMoldStore",
+          "method": "saveMold",
+          "access": "write",
+          "entity": "mold",
+          "basis": "param-type",
+          "keyParam": "record:MoldRecord",
+          "returns": "Promise<void>"
+        },
+        {
+          "iface": "ApproveMoldStore",
+          "method": "saveRequest",
+          "access": "write",
+          "entity": "maintenanceRequest",
+          "basis": "param-type",
+          "keyParam": "record:MaintenanceRequestRecord",
+          "returns": "Promise<void>"
+        }
+      ]
     },
     {
       "apiId": "mold.completeMaintenance",
@@ -1962,7 +2208,44 @@
       "apiId": "mold.receiveCustodyTransfer",
       "domain": "mold",
       "file": "src/mold/receiveCustodyTransfer/mold.receiveCustodyTransfer.handler.ts",
-      "methods": []
+      "methods": [
+        {
+          "iface": "MoldCustodyStore",
+          "method": "getTransfer",
+          "access": "read",
+          "entity": "transfer",
+          "basis": "return-type",
+          "keyParam": "transferId:string",
+          "returns": "Promise<TransferRecord|undefined>"
+        },
+        {
+          "iface": "MoldCustodyStore",
+          "method": "findReceipt",
+          "access": "read",
+          "entity": "receiveCustodyTransferResponse",
+          "basis": "return-type",
+          "keyParam": "requestDigest:string",
+          "returns": "Promise<ReceiveCustodyTransferResponse|undefined>"
+        },
+        {
+          "iface": "MoldCustodyStore",
+          "method": "findDigestByTransferKey",
+          "access": "read",
+          "entity": "digestByTransferKey",
+          "basis": "method-name",
+          "keyParam": "transferKey:string",
+          "returns": "Promise<string|undefined>"
+        },
+        {
+          "iface": "MoldCustodyStore",
+          "method": "commit",
+          "access": "write",
+          "entity": "commitInput",
+          "basis": "param-type",
+          "keyParam": "input:CommitInput",
+          "returns": "Promise<void>"
+        }
+      ]
     },
     {
       "apiId": "mold.recordMaintenanceExpense",
@@ -2124,7 +2407,26 @@
       "apiId": "production.releaseOrder",
       "domain": "production",
       "file": "src/production/releaseOrder/production.releaseOrder.handler.ts",
-      "methods": []
+      "methods": [
+        {
+          "iface": "ReleaseOrderStore",
+          "method": "get",
+          "access": "read",
+          "entity": "command",
+          "basis": "return-type",
+          "keyParam": "idempotencyKey:string",
+          "returns": "Promise<StoredCommandRecord|undefined>"
+        },
+        {
+          "iface": "ReleaseOrderStore",
+          "method": "set",
+          "access": "write",
+          "entity": "command",
+          "basis": "iface-majority",
+          "keyParam": "idempotencyKey:string",
+          "returns": "Promise<void>"
+        }
+      ]
     },
     {
       "apiId": "production.report.createDraft",
@@ -2257,7 +2559,26 @@
       "apiId": "quality.grantPieceRelease",
       "domain": "quality",
       "file": "src/quality/grantPieceRelease/quality.grantPieceRelease.handler.ts",
-      "methods": []
+      "methods": [
+        {
+          "iface": "GrantPieceReleaseStore",
+          "method": "find",
+          "access": "read",
+          "entity": "grant",
+          "basis": "return-type",
+          "keyParam": "idempotencyKey:string",
+          "returns": "Promise<StoredGrant|undefined>"
+        },
+        {
+          "iface": "GrantPieceReleaseStore",
+          "method": "save",
+          "access": "write",
+          "entity": "grant",
+          "basis": "iface-majority",
+          "keyParam": "idempotencyKey:string",
+          "returns": "Promise<void>"
+        }
+      ]
     },
     {
       "apiId": "quality.measurementAttempt.reconcileUnknown",
@@ -2903,8 +3224,8 @@
           "iface": "CreateDraftRepo",
           "method": "compareAndSwapVersion",
           "access": "probe",
-          "entity": "?",
-          "basis": "unknown",
+          "entity": "ruleDefinition",
+          "basis": "iface-majority",
           "keyParam": "id:string",
           "returns": "Promise<boolean>"
         },
@@ -3147,7 +3468,35 @@
       "apiId": "rule.simulateDraft",
       "domain": "rule",
       "file": "src/rule/simulateDraft/rule.simulateDraft.handler.ts",
-      "methods": []
+      "methods": [
+        {
+          "iface": "RuleRevisionPort",
+          "method": "get",
+          "access": "read",
+          "entity": "ruleRevision",
+          "basis": "return-type",
+          "keyParam": "id:string",
+          "returns": "Promise<RuleRevisionRecord|undefined>"
+        },
+        {
+          "iface": "IdempotencyPort",
+          "method": "get",
+          "access": "read",
+          "entity": "idempotency",
+          "basis": "return-type",
+          "keyParam": "key:string",
+          "returns": "Promise<IdempotencyRecord|undefined>"
+        },
+        {
+          "iface": "IdempotencyPort",
+          "method": "set",
+          "access": "write",
+          "entity": "idempotency",
+          "basis": "iface-name",
+          "keyParam": "key:string",
+          "returns": "Promise<void>"
+        }
+      ]
     },
     {
       "apiId": "rule.submitDraft",
@@ -3312,8 +3661,8 @@
           "iface": "CreateDraftRepository",
           "method": "save",
           "access": "write",
-          "entity": "?",
-          "basis": "unknown",
+          "entity": "idempotency",
+          "basis": "iface-majority",
           "keyParam": "idempotencyKey:string",
           "returns": "Promise<void>"
         }

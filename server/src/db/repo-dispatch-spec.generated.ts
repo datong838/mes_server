@@ -13,12 +13,12 @@ export interface RepoDispatchEntryGenerated {
 }
 
 export const DISPATCH_SUMMARY = {
-  "total": 146,
+  "total": 162,
   "special": 5,
   "noOp": 8,
-  "keyFromRecord": 35,
+  "keyFromRecord": 37,
   "unified": 1,
-  "routes": 151
+  "routes": 167
 } as const;
 
 export const DISPATCH_SPEC: Readonly<Record<string, RepoDispatchEntryGenerated>> = {
@@ -51,6 +51,12 @@ export const DISPATCH_SPEC: Readonly<Record<string, RepoDispatchEntryGenerated>>
   "master.uom.createDraft#policyRepository#hasRevision": { kind: "revision:master.uom.createDraft", op: "has", key: ["arg0"] },
   "master.uom.createDraft#idempotencyStore#get": { kind: "idempotency:master.uom.createDraft", op: "read", key: ["arg0"] },
   "master.uom.createDraft#idempotencyStore#save": { kind: "idempotency:master.uom.createDraft", op: "write", key: ["arg0"], payload: "arg1" },
+  "mold.approveMaintenanceRequest#idempotency#get": { kind: "idempotency:mold.approveMaintenanceRequest", op: "read", key: ["arg0"] },
+  "mold.approveMaintenanceRequest#idempotency#set": { kind: "idempotency:mold.approveMaintenanceRequest", op: "write", key: ["arg0"], payload: "arg1" },
+  "mold.approveMaintenanceRequest#repo#getMold": { kind: "mold", op: "read", key: ["arg0"] },
+  "mold.approveMaintenanceRequest#repo#getRequest": { kind: "maintenanceRequest:mold.approveMaintenanceRequest", op: "read", key: ["arg0"] },
+  "mold.approveMaintenanceRequest#repo#saveMold": { kind: "mold", op: "write", key: ["rec:id","rec:moldId","rec:draftId","rec:pieceId","rec:inspectionId","rec:transferId","rec:ruleId","rec:objectId","rec:receiptId","rec:snapshotId","rec:reportId","rec:approvalRef","rec:conservationId","rec:ceilingId","rec:idempotencyKey","rec:code","rec:key"], payload: "arg0" },
+  "mold.approveMaintenanceRequest#repo#saveRequest": { kind: "maintenanceRequest:mold.approveMaintenanceRequest", op: "write", key: ["rec:id","rec:moldId","rec:draftId","rec:pieceId","rec:inspectionId","rec:transferId","rec:ruleId","rec:objectId","rec:receiptId","rec:snapshotId","rec:reportId","rec:approvalRef","rec:conservationId","rec:ceilingId","rec:idempotencyKey","rec:code","rec:key"], payload: "arg0" },
   "mold.completeMaintenance#repo#findReceipt": { kind: "receipt:mold.completeMaintenance", op: "read", key: ["arg0"] },
   "mold.completeMaintenance#repo#loadMold": { kind: "moldAggregate:mold.completeMaintenance", op: "read", key: ["arg0"] },
   "mold.correctCustodyRecord#repo#getEvent": { kind: "custodyEvent:mold.correctCustodyRecord", op: "read", key: ["arg0"] },
@@ -61,6 +67,9 @@ export const DISPATCH_SPEC: Readonly<Record<string, RepoDispatchEntryGenerated>>
   "mold.createMaintenanceRequest#molds#findById": { kind: "mold", op: "read", key: ["arg0"] },
   "mold.createMaintenanceRequest#receipts#findByIdempotencyKey": { kind: "receipt:mold.createMaintenanceRequest", op: "read", key: ["arg0"] },
   "mold.createMaintenanceRequest#receipts#insert": { kind: "receipt:mold.createMaintenanceRequest", op: "insert", key: ["rec:id","rec:moldId","rec:draftId","rec:pieceId","rec:inspectionId","rec:transferId","rec:ruleId","rec:objectId","rec:receiptId","rec:snapshotId","rec:reportId","rec:approvalRef","rec:conservationId","rec:ceilingId","rec:idempotencyKey","rec:code","rec:key"], payload: "arg0" },
+  "mold.receiveCustodyTransfer#repo#getTransfer": { kind: "transfer:mold.receiveCustodyTransfer", op: "read", key: ["arg0"] },
+  "mold.receiveCustodyTransfer#repo#findReceipt": { kind: "receiveCustodyTransferResponse:mold.receiveCustodyTransfer", op: "read", key: ["arg0"] },
+  "mold.receiveCustodyTransfer#repo#findDigestByTransferKey": { kind: "digestByTransferKey:mold.receiveCustodyTransfer", op: "read", key: ["arg0"] },
   "mold.recordMaintenanceExpense#repo#getMaintenance": { kind: "maintenance:mold.recordMaintenanceExpense", op: "read", key: ["arg0"] },
   "mold.recordMaintenanceExpense#repo#saveMaintenance": { kind: "maintenance:mold.recordMaintenanceExpense", op: "write", key: ["rec:id","rec:moldId","rec:draftId","rec:pieceId","rec:inspectionId","rec:transferId","rec:ruleId","rec:objectId","rec:receiptId","rec:snapshotId","rec:reportId","rec:approvalRef","rec:conservationId","rec:ceilingId","rec:idempotencyKey","rec:code","rec:key"], payload: "arg0" },
   "mold.recordMaintenanceExpense#repo#getReceipt": { kind: "receipt:mold.recordMaintenanceExpense", op: "read", key: ["arg0"] },
@@ -76,6 +85,8 @@ export const DISPATCH_SPEC: Readonly<Record<string, RepoDispatchEntryGenerated>>
   "mold.retire#dependencies#checkApproval": { kind: "dependencyCheck:mold.retire", op: "has", key: ["rec:approvalRef"], special: "gateway-check" },
   "mold.retire#dependencies#checkEvidence": { kind: "dependencyCheck:mold.retire", op: "has", key: ["rec:approvalRef"], special: "gateway-check" },
   "mold.retire#dependencies#checkPolicy": { kind: "dependencyCheck:mold.retire", op: "has", key: ["rec:approvalRef"], special: "gateway-check" },
+  "production.releaseOrder#store#get": { kind: "command:production.releaseOrder", op: "read", key: ["arg0"] },
+  "production.releaseOrder#store#set": { kind: "command:production.releaseOrder", op: "write", key: ["arg0"], payload: "arg1" },
   "production.report.createDraft#repo#findCommand": { kind: "command:production.report.createDraft", op: "read", key: ["arg0"] },
   "production.report.createDraft#repo#saveCommand": { kind: "command:production.report.createDraft", op: "write", key: ["rec:id","rec:moldId","rec:draftId","rec:pieceId","rec:inspectionId","rec:transferId","rec:ruleId","rec:objectId","rec:receiptId","rec:snapshotId","rec:reportId","rec:approvalRef","rec:conservationId","rec:ceilingId","rec:idempotencyKey","rec:code","rec:key"], payload: "arg0" },
   "production.report.createDraft#repo#getObjectVersion": { kind: "objectVersion:production.report.createDraft", op: "version", key: ["arg0","arg1"] },
@@ -85,6 +96,8 @@ export const DISPATCH_SPEC: Readonly<Record<string, RepoDispatchEntryGenerated>>
   "purchase.order.createDraft#repo#findByIdempotencyKey": { kind: "command:purchase.order.createDraft", op: "read", key: ["arg0"] },
   "purchase.order.createDraft#repo#save": { kind: "command:purchase.order.createDraft", op: "write", key: ["rec:id","rec:moldId","rec:draftId","rec:pieceId","rec:inspectionId","rec:transferId","rec:ruleId","rec:objectId","rec:receiptId","rec:snapshotId","rec:reportId","rec:approvalRef","rec:conservationId","rec:ceilingId","rec:idempotencyKey","rec:code","rec:key"], payload: "arg0" },
   "quality.consumerSelection.get#repo#findById": { kind: "consumerSelectionDraft:quality.consumerSelection.get", op: "read", key: ["arg0"] },
+  "quality.grantPieceRelease#store#find": { kind: "grant:quality.grantPieceRelease", op: "read", key: ["arg0"] },
+  "quality.grantPieceRelease#store#save": { kind: "grant:quality.grantPieceRelease", op: "write", key: ["arg0"], payload: "arg1" },
   "quality.measurementAttempt.reconcileUnknown#store#getAttemptControl": { kind: "attemptControl:quality.measurementAttempt.reconcileUnknown", op: "read", key: ["arg0"] },
   "quality.measurementAttempt.reconcileUnknown#store#getSamplePieceControl": { kind: "samplePieceControl:quality.measurementAttempt.reconcileUnknown", op: "read", key: ["arg0"] },
   "quality.measurementAttempt.reconcileUnknown#store#getApprovalBinding": { kind: "approvalBinding", op: "read", key: ["arg0"] },
@@ -159,6 +172,9 @@ export const DISPATCH_SPEC: Readonly<Record<string, RepoDispatchEntryGenerated>>
   "rule.sharedAllocation.createDraft#store#getControl": { kind: "control:rule.sharedAllocation.createDraft", op: "read", key: ["arg0"] },
   "rule.sharedAllocation.createDraft#store#saveControl": { kind: "control:rule.sharedAllocation.createDraft", op: "write", key: ["rec:id","rec:moldId","rec:draftId","rec:pieceId","rec:inspectionId","rec:transferId","rec:ruleId","rec:objectId","rec:receiptId","rec:snapshotId","rec:reportId","rec:approvalRef","rec:conservationId","rec:ceilingId","rec:idempotencyKey","rec:code","rec:key"], payload: "arg0" },
   "rule.sharedAllocation.createDraft#store#saveRuleRevision": { kind: "ruleRevision:rule.sharedAllocation.createDraft", op: "write", key: ["rec:id","rec:moldId","rec:draftId","rec:pieceId","rec:inspectionId","rec:transferId","rec:ruleId","rec:objectId","rec:receiptId","rec:snapshotId","rec:reportId","rec:approvalRef","rec:conservationId","rec:ceilingId","rec:idempotencyKey","rec:code","rec:key"], payload: "arg0" },
+  "rule.simulateDraft#ruleRevisions#get": { kind: "ruleRevision:rule.simulateDraft", op: "read", key: ["arg0"] },
+  "rule.simulateDraft#idempotency#get": { kind: "idempotency:rule.simulateDraft", op: "read", key: ["arg0"] },
+  "rule.simulateDraft#idempotency#set": { kind: "idempotency:rule.simulateDraft", op: "write", key: ["arg0"], payload: "arg1" },
   "rule.submitDraft#repo#getIdempotencyRecord": { kind: "idempotency:rule.submitDraft", op: "read", key: ["arg0"] },
   "rule.submitDraft#repo#saveIdempotencyRecord": { kind: "idempotency:rule.submitDraft", op: "write", key: ["rec:id","rec:moldId","rec:draftId","rec:pieceId","rec:inspectionId","rec:transferId","rec:ruleId","rec:objectId","rec:receiptId","rec:snapshotId","rec:reportId","rec:approvalRef","rec:conservationId","rec:ceilingId","rec:idempotencyKey","rec:code","rec:key"], payload: "arg0" },
   "simulation.profileRegistration.createDraft#repo#findByIdempotencyKey": { kind: "draft:simulation.profileRegistration.createDraft", op: "read", key: ["arg0"] },

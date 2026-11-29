@@ -101,17 +101,64 @@ function accessOf(name: string, returns: string): 'read' | 'write' | 'probe' {
   return 'probe';
 }
 
-function collect(apiId: string, file: string): ApiEntities {
+/**
+ * 依赖接口的判定（2026-11-29 修）：原来只看接口名后缀 Repo/Repository/Store/Gateway。
+ * 这让「同步具体类/裸 Map/模块单例」的 5 条 api（approve / custody / releaseOrder /
+ * grantPieceRelease / simulateDraft）在 a-02 接口化之后**依然扫不到**——
+ * 因为它们的端口叫 ApproveMoldStore 之前根本不存在，而 Map 类型连接口都不是。
+ * 现在改为：**只要它是 deps 接口里某个字段的类型**，就当存储依赖处理（命名后缀仅作兜底）。
+ */
+function depIfaceTypes(sf: ts.SourceFile, depsType: string | null | undefined): Set<string> {
+  const out = new Set<string>();
+  if (!depsType) return out;
+  for (const st of sf.statements) {
+    if (!ts.isInterfaceDeclaration(st) || st.name.text !== depsType) continue;
+    for (const mem of st.members) {
+      if (!ts.isPropertySignature(mem)) continue;
+      const t = (mem.type?.getText(sf) ?? '').replace(/\s+/g, '');
+      // 只收名义类型（A | B / Promise<A> / Map<...> 都不是 deps 端口）
+      if (/^[A-Z][A-Za-z0-9_]*$/.test(t)) out.add(t);
+    }
+  }
+  return out;
+}
+
+/** CRUD 动词：存储端口的方法名基本都长这样；网关/端口（MasterDataPorts 之类）不是。 */
+const CRUD_VERB = /^(find|get|load|read|save|put|upsert|insert|create|has|exists|list|count|delete|remove|commit|set|seed|clear|size)/;
+
+/** deps 字段类型里，哪些是「存储端口」而不是「外部网关」。 */
+function storageIfaces(sf: ts.SourceFile, depsType?: string | null): Set<string> {
+  const out = new Set<string>();
+  for (const name of depIfaceTypes(sf, depsType)) {
+    const iface = sf.statements.find(
+      (st): st is ts.InterfaceDeclaration => ts.isInterfaceDeclaration(st) && st.name.text === name,
+    );
+    if (!iface) continue;
+    const methods = iface.members.filter((m): m is ts.MethodSignature => ts.isMethodSignature(m));
+    if (methods.length === 0) continue;
+    const crud = methods.filter((m) => CRUD_VERB.test(m.name.getText(sf))).length;
+    // 过半是 CRUD 才算存储端口；网关（policyRevisionExists / checkApproval…）不进 kind 表
+    if (crud / methods.length >= 0.5) out.add(name);
+  }
+  return out;
+}
+
+function collect(apiId: string, file: string, depsType?: string | null): ApiEntities {
   const full = join(SERVER, file);
   const sf = ts.createSourceFile(full, readFileSync(full, 'utf8'), ts.ScriptTarget.Latest, true);
+  const depTypes = storageIfaces(sf, depsType);
   const methods: MethodEntity[] = [];
   for (const stmt of sf.statements) {
     if (!ts.isInterfaceDeclaration(stmt)) continue;
     const iface = stmt.name.text;
-    if (!/(Repo|Repository|Store|Gateway)$/.test(iface)) continue;
+    // 名字后缀只是兜底：deps 字段的类型一定是存储端口（新加的接口未必带这些后缀）
+    if (!/(Repo|Repository|Store|Gateway)$/.test(iface) && !depTypes.has(iface)) continue;
     for (const m of stmt.members) {
       if (!ts.isMethodSignature(m)) continue;
       const method = m.name.getText(sf);
+      // 夹具/工具方法不是存储语义：clear/seed 只给测试与单进程用，不该进 kind 表
+      // （进了就会生成分派 route，等于允许生产代码调 repo.seed 造数据）
+      if (/^(clear|seed|size|reset)$/.test(method)) continue;
       const returns = (m.type?.getText(sf) ?? 'any').replace(/\s+/g, '');
       const first = m.parameters[0];
       const keyParam = first ? `${first.name.getText(sf)}:${(first.type?.getText(sf) ?? 'any').replace(/\s+/g, '')}` : '—';
@@ -132,8 +179,10 @@ function collect(apiId: string, file: string): ApiEntities {
         if (fromParam) {
           entity = fromParam;
           basis = 'param-type';
-        } else if (/^(Idempotency|Receipt)(Store|Repository|Repo)$/.test(iface)) {
-          entity = iface.replace(/^(Idempotency|Receipt).*$/, (m) => (m.startsWith('Idem') ? 'idempotency' : 'receipt'));
+        } else if (/(Idempotency|Receipt)[A-Za-z]*(Store|Repository|Repo|Port)?$/.test(iface)) {
+          // 端口命名各 api 不一致：IdempotencyStore / ApproveIdempotencyStore /
+          // GrantPieceReleaseStore(回执) … 只要是幂等/回执端口就归一到横切实体
+          entity = /idempotency/i.test(iface) ? 'idempotency' : 'receipt';
           basis = 'iface-name';
         } else {
           const fromName = entityOfMethod(method);
@@ -146,6 +195,21 @@ function collect(apiId: string, file: string): ApiEntities {
       // 幂等/回执是横切实体，单独归一
       if (/^(receipt|storedReceipt)$/i.test(entity ?? '')) entity = 'receipt';
       if (/^idempotenc/i.test(entity ?? '')) entity = 'idempotency';
+
+      if (!entity) {
+        // 同一端口的多数方法已经推出实体 → 少数推不出的（set/seed/clear 这类无返回）
+        // 继承本接口的多数实体，而不是直接判"未知"逼人工裁定。
+        const votes = new Map<string, number>();
+        for (const prev of methods) {
+          if (prev.iface !== iface) continue;
+          votes.set(prev.entity, (votes.get(prev.entity) ?? 0) + 1);
+        }
+        const top = [...votes.entries()].sort((a, b) => b[1] - a[1])[0];
+        if (top) {
+          entity = top[0];
+          basis = 'iface-majority';
+        }
+      }
 
       methods.push({
         iface,
@@ -172,7 +236,7 @@ function main(): number {
   const apis: ApiEntities[] = [];
   for (const d of needs.by_deps) {
     const f = fileOf.get(d.apiId);
-    if (f) apis.push(collect(d.apiId, f));
+    if (f) apis.push(collect(d.apiId, f, d.depsType));
   }
 
   // 实体 → 使用它的 api（按「域.实体」聚合；同域同类型才合并）

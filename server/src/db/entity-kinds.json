@@ -2,21 +2,30 @@
   "generated_by": "scripts/gen-entity-kinds.ts",
   "note": "kind 是记录集合的标识；K2 共享实体的写必须是 load→patch→CAS，禁止整条替换",
   "summary": {
-    "methods": 169,
-    "kinds": 108,
+    "methods": 186,
+    "kinds": 117,
     "by_class": {
-      "k1": 49,
-      "k2": 18,
-      "k2_aggregate": 10,
-      "k3": 92
+      "k1": 53,
+      "k2": 20,
+      "k2_aggregate": 11,
+      "k3": 102
     },
     "shared_kinds": [
       {
         "kind": "mold",
         "apis": [
+          "mold.approveMaintenanceRequest",
           "mold.createMaintenanceRequest",
           "mold.restoreQualified",
           "mold.retire"
+        ],
+        "patch_writers": 3
+      },
+      {
+        "kind": "__DECOMPOSE__:CommitInput",
+        "apis": [
+          "mold.receiveCustodyTransfer",
+          "rule.countVariance.createDraft"
         ],
         "patch_writers": 2
       },
@@ -396,6 +405,72 @@
       "keyParam": "idempotencyKey:string"
     },
     {
+      "apiId": "mold.approveMaintenanceRequest",
+      "iface": "ApproveIdempotencyStore",
+      "method": "get",
+      "entity": "idempotency",
+      "kind": "idempotency:mold.approveMaintenanceRequest",
+      "kindClass": "K1-cross-cutting",
+      "access": "read",
+      "semantics": "read",
+      "keyParam": "key:string"
+    },
+    {
+      "apiId": "mold.approveMaintenanceRequest",
+      "iface": "ApproveIdempotencyStore",
+      "method": "set",
+      "entity": "idempotency",
+      "kind": "idempotency:mold.approveMaintenanceRequest",
+      "kindClass": "K1-cross-cutting",
+      "access": "write",
+      "semantics": "replace",
+      "keyParam": "key:string"
+    },
+    {
+      "apiId": "mold.approveMaintenanceRequest",
+      "iface": "ApproveMoldStore",
+      "method": "getMold",
+      "entity": "mold",
+      "kind": "mold",
+      "kindClass": "K2-shared-entity",
+      "access": "read",
+      "semantics": "read",
+      "keyParam": "id:string"
+    },
+    {
+      "apiId": "mold.approveMaintenanceRequest",
+      "iface": "ApproveMoldStore",
+      "method": "getRequest",
+      "entity": "maintenanceRequest",
+      "kind": "maintenanceRequest:mold.approveMaintenanceRequest",
+      "kindClass": "K3-single-api",
+      "access": "read",
+      "semantics": "read",
+      "keyParam": "id:string"
+    },
+    {
+      "apiId": "mold.approveMaintenanceRequest",
+      "iface": "ApproveMoldStore",
+      "method": "saveMold",
+      "entity": "mold",
+      "kind": "mold",
+      "kindClass": "K2-shared-entity",
+      "access": "write",
+      "semantics": "patch",
+      "keyParam": "record:MoldRecord"
+    },
+    {
+      "apiId": "mold.approveMaintenanceRequest",
+      "iface": "ApproveMoldStore",
+      "method": "saveRequest",
+      "entity": "maintenanceRequest",
+      "kind": "maintenanceRequest:mold.approveMaintenanceRequest",
+      "kindClass": "K3-single-api",
+      "access": "write",
+      "semantics": "replace",
+      "keyParam": "record:MaintenanceRequestRecord"
+    },
+    {
       "apiId": "mold.completeMaintenance",
       "iface": "CompleteMaintenanceRepo",
       "method": "findReceipt",
@@ -540,6 +615,53 @@
       "access": "write",
       "semantics": "replace",
       "keyParam": "record:ReceiptRecord"
+    },
+    {
+      "apiId": "mold.receiveCustodyTransfer",
+      "iface": "MoldCustodyStore",
+      "method": "getTransfer",
+      "entity": "transfer",
+      "kind": "transfer:mold.receiveCustodyTransfer",
+      "kindClass": "K3-single-api",
+      "access": "read",
+      "semantics": "read",
+      "keyParam": "transferId:string"
+    },
+    {
+      "apiId": "mold.receiveCustodyTransfer",
+      "iface": "MoldCustodyStore",
+      "method": "findReceipt",
+      "entity": "receiveCustodyTransferResponse",
+      "kind": "receiveCustodyTransferResponse:mold.receiveCustodyTransfer",
+      "kindClass": "K3-single-api",
+      "access": "read",
+      "semantics": "read",
+      "keyParam": "requestDigest:string"
+    },
+    {
+      "apiId": "mold.receiveCustodyTransfer",
+      "iface": "MoldCustodyStore",
+      "method": "findDigestByTransferKey",
+      "entity": "digestByTransferKey",
+      "kind": "digestByTransferKey:mold.receiveCustodyTransfer",
+      "kindClass": "K3-single-api",
+      "access": "read",
+      "semantics": "read",
+      "keyParam": "transferKey:string"
+    },
+    {
+      "apiId": "mold.receiveCustodyTransfer",
+      "iface": "MoldCustodyStore",
+      "method": "commit",
+      "entity": "commitInput",
+      "kind": "__DECOMPOSE__:CommitInput",
+      "kindClass": "K2-aggregate-commit",
+      "access": "write",
+      "semantics": "patch",
+      "keyParam": "input:CommitInput",
+      "needsDecomposition": true,
+      "decomposeInto": [],
+      "note": "聚合提交（CommitInput）：事务内写多个实体，必须拆解为底层 kind；不得自成 kind"
     },
     {
       "apiId": "mold.recordMaintenanceExpense",
@@ -707,6 +829,28 @@
       "keyParam": "input:PolicyCheckInput"
     },
     {
+      "apiId": "production.releaseOrder",
+      "iface": "ReleaseOrderStore",
+      "method": "get",
+      "entity": "command",
+      "kind": "command:production.releaseOrder",
+      "kindClass": "K3-single-api",
+      "access": "read",
+      "semantics": "read",
+      "keyParam": "idempotencyKey:string"
+    },
+    {
+      "apiId": "production.releaseOrder",
+      "iface": "ReleaseOrderStore",
+      "method": "set",
+      "entity": "command",
+      "kind": "command:production.releaseOrder",
+      "kindClass": "K3-single-api",
+      "access": "write",
+      "semantics": "replace",
+      "keyParam": "idempotencyKey:string"
+    },
+    {
       "apiId": "production.report.createDraft",
       "iface": "DraftRepository",
       "method": "findCommand",
@@ -829,6 +973,28 @@
       "access": "read",
       "semantics": "read",
       "keyParam": "draftId:string"
+    },
+    {
+      "apiId": "quality.grantPieceRelease",
+      "iface": "GrantPieceReleaseStore",
+      "method": "find",
+      "entity": "grant",
+      "kind": "grant:quality.grantPieceRelease",
+      "kindClass": "K3-single-api",
+      "access": "read",
+      "semantics": "read",
+      "keyParam": "idempotencyKey:string"
+    },
+    {
+      "apiId": "quality.grantPieceRelease",
+      "iface": "GrantPieceReleaseStore",
+      "method": "save",
+      "entity": "grant",
+      "kind": "grant:quality.grantPieceRelease",
+      "kindClass": "K3-single-api",
+      "access": "write",
+      "semantics": "replace",
+      "keyParam": "idempotencyKey:string"
     },
     {
       "apiId": "quality.measurementAttempt.reconcileUnknown",
@@ -1534,7 +1700,7 @@
       "apiId": "rule.partitionCapacity.createDraft",
       "iface": "CreateDraftRepo",
       "method": "compareAndSwapVersion",
-      "entity": "manual",
+      "entity": "ruleDefinition",
       "kind": "ruleDefinition",
       "kindClass": "K2-shared-entity",
       "access": "probe",
@@ -1791,6 +1957,39 @@
       "keyParam": "record:RuleRevisionRecord"
     },
     {
+      "apiId": "rule.simulateDraft",
+      "iface": "RuleRevisionPort",
+      "method": "get",
+      "entity": "ruleRevision",
+      "kind": "ruleRevision:rule.simulateDraft",
+      "kindClass": "K3-single-api",
+      "access": "read",
+      "semantics": "read",
+      "keyParam": "id:string"
+    },
+    {
+      "apiId": "rule.simulateDraft",
+      "iface": "IdempotencyPort",
+      "method": "get",
+      "entity": "idempotency",
+      "kind": "idempotency:rule.simulateDraft",
+      "kindClass": "K1-cross-cutting",
+      "access": "read",
+      "semantics": "read",
+      "keyParam": "key:string"
+    },
+    {
+      "apiId": "rule.simulateDraft",
+      "iface": "IdempotencyPort",
+      "method": "set",
+      "entity": "idempotency",
+      "kind": "idempotency:rule.simulateDraft",
+      "kindClass": "K1-cross-cutting",
+      "access": "write",
+      "semantics": "replace",
+      "keyParam": "key:string"
+    },
+    {
       "apiId": "rule.submitDraft",
       "iface": "SubmitDraftRepo",
       "method": "getIdempotencyRecord",
@@ -1948,7 +2147,7 @@
       "apiId": "transport.route.createDraft",
       "iface": "CreateDraftRepository",
       "method": "save",
-      "entity": "manual",
+      "entity": "idempotency",
       "kind": "receipt:transport.route.createDraft",
       "kindClass": "K1-cross-cutting",
       "access": "write",

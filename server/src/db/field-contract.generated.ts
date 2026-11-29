@@ -8,13 +8,13 @@ export interface FieldContractEntry {
 }
 
 export const FIELD_CONTRACT_SUMMARY = {
-  "entities": 169,
-  "write_entries": 63,
-  "resolved_entries": 51,
+  "entities": 186,
+  "write_entries": 68,
+  "resolved_entries": 56,
   "scalar_writes": 12,
-  "skipped": 15,
-  "kinds": 61,
-  "kinds_with_required": 19,
+  "skipped": 17,
+  "kinds": 66,
+  "kinds_with_required": 22,
   "unresolved_count": 0
 } as const;
 
@@ -65,6 +65,11 @@ export const FIELD_CONTRACTS: Readonly<Record<string, FieldContractEntry>> = {
     required: ["businessDate","changeKind","completedAt","draftId","fields","idempotencyKey","policyRevisionId","principalId","reason","receiptId","requestFingerprint","sourceEvidenceRevisionIds","tenantId"],
     types: ["PersistDraftCommand"],
     sources: ["src/master/team/master.team.createDraft.handler.ts"],
+  },
+  "command:production.releaseOrder": {
+    required: ["response"],
+    types: ["StoredCommandRecord"],
+    sources: ["src/dictionary/engineeringParameter/dictionary.engineeringParameter.createDraft.handler.ts","src/master/legalEntity/master.legalEntity.createDraft.handler.ts","src/production/releaseOrder/production.releaseOrder.handler.ts","src/rule/credit/rule.credit.createDraft.handler.ts"],
   },
   "command:production.report.createDraft": {
     required: [],
@@ -151,6 +156,11 @@ export const FIELD_CONTRACTS: Readonly<Record<string, FieldContractEntry>> = {
     types: [],
     sources: [],
   },
+  "grant:quality.grantPieceRelease": {
+    required: ["fingerprint","result"],
+    types: ["StoredGrant"],
+    sources: ["src/quality/grantPieceRelease/quality.grantPieceRelease.handler.ts"],
+  },
   "idempotency:delegation.grantLimited": {
     required: [],
     types: ["IdempotencyRecord"],
@@ -160,6 +170,11 @@ export const FIELD_CONTRACTS: Readonly<Record<string, FieldContractEntry>> = {
     required: ["requestHash","response"],
     types: ["IdempotencySnapshot"],
     sources: ["src/master/uom/master.uom.createDraft.handler.ts"],
+  },
+  "idempotency:mold.approveMaintenanceRequest": {
+    required: [],
+    types: ["IdempotencyEntry"],
+    sources: ["src/master/site/master.site.createDraft.handler.ts","src/materialConversion/recordLoss/materialConversion.recordLoss.handler.ts","src/mold/approveMaintenanceRequest/mold.approveMaintenanceRequest.handler.ts","src/mold/reinstateRetired/mold.reinstateRetired.handler.ts","src/production/order/production.order.createDraft.handler.ts"],
   },
   "idempotency:mold.restoreQualified": {
     required: [],
@@ -206,6 +221,11 @@ export const FIELD_CONTRACTS: Readonly<Record<string, FieldContractEntry>> = {
     types: ["StoredIdempotencyRecord"],
     sources: ["src/quality/plan/quality.plan.createDraft.handler.ts","src/rule/retireFuture/rule.retireFuture.handler.ts","src/rule/submitDraft/rule.submitDraft.handler.ts"],
   },
+  "idempotency:rule.simulateDraft": {
+    required: [],
+    types: ["IdempotencyRecord"],
+    sources: ["src/access/emergency/access.emergency.approve.handler.ts","src/access/policy/access.policy.createDraft.handler.ts","src/delegation/grantLimited/delegation.grantLimited.handler.ts","src/delivery/notice/delivery.notice.createDraft.handler.ts","src/dictionary/operationType/dictionary.operationType.createDraft.handler.ts","src/engineering/bom/engineering.bom.createDraft.handler.ts","src/expense/replaceApproved/expense.replaceApproved.handler.ts","src/master/productSpec/master.productSpec.createDraft.handler.ts","src/mold/recordUse/mold.recordUse.handler.ts","src/mold/restoreQualified/mold.restoreQualified.handler.ts","src/mold/reviseMaintenanceRequest/mold.reviseMaintenanceRequest.handler.ts","src/purchase/adoptSupplierQuotation/purchase.adoptSupplierQuotation.handler.ts","src/quality/exemptionBasis/quality.exemptionBasis.createDraft.handler.ts","src/quality/measurementAttempt/quality.measurementAttempt.reconcileUnknown.handler.ts","src/quality/measurementAttempt/quality.measurementAttempt.reserve.handler.ts","src/quality/nonconformance/quality.nonconformance.createDraft.handler.ts","src/quality/releaseExemptQuantity/quality.releaseExemptQuantity.handler.ts","src/quality/restrictPieceRelease/quality.restrictPieceRelease.handler.ts","src/quality/reverseExemptQuantity/quality.reverseExemptQuantity.handler.ts","src/quality/samplePiece/quality.samplePiece.extendRetention.handler.ts","src/quality/samplePiece/quality.samplePiece.transferCustody.handler.ts","src/quality/samplingCollection/quality.samplingCollection.appendAmendment.handler.ts","src/rule/approvalDelegation/rule.approvalDelegation.createDraft.handler.ts","src/rule/approveDraft/rule.approveDraft.handler.ts","src/rule/costAllocation/rule.costAllocation.createDraft.handler.ts","src/rule/cutting/rule.cutting.createDraft.handler.ts","src/rule/energyMeter/rule.energyMeter.createDraft.handler.ts","src/rule/engineeringSpec/rule.engineeringSpec.createDraft.handler.ts","src/rule/equivalence/rule.equivalence.createDraft.handler.ts","src/rule/partitionCapacity/rule.partitionCapacity.createDraft.handler.ts","src/rule/productionTolerance/rule.productionTolerance.createDraft.handler.ts","src/rule/qualityConcession/rule.qualityConcession.createDraft.handler.ts","src/rule/qualityExemptionScope/rule.qualityExemptionScope.createDraft.handler.ts","src/rule/qualityObligation/rule.qualityObligation.createDraft.handler.ts","src/rule/quality_applicability/rule.quality_applicability.createDraft.handler.ts","src/rule/quality_resolver/rule.quality_resolver.createDraft.handler.ts","src/rule/simulateDraft/rule.simulateDraft.handler.ts","src/rule/subcontractLoss/rule.subcontractLoss.createDraft.handler.ts","src/rule/wageSharing/rule.wageSharing.createDraft.handler.ts","src/transport/freight/transport.freight.createDraft.handler.ts","src/transport/route/transport.route.createDraft.handler.ts"],
+  },
   "idempotency:rule.submitDraft": {
     required: ["response"],
     types: ["StoredIdempotencyRecord"],
@@ -225,6 +245,11 @@ export const FIELD_CONTRACTS: Readonly<Record<string, FieldContractEntry>> = {
     required: ["costAmount","costBasis","costCurrencyCode","id","legalEntityId","stateSourceArchive","version"],
     types: ["MaintenanceRecord"],
     sources: ["src/mold/recordMaintenanceExpense/mold.recordMaintenanceExpense.handler.ts"],
+  },
+  "maintenanceRequest:mold.approveMaintenanceRequest": {
+    required: ["currentApprovalBindingId","id","maintenanceKind","moldId","plannedFinishAt","plannedStartAt","requestDocument","requestState","version"],
+    types: ["MaintenanceRequestRecord"],
+    sources: ["src/mold/approveMaintenanceRequest/mold.approveMaintenanceRequest.handler.ts","src/mold/reviseMaintenanceRequest/mold.reviseMaintenanceRequest.handler.ts"],
   },
   "objectVersion:production.report.createDraft": {
     required: [],

@@ -29,6 +29,12 @@ master.uom.createDraft,master,EvidenceRepository,isAccessibleRevision,probe,?,un
 master.uom.createDraft,master,PolicyRepository,hasRevision,probe,revision,method-name,revisionId:string,Promise<boolean>
 master.uom.createDraft,master,IdempotencyStore,get,read,idempotency,return-type,idempotencyKey:string,Promise<IdempotencySnapshot|undefined>
 master.uom.createDraft,master,IdempotencyStore,save,write,idempotency,iface-name,idempotencyKey:string,Promise<void>
+mold.approveMaintenanceRequest,mold,ApproveIdempotencyStore,get,read,idempotency,return-type,key:string,Promise<IdempotencyEntry|undefined>
+mold.approveMaintenanceRequest,mold,ApproveIdempotencyStore,set,write,idempotency,iface-name,key:string,Promise<void>
+mold.approveMaintenanceRequest,mold,ApproveMoldStore,getMold,read,mold,return-type,id:string,Promise<MoldRecord|undefined>
+mold.approveMaintenanceRequest,mold,ApproveMoldStore,getRequest,read,maintenanceRequest,return-type,id:string,Promise<MaintenanceRequestRecord|undefined>
+mold.approveMaintenanceRequest,mold,ApproveMoldStore,saveMold,write,mold,param-type,record:MoldRecord,Promise<void>
+mold.approveMaintenanceRequest,mold,ApproveMoldStore,saveRequest,write,maintenanceRequest,param-type,record:MaintenanceRequestRecord,Promise<void>
 mold.completeMaintenance,mold,CompleteMaintenanceRepo,findReceipt,read,receipt,return-type,idempotencyKey:string,Promise<StoredReceipt|null>
 mold.completeMaintenance,mold,CompleteMaintenanceRepo,loadMold,read,moldAggregate,return-type,moldId:string,Promise<MoldAggregateState|null>
 mold.completeMaintenance,mold,CompleteMaintenanceRepo,commit,write,commitCompletionInput,param-type,input:CommitCompletionInput,Promise<void>
@@ -42,6 +48,10 @@ mold.correctCustodyRecord,mold,MoldCustodyRepo,saveReceipt,write,receipt,param-t
 mold.createMaintenanceRequest,mold,MoldRepository,findById,read,mold,return-type,id:string,Promise<MoldRecord|null>
 mold.createMaintenanceRequest,mold,ReceiptStore,findByIdempotencyKey,read,receipt,return-type,idempotencyKey:string,Promise<ReceiptRecord|null>
 mold.createMaintenanceRequest,mold,ReceiptStore,insert,write,receipt,param-type,record:ReceiptRecord,Promise<void>
+mold.receiveCustodyTransfer,mold,MoldCustodyStore,getTransfer,read,transfer,return-type,transferId:string,Promise<TransferRecord|undefined>
+mold.receiveCustodyTransfer,mold,MoldCustodyStore,findReceipt,read,receiveCustodyTransferResponse,return-type,requestDigest:string,Promise<ReceiveCustodyTransferResponse|undefined>
+mold.receiveCustodyTransfer,mold,MoldCustodyStore,findDigestByTransferKey,read,digestByTransferKey,method-name,transferKey:string,Promise<string|undefined>
+mold.receiveCustodyTransfer,mold,MoldCustodyStore,commit,write,commitInput,param-type,input:CommitInput,Promise<void>
 mold.recordMaintenanceExpense,mold,MoldExpenseRepo,getMaintenance,read,maintenance,return-type,id:string,Promise<MaintenanceRecord|undefined>
 mold.recordMaintenanceExpense,mold,MoldExpenseRepo,saveMaintenance,write,maintenance,param-type,record:MaintenanceRecord,Promise<void>
 mold.recordMaintenanceExpense,mold,MoldExpenseRepo,getReceipt,read,receipt,return-type,idempotencyKey:string,Promise<StoredReceipt|undefined>
@@ -57,6 +67,8 @@ mold.retire,mold,ReceiptRepository,save,write,receipt,param-type,receipt:StoredR
 mold.retire,mold,RetireDependencyGateway,checkApproval,probe,dependencyCheck,return-type,input:ApprovalCheckInput,Promise<DependencyCheck>
 mold.retire,mold,RetireDependencyGateway,checkEvidence,probe,dependencyCheck,return-type,input:EvidenceCheckInput,Promise<DependencyCheck>
 mold.retire,mold,RetireDependencyGateway,checkPolicy,probe,dependencyCheck,return-type,input:PolicyCheckInput,Promise<DependencyCheck>
+production.releaseOrder,production,ReleaseOrderStore,get,read,command,return-type,idempotencyKey:string,Promise<StoredCommandRecord|undefined>
+production.releaseOrder,production,ReleaseOrderStore,set,write,command,iface-majority,idempotencyKey:string,Promise<void>
 production.report.createDraft,production,DraftRepository,findCommand,read,command,return-type,idempotencyKey:string,Promise<StoredCommand|undefined>
 production.report.createDraft,production,DraftRepository,saveCommand,write,command,param-type,command:StoredCommand,Promise<void>
 production.report.createDraft,production,DraftRepository,getObjectVersion,read,objectVersion,method-name,objectType:string,Promise<number|undefined>
@@ -68,6 +80,8 @@ purchase.adoptSupplierQuotation,purchase,InMemoryAdoptionRepo,scopeState,probe,q
 purchase.order.createDraft,purchase,PurchaseOrderDraftRepo,findByIdempotencyKey,read,command,return-type,idempotencyKey:string,Promise<StoredCommand|undefined>
 purchase.order.createDraft,purchase,PurchaseOrderDraftRepo,save,write,command,param-type,record:StoredCommand,Promise<void>
 quality.consumerSelection.get,quality,ConsumerSelectionReadRepo,findById,read,consumerSelectionDraft,return-type,draftId:string,Promise<ConsumerSelectionDraftRecord|undefined>
+quality.grantPieceRelease,quality,GrantPieceReleaseStore,find,read,grant,return-type,idempotencyKey:string,Promise<StoredGrant|undefined>
+quality.grantPieceRelease,quality,GrantPieceReleaseStore,save,write,grant,iface-majority,idempotencyKey:string,Promise<void>
 quality.measurementAttempt.reconcileUnknown,quality,ReconcileUnknownStore,getAttemptControl,read,attemptControl,return-type,id:string,Promise<AttemptControlRecord|undefined>
 quality.measurementAttempt.reconcileUnknown,quality,ReconcileUnknownStore,getSamplePieceControl,read,samplePieceControl,return-type,id:string,Promise<SamplePieceControlRecord|undefined>
 quality.measurementAttempt.reconcileUnknown,quality,ReconcileUnknownStore,getApprovalBinding,read,approvalBinding,return-type,id:string,Promise<ApprovalBindingRecord|undefined>
@@ -130,7 +144,7 @@ rule.interestCommission.createDraft,rule,CreateDraftRepo,findDraftByIdempotencyK
 rule.interestCommission.createDraft,rule,CreateDraftRepo,getRuleControl,read,ruleControl,return-type,ruleId:string,Promise<RuleControlRecord|undefined>
 rule.interestCommission.createDraft,rule,CreateDraftRepo,commitDraft,write,draft,param-type,record:StoredDraft,Promise<void>
 rule.partitionCapacity.createDraft,rule,CreateDraftRepo,getDefinition,read,ruleDefinition,return-type,id:string,Promise<RuleDefinitionRecord|undefined>
-rule.partitionCapacity.createDraft,rule,CreateDraftRepo,compareAndSwapVersion,probe,?,unknown,id:string,Promise<boolean>
+rule.partitionCapacity.createDraft,rule,CreateDraftRepo,compareAndSwapVersion,probe,ruleDefinition,iface-majority,id:string,Promise<boolean>
 rule.partitionCapacity.createDraft,rule,CreateDraftRepo,getIdempotencyRecord,read,idempotency,return-type,idempotencyKey:string,Promise<IdempotencyRecord|undefined>
 rule.partitionCapacity.createDraft,rule,CreateDraftRepo,putIdempotencyRecord,write,idempotency,param-type,record:IdempotencyRecord,Promise<void>
 rule.profileAdoption.createDraft,rule,ProfileAdoptionDraftRepo,findByIdempotencyKey,read,profileAdoptionDraft,return-type,idempotencyKey:string,Promise<ProfileAdoptionDraftRecord|undefined>
@@ -153,6 +167,9 @@ rule.sharedAllocation.createDraft,rule,DraftStore,saveCommand,write,draftCommand
 rule.sharedAllocation.createDraft,rule,DraftStore,getControl,read,control,return-type,definitionId:string,Promise<ControlRecord|undefined>
 rule.sharedAllocation.createDraft,rule,DraftStore,saveControl,write,control,param-type,record:ControlRecord,Promise<void>
 rule.sharedAllocation.createDraft,rule,DraftStore,saveRuleRevision,write,ruleRevision,param-type,record:RuleRevisionRecord,Promise<void>
+rule.simulateDraft,rule,RuleRevisionPort,get,read,ruleRevision,return-type,id:string,Promise<RuleRevisionRecord|undefined>
+rule.simulateDraft,rule,IdempotencyPort,get,read,idempotency,return-type,key:string,Promise<IdempotencyRecord|undefined>
+rule.simulateDraft,rule,IdempotencyPort,set,write,idempotency,iface-name,key:string,Promise<void>
 rule.submitDraft,rule,SubmitDraftRepo,getIdempotencyRecord,read,idempotency,return-type,idempotencyKey:string,Promise<StoredIdempotencyRecord|null>
 rule.submitDraft,rule,SubmitDraftRepo,saveIdempotencyRecord,write,idempotency,param-type,record:StoredIdempotencyRecord,Promise<void>
 rule.submitDraft,rule,SubmitDraftRepo,applySubmitDraft,write,applySubmitDraftResult,return-type,command:ApplySubmitDraftCommand,Promise<ApplySubmitDraftResult>
@@ -167,4 +184,4 @@ transport.event.record,transport,TransportEventRecordStore,findByIdempotencyKey,
 transport.event.record,transport,TransportEventRecordStore,findBySourceKey,read,recordedTransportEvent,return-type,sourceNamespace:string,Promise<RecordedTransportEvent|undefined>
 transport.event.record,transport,TransportEventRecordStore,save,write,recordedTransportEvent,param-type,record:RecordedTransportEvent,Promise<void>
 transport.route.createDraft,transport,CreateDraftRepository,findByIdempotencyKey,read,idempotency,return-type,idempotencyKey:string,Promise<IdempotencyRecord|undefined>
-transport.route.createDraft,transport,CreateDraftRepository,save,write,?,unknown,idempotencyKey:string,Promise<void>
+transport.route.createDraft,transport,CreateDraftRepository,save,write,idempotency,iface-majority,idempotencyKey:string,Promise<void>
