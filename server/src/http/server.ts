@@ -294,6 +294,25 @@ export function normalizeResult(
   return null;
 }
 
+/** `/api/tnet/<path>` 或 `/api/<path>` → 域内相对路径（page 层用）。 */
+function pagePathOf(rawPath: string): string {
+  return rawPath.split('?')[0].replace(/^\/api\/tnet\//, '').replace(/^\/api\//, '');
+}
+
+/** 按注册键模式（含 `{}`）从实际路径取参数，序号键 `0..n` + 语义键 `id`（单参数时）。 */
+function pageParamsOf(pattern: string, actual: string): Record<string, string> {
+  const patSegs = pattern.split('/');
+  const actSegs = actual.split('/');
+  if (patSegs.length !== actSegs.length) return {};
+  const out: Record<string, string> = {};
+  patSegs.forEach((seg, i) => {
+    if (seg !== '{}') return;
+    out[String(Object.keys(out).length)] = decodeURIComponent(actSegs[i] ?? '');
+  });
+  if (Object.keys(out).length === 1) out.id = out['0'];
+  return out;
+}
+
 export function createApiServer(opts: ServerOptions): ApiServer {
   const host = opts.host ?? '127.0.0.1';
   const ledger: ReceiptLedger = { entries: [], limit: 10_000, dropped: 0 };
@@ -412,9 +431,16 @@ export function createApiServer(opts: ServerOptions): ApiServer {
     // currentTenantId() 取租户（来自会话、不取 body）。无鉴权模式（AUTH_MODE=off/
     // 测试）principal 缺失，直接调用，保持 M2 既有行为不变。
     try {
-      // page 聚合层（M4-2）需要同时拿到 query 与 body（GET 无 body，过滤条件在 query）
+      // page 聚合层（M4-2）需要同时拿到 query、body 与**路径参数**：
+      // `GET /api/tnet/conversations/<id>/messages` 这类端点没有路径参数就无从查询。
+      // 参数从「注册键（可能是 `{}` 模式）」与实际路径对位得出，不靠 handler 自己截字符串。
       const handlerInput: unknown = route.apiId.startsWith('page:')
-        ? { query: Object.fromEntries(new URL(rawPath, 'http://127.0.0.1').searchParams), body }
+        ? {
+            query: Object.fromEntries(new URL(rawPath, 'http://127.0.0.1').searchParams),
+            body,
+            path: pagePathOf(rawPath),
+            params: pageParamsOf(route.apiId.replace(/^page:[A-Z]+\s/, ''), pagePathOf(rawPath)),
+          }
         : body;
       const invoke = () => handler(handlerInput);
       const principal = (req as IncomingMessage & { principal?: PrincipalLike }).principal;

@@ -191,6 +191,42 @@ function resolveAlias(table: RouteTable, tnet: string): string | undefined {
   return bestApi;
 }
 
+
+/**
+ * page 聚合层路由解析：先精确键，再含 `{}` 的模式键（最长者优先）。
+ *
+ * 为什么要模式：`GET /api/tnet/conversations/{id}/messages` 这类端点带路径参数，
+ * page 表原先只做 `pages.get(tnet)` 精确匹配，注册了也永远命中不到。
+ * 方法选择与旧逻辑一致：命中请求方法者优先，否则取第一个，由请求期 405 兜底。
+ */
+function resolvePageMeta(
+  table: RouteTable,
+  tnet: string,
+  reqMethod?: string,
+): { meta: { method: 'GET' | 'POST'; kind: 'command' | 'query' }; key: string } | undefined {
+  const pick = (
+    metas: Array<{ method: 'GET' | 'POST'; kind: 'command' | 'query' }>,
+    key: string,
+  ): { meta: { method: 'GET' | 'POST'; kind: 'command' | 'query' }; key: string } => {
+    const want = (reqMethod ?? 'GET').toUpperCase();
+    return { meta: metas.find((m) => m.method === want) ?? metas[0], key };
+  };
+
+  const exact = table.pages?.get(tnet);
+  if (exact !== undefined && exact.length > 0) return pick(exact, tnet);
+
+  let bestKey = '';
+  let best: Array<{ method: 'GET' | 'POST'; kind: 'command' | 'query' }> | undefined;
+  for (const [key, metas] of table.pages ?? []) {
+    if (!key.includes('{}') || key.length <= bestKey.length || metas.length === 0) continue;
+    const pattern = new RegExp(
+      `^${key.split('{}').map((s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('[^/]+')}$`,
+    );
+    if (pattern.test(tnet)) { bestKey = key; best = metas; }
+  }
+  return best === undefined ? undefined : pick(best, bestKey);
+}
+
 /**
  * 匹配一条请求路径。
  * - `/api/cmd/<api_id>`：契约路由（594 条之一）或 unknown
@@ -209,11 +245,18 @@ export function match(table: RouteTable, rawPath: string, reqMethod?: string): M
     // ── M4-2：page 聚合层端点优先于 REST 别名。
     // 同一路径可能有多个方法（如 page/ruleDrafts 的 GET 列表 + POST 创建）：
     // 命中请求方法的那个；方法不存在时取第一个，由上层 `req.method !== route.method → 405` 兜底。
-    const metas = table.pages?.get(tnet);
-    if (metas !== undefined && metas.length > 0) {
-      const want = (reqMethod ?? 'GET').toUpperCase();
-      const hit = metas.find((m) => m.method === want) ?? metas[0];
-      return { type: 'contract', route: { apiId: `page:${hit.method} ${tnet}`, kind: hit.kind, method: hit.method } };
+    const pageHit = resolvePageMeta(table, tnet, reqMethod);
+    if (pageHit !== undefined) {
+      // apiId 用**注册键**（可能是 `{}` 模式）而不是实际路径：
+      // handler 表按注册键索引，用实际路径会取不到 handler → 501。
+      return {
+        type: 'contract',
+        route: {
+          apiId: `page:${pageHit.meta.method} ${pageHit.key}`,
+          kind: pageHit.meta.kind,
+          method: pageHit.meta.method,
+        },
+      };
     }
 
     // ── M4-1：先查语义别名（命中即按契约路由分发，鉴权/ALS/方法校验/结果归一闪全复用）

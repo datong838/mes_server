@@ -24,6 +24,22 @@ const TENANT = '22222222-2222-4222-8222-222222222222';
 const USER = 'e2e';
 const PASS = 'E2E-Pass-2026';
 
+/**
+ * 本脚本会写入/断言的全部 kind —— **清场与断言共用这一份**。
+ * 2026-11-29 实测：新增页面后只清了旧的 3 个 kind，重跑时 syncTask 累积成 2 条、
+ * duplicated 变 true、消息条数翻倍，两处断言假红。清单不共用就会反复踩。
+ */
+const E2E_KINDS = [
+  'customerProjectDoc', 'warehouseReceivingLine', 'ruleDraft',
+  'idempotency:page.customerConfirm.confirm', 'idempotency:page.ruleDrafts.create',
+  'complaintMeasure', 'idempotency:page.complaintMeasures.create',
+  'freightHandoff', 'idempotency:page.freightHandoff.submit',
+  'energyShare', 'idempotency:page.energySharing.create',
+  'syncTask', 'idempotency:page.deviceSync.submit',
+  'shopObservation', 'idempotency:page.shopObservations.create',
+  'conversation', 'conversationMessage', 'idempotency:page.conversations.send',
+] as const;
+
 const rows: Array<[string, boolean, string]> = [];
 function check(name: string, ok: boolean, detail = ''): void {
   rows.push([name, ok, detail]);
@@ -91,10 +107,7 @@ async function main(): Promise<void> {
   const pool = new Pool({ connectionString: DB, max: 4 });
   try {
     // ── 造数（只动本脚本的测试租户）
-    await pool.query('delete from records_data where tenant_id = $1 and kind = any($2)', [TENANT, [
-      'customerProjectDoc', 'warehouseReceivingLine', 'ruleDraft',
-      'idempotency:page.customerConfirm.confirm', 'idempotency:page.ruleDrafts.create',
-    ]]);
+    await pool.query('delete from records_data where tenant_id = $1 and kind = any($2)', [TENANT, E2E_KINDS]);
     await pool.query('delete from auth.auth_credential where username = $1', [USER]);
     await pool.query(
       `insert into auth.auth_credential
@@ -116,9 +129,13 @@ async function main(): Promise<void> {
     await start();
     check('E1 起服就绪（真进程）', true, BASE);
 
-    const login = await call('POST', '/api/auth/login', undefined, { username: USER, password: PASS });
+    // 显式传 tenantId：不依赖"库里有且只有一个 active 租户"（多租户/并行测试时会 404）
+    const login = await call('POST', '/api/auth/login', undefined, {
+      username: USER, password: PASS, tenantId: TENANT,
+    });
     const token = login.json?.data?.accessToken ?? login.json?.accessToken;
-    check('E2 真登录拿到 token', typeof token === 'string' && token.length > 20, `status=${login.status}`);
+    check('E2 真登录拿到 token', typeof token === 'string' && token.length > 20,
+      `status=${login.status} body=${JSON.stringify(login.json).slice(0, 200)}`);
     if (typeof token !== 'string') throw new Error('登录失败');
 
     // ── 三页：列表
@@ -193,6 +210,96 @@ async function main(): Promise<void> {
     const unknownPath = await call('POST', '/api/tnet/no-such-domain/no-such-action', token, {});
     check('E17 未登记路径 → 404（别名扩充不得把未知路径也吞掉）',
       unknownPath.status === 404, `status=${unknownPath.status}`);
+
+    // ── M4-c 第一批：6 页 12 端点真打（读形状 + 写落库 + 幂等重放）
+    const cm = await call('POST', '/api/tnet/complaint-measures', token, {
+      complaintId: 'E2E-C1', customerName: 'E2E客户', issue: '划伤', measure: '护板',
+      owner: '张三', requestId: 'e2e-cm-1',
+    });
+    check('E18 客诉措施创建 → 200 且 status=OPEN', cm.status === 200 && cm.json?.status === 'OPEN',
+      `status=${cm.status} docStatus=${cm.json?.status}`);
+
+    const cmDup = await call('POST', '/api/tnet/complaint-measures', token, {
+      complaintId: 'E2E-C1', customerName: 'E2E客户', issue: '划伤', measure: '护板',
+      owner: '张三', requestId: 'e2e-cm-1',
+    });
+    check('E19 同 requestId 重放 → replayed=true', cmDup.json?.replayed === true,
+      `replayed=${String(cmDup.json?.replayed)}`);
+
+    const cmList = await call('GET', '/api/tnet/complaint-measures?page=1&pageSize=10&keyword=E2E', token);
+    check('E20 客诉措施列表 → {items,total,page,pageSize} 且筛选生效',
+      cmList.status === 200 && cmList.json?.total === 1 && cmList.json?.page === 1,
+      `total=${cmList.json?.total} page=${cmList.json?.page} pageSize=${cmList.json?.pageSize}`);
+
+    const fh = await call('POST', '/api/tnet/freight-handoff', token, {
+      shipmentNo: 'E2E-SH1', carrierName: '顺达', freightAmount: 880, currency: 'CNY',
+    });
+    check('E21 运输费用交接 → HANDED_OFF 且返回幂等键', fh.status === 200
+      && fh.json?.status === 'HANDED_OFF' && typeof fh.json?.idempotencyKey === 'string',
+      `status=${fh.status} handoff=${String(fh.json?.status)}`);
+
+    const es = await call('POST', '/api/tnet/energy-sharing/shares', token, {
+      requestId: 'e2e-es-1', sourceId: 'SITE-A', targetSiteId: 'SITE-B', energyKwh: 120,
+    });
+    check('E22 能源共享创建 → status=shared', es.status === 200 && es.json?.status === 'shared',
+      `status=${es.status} share=${String(es.json?.status)}`);
+
+    const ds = await call('POST', '/api/tnet/device-sync/submit', token, {
+      deviceId: 'E2E-DEV', deviceName: '三号机', payload: '{"q":1}', idempotencyKey: 'e2e-sync-1',
+    });
+    const dsDup = await call('POST', '/api/tnet/device-sync/submit', token, {
+      deviceId: 'E2E-DEV', deviceName: '三号机', payload: '{"q":1}', idempotencyKey: 'e2e-sync-1',
+    });
+    check('E23 设备同步：首次 duplicated=false、重放 duplicated=true',
+      ds.json?.duplicated === false && dsDup.json?.duplicated === true,
+      `first=${String(ds.json?.duplicated)} again=${String(dsDup.json?.duplicated)}`);
+
+    const queue = await call('GET', '/api/tnet/device-sync/queue', token);
+    check('E24 同步队列形状是 {tasks,receipts}（不是 items/total）',
+      queue.status === 200 && Array.isArray(queue.json?.tasks) && Array.isArray(queue.json?.receipts),
+      `keys=${Object.keys(queue.json ?? {}).sort().join(',')}`);
+
+    const ob = await call('POST', '/api/tnet/shop-observations', token, {
+      shopId: 'E2E-SHOP', title: '通道堆放', detail: '占道', observer: '李四',
+      observedAt: '2026-11-29T10:00:00Z',
+    });
+    check('E25 现场观察创建 → status=OPEN', ob.status === 200 && ob.json?.status === 'OPEN',
+      `status=${ob.status} obs=${String(ob.json?.status)}`);
+
+    const obList = await call('GET', '/api/tnet/shop-observations?page=1&pageSize=10&shopId=E2E-SHOP', token);
+    check('E26 现场观察列表按 shopId 过滤 → total=1',
+      obList.status === 200 && obList.json?.total === 1, `total=${obList.json?.total}`);
+
+    // 查库复核：不只看 HTTP 200，也不只看响应体 —— 真行必须在
+    const dbBatch = await pool.query(
+      `select kind, count(*)::int c from records_data
+        where tenant_id=$1 and kind = any($2) group by kind order by kind`,
+      [TENANT, ['complaintMeasure', 'freightHandoff', 'energyShare', 'syncTask', 'shopObservation']],
+    );
+    const got = Object.fromEntries(dbBatch.rows.map((r) => [r.kind, r.c]));
+    // ── 协作会话（聊天框数据面）：带路径参数的 page 端点必须真命中
+    const sendMsg = await call('POST', '/api/tnet/conversations/E2E-CONV/messages', token, {
+      authorId: 'e2e-user', authorName: 'E2E', content: '联调第一条',
+    });
+    check('E28 发消息 → 200 且 conversationId 正确（路径参数被解析）',
+      sendMsg.status === 200 && sendMsg.json?.message?.conversationId === 'E2E-CONV',
+      `status=${sendMsg.status} conv=${String(sendMsg.json?.message?.conversationId)}`);
+
+    const msgs = await call('GET', '/api/tnet/conversations/E2E-CONV/messages', token);
+    check('E29 拉消息 → 1 条且内容一致',
+      msgs.status === 200 && msgs.json?.items?.length === 1 && msgs.json?.items?.[0]?.content === '联调第一条',
+      `count=${msgs.json?.items?.length}`);
+
+    const convs = await call('GET', '/api/tnet/conversations', token);
+    check('E30 会话列表 → 自动建会话且有 lastMessageAt',
+      convs.status === 200 && convs.json?.items?.length === 1
+      && typeof convs.json?.items?.[0]?.lastMessageAt === 'string',
+      `count=${convs.json?.items?.length}`);
+
+    check('E27 查库：5 个 kind 各落 1 行（幂等没制造重复行）',
+      got.complaintMeasure === 1 && got.freightHandoff === 1 && got.energyShare === 1
+      && got.syncTask === 1 && got.shopObservation === 1,
+      JSON.stringify(got));
   } finally {
     await stop();
     await pool.end().catch(() => undefined);

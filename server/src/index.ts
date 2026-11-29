@@ -28,6 +28,13 @@ import { createAuthRoutes } from './auth/routes.js';
 import { CUSTOMER_CONFIRM_PAGES, createCustomerConfirmHandlers } from './page/customer-confirm.page.js';
 import { RULE_DRAFTS_PAGES, createRuleDraftsHandlers } from './page/rule-drafts.page.js';
 import { WAREHOUSE_RECEIVING_PAGES, createWarehouseReceivingHandlers } from './page/warehouse-receiving.page.js';
+import { COMPLAINT_MEASURES_PAGES, createComplaintMeasuresHandlers } from './page/complaint-measures.page.js';
+import { FREIGHT_HANDOFF_PAGES, createFreightHandoffHandlers } from './page/freight-handoff.page.js';
+import { ENERGY_SHARING_PAGES, createEnergySharingHandlers } from './page/energy-sharing.page.js';
+import { DEMAND_CONVERSION_PAGES, createDemandConversionHandlers } from './page/demand-conversion.page.js';
+import { DEVICE_SYNC_PAGES, createDeviceSyncHandlers } from './page/device-sync.page.js';
+import { SHOP_OBSERVATIONS_PAGES, createShopObservationsHandlers } from './page/shop-observations.page.js';
+import { CONVERSATIONS_PAGES, createConversationsHandlers } from './page/conversations.page.js';
 import type { HandlerFn, HandlerResolver } from './http/server.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url)); // .../src（本文件在 src/ 根）
@@ -199,6 +206,15 @@ async function main(): Promise<void> {
       { defs: CUSTOMER_CONFIRM_PAGES, make: createCustomerConfirmHandlers },
       { defs: RULE_DRAFTS_PAGES, make: createRuleDraftsHandlers },
       { defs: WAREHOUSE_RECEIVING_PAGES, make: createWarehouseReceivingHandlers },
+      // M4-c 第一批：6 页 11 端点（C-define 里判 A-page-move 的页面，路径沿用前端现值）
+      { defs: COMPLAINT_MEASURES_PAGES, make: createComplaintMeasuresHandlers },
+      { defs: FREIGHT_HANDOFF_PAGES, make: createFreightHandoffHandlers },
+      { defs: ENERGY_SHARING_PAGES, make: createEnergySharingHandlers },
+      { defs: DEMAND_CONVERSION_PAGES, make: createDemandConversionHandlers },
+      { defs: DEVICE_SYNC_PAGES, make: createDeviceSyncHandlers },
+      { defs: SHOP_OBSERVATIONS_PAGES, make: createShopObservationsHandlers },
+      // 协作会话（W 端聊天框）：带路径参数 `conversations/{}/messages`
+      { defs: CONVERSATIONS_PAGES, make: createConversationsHandlers },
     ];
     const pages = new Map<string, Array<{ method: 'GET' | 'POST'; kind: 'command' | 'query' }>>();
     for (const m of modules) {
