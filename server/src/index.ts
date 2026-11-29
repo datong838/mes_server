@@ -67,10 +67,24 @@ const NEEDS_REPO_COUNT = ((): number => {
 /** 有实现但无 schema 的 handler（永远打不到），数量稳定，变化时显式改这里。 */
 const ORPHAN_HANDLERS = 3;
 
+// 三个常量改为**从真相文件推导**（2026-11-29 M3 收尾）：
+// contracts ← contracts/INDEX.json 的 apis.length
+// rest      ← server/src/http/rest-map.json 的 entries 数
+// ghosts    ← 设计库 INDEX 与当前 INDEX 的差集（与 router.diffGhostApis 同口径）
+// 硬编码的代价：任何一次契约/登记变更都会让起服自检假红，而人只会去改数字，不再看差异。
+const DESIGN_INDEX = join(CLOUD_ROOT, 'contracts', 'INDEX.json');
+const CONTRACTS_INDEX = join(CLOUD_ROOT, 'contracts', 'schemas', 'INDEX.json');
+const REST_MAP_PATH = join(HERE, 'http', 'rest-map.json');
+
 const EXPECT = {
-  contracts: 594,
-  ghosts: 11,
-  rest: 239,
+  contracts: (JSON.parse(readFileSync(CONTRACTS_INDEX, 'utf8')) as { apis: unknown[] }).apis.length,
+  ghosts: (() => {
+    const design = JSON.parse(readFileSync(DESIGN_INDEX, 'utf8')) as { apis: Array<{ api_id: string }> };
+    const disk = JSON.parse(readFileSync(CONTRACTS_INDEX, 'utf8')) as { apis: Array<{ api_id: string }> };
+    const diskIds = new Set(disk.apis.map((a) => a.api_id));
+    return design.apis.filter((a) => !diskIds.has(a.api_id)).length;
+  })(),
+  rest: (JSON.parse(readFileSync(REST_MAP_PATH, 'utf8')) as { entries: unknown[] }).entries.length,
   manifest: MANIFEST_COUNT,
   needsRepository: NEEDS_REPO_COUNT,
   registered: MANIFEST_COUNT - NEEDS_REPO_COUNT,
