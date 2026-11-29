@@ -15,6 +15,7 @@
  *        回执条数 == 请求数、只绑 127.0.0.1。
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { loadRouteTable } from './router.js';
 import { createApiServer, type ApiServer } from './server.js';
@@ -59,9 +60,17 @@ beforeAll(async () => {
   const table = loadRouteTable(CONTRACTS, join(HERE, 'rest-map.json'), join(CLOUD_ROOT, 'contracts', 'INDEX.json'));
   const registry = createRegistry({ manifestPath: join(HERE, 'handler-manifest.json'), baseDir: SERVER_ROOT });
   const pre = await registry.preload();
-  // 139 = 96 注册 + 43 需接库（M2 收口口径，见 handler-contract.test.ts）
-  expect(pre.loaded).toBe(96);
-  expect(pre.skipped).toBe(43);
+  // 无库模式：loaded + skipped 必须等于 manifest 总数；skipped 必须等于 needs-repository 清单
+  // （2026-11-29：manifest 打分修正后清单 43→44，写死 96/43 会烂）
+  const manifest = JSON.parse(readFileSync(join(HERE, 'handler-manifest.json'), 'utf8')) as {
+    entries: unknown[];
+  };
+  const needs = JSON.parse(readFileSync(join(HERE, 'needs-repository.json'), 'utf8')) as {
+    count?: number;
+    ids: string[];
+  };
+  expect(pre.loaded + pre.skipped).toBe(manifest.entries.length);
+  expect(pre.skipped).toBe(needs.count ?? needs.ids.length);
   expect(pre.failed).toEqual([]);
   api = createApiServer({ table, handlers: registry, contractsDir: CONTRACTS, port: 0 });
   const port = await api.listen(0);
