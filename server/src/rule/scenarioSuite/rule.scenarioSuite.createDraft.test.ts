@@ -63,9 +63,10 @@ function makeDeps(): InMemoryDeps {
   return createInMemoryDeps([{ id: DEFINITION_ID, version: '1' }]);
 }
 
-function expectRuleError(action: () => unknown, code: string): RuleCommandError {
+/** handler 自 M3 起异步：同步抛错与异步 reject 都要能捕获。 */
+async function expectRuleError(action: () => unknown, code: string): Promise<RuleCommandError> {
   try {
-    action();
+    await action();
   } catch (error) {
     expect(error).toBeInstanceOf(RuleCommandError);
     const ruleError = error as RuleCommandError;
@@ -76,11 +77,11 @@ function expectRuleError(action: () => unknown, code: string): RuleCommandError 
 }
 
 describe('rule.scenarioSuite.createDraft', () => {
-  it('creates a draft and returns a completed receipt', () => {
+  it('creates a draft and returns a completed receipt', async () => {
     const deps = makeDeps();
     const handler = createDraftHandler(deps);
 
-    const response: CreateDraftResponse = handler(makeRequest());
+    const response: CreateDraftResponse = await handler(makeRequest());
 
     expect(response.status).toBe('completed');
     expect(response.receipt.commandCode).toBe(COMMAND_CODE);
@@ -105,62 +106,62 @@ describe('rule.scenarioSuite.createDraft', () => {
 
     expect(deps.drafts.draftCount).toBe(1);
     expect(deps.drafts.receiptCount).toBe(1);
-    expect(deps.drafts.findDraft(response.result.draftId)?.businessDate).toBe('2024-05-20');
+    expect((await deps.drafts.findDraft(response.result.draftId))?.businessDate).toBe('2024-05-20');
   });
 
-  it('rejects invalid arguments with INVALID_ARGUMENT', () => {
+  it('rejects invalid arguments with INVALID_ARGUMENT', async () => {
     const deps = makeDeps();
     const handler = createDraftHandler(deps);
 
-    const emptyKey = expectRuleError(
+    const emptyKey = await expectRuleError(
       () => handler(makeRequest((request) => { request.idempotencyKey = ''; })),
       'INVALID_ARGUMENT',
     );
     expect(emptyKey.httpStatus).toBe(400);
     expect(emptyKey.details?.field).toBe('idempotencyKey');
 
-    expectRuleError(
+    await expectRuleError(
       () => handler(makeRequest((request) => { request.businessDate = '2024-02-31'; })),
       'INVALID_ARGUMENT',
     );
-    expectRuleError(
+    await expectRuleError(
       () => handler(makeRequest((request) => { request.payload.purpose = 'production'; })),
       'INVALID_ARGUMENT',
     );
-    expectRuleError(
+    await expectRuleError(
       () => handler(makeRequest((request) => { request.payload.definition.expectedVersion = '0'; })),
       'INVALID_ARGUMENT',
     );
-    expectRuleError(
+    await expectRuleError(
       () => handler(makeRequest((request) => { request.payload.cases[1].caseKey = 'case-1'; })),
       'INVALID_ARGUMENT',
     );
-    expectRuleError(
+    await expectRuleError(
       () => handler(makeRequest((request) => { request.payload.cases[1].caseNo = 1; })),
       'INVALID_ARGUMENT',
     );
-    expectRuleError(
+    await expectRuleError(
       () => handler(makeRequest((request) => { request.payload.cases[0].inputJson = '{"a":1,"a":2}'; })),
       'INVALID_ARGUMENT',
     );
-    expectRuleError(
+    await expectRuleError(
       () => handler(makeRequest((request) => { request.payload.cases[0].expectedJson = '{"amount":NaN}'; })),
       'INVALID_ARGUMENT',
     );
 
-    const safe = runCreateDraft(deps, makeRequest((request) => { request.reason = ''; }));
+    const safe = await runCreateDraft(deps, makeRequest((request) => { request.reason = ''; }));
     expect(safe.ok).toBe(false);
     expect(safe.error?.code).toBe('INVALID_ARGUMENT');
     expect(deps.drafts.draftCount).toBe(0);
   });
 
-  it('replays the same idempotency key without creating a second draft', () => {
+  it('replays the same idempotency key without creating a second draft', async () => {
     const deps = makeDeps();
     const handler = createDraftHandler(deps);
 
-    const first = handler(makeRequest());
-    const second = handler(makeRequest());
-    const third = handler(makeRequest());
+    const first = await handler(makeRequest());
+    const second = await handler(makeRequest());
+    const third = await handler(makeRequest());
 
     expect(first.receipt.replayed).toBe(false);
     expect(second.receipt.replayed).toBe(true);
@@ -175,12 +176,12 @@ describe('rule.scenarioSuite.createDraft', () => {
     expect(deps.drafts.receiptCount).toBe(1);
   });
 
-  it('rejects a reused idempotency key with a different body', () => {
+  it('rejects a reused idempotency key with a different body', async () => {
     const deps = makeDeps();
     const handler = createDraftHandler(deps);
 
-    const first = handler(makeRequest());
-    const conflict = expectRuleError(
+    const first = await handler(makeRequest());
+    const conflict = await expectRuleError(
       () => handler(makeRequest((request) => { request.reason = 'a totally different reason'; })),
       'IDEMPOTENCY_CONFLICT',
     );
@@ -188,14 +189,14 @@ describe('rule.scenarioSuite.createDraft', () => {
     expect(conflict.httpStatus).toBe(409);
     expect(conflict.details?.idempotencyKey).toBe('suite-draft-0001');
     expect(deps.drafts.draftCount).toBe(1);
-    expect(deps.drafts.findDraft(first.result.draftId)?.contentDigest).toBe(first.result.contentDigest);
+    expect((await deps.drafts.findDraft(first.result.draftId))?.contentDigest).toBe(first.result.contentDigest);
   });
 
-  it('enforces definition existence and CAS version', () => {
+  it('enforces definition existence and CAS version', async () => {
     const deps = makeDeps();
     const handler = createDraftHandler(deps);
 
-    const mismatch = expectRuleError(
+    const mismatch = await expectRuleError(
       () => handler(makeRequest((request) => { request.payload.definition.expectedVersion = '2'; })),
       'VERSION_CONFLICT',
     );
@@ -203,7 +204,7 @@ describe('rule.scenarioSuite.createDraft', () => {
     expect(mismatch.details?.expected).toBe('2');
     expect(mismatch.details?.actual).toBe('1');
 
-    const missing = expectRuleError(
+    const missing = await expectRuleError(
       () =>
         handler(
           makeRequest((request) => {

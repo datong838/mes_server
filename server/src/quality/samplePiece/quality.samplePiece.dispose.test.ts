@@ -128,12 +128,12 @@ describe('quality.samplePiece.dispose handler', () => {
       version: '2',
     });
 
-    const piece = store.getPieceControl(PIECE_CONTROL_ID);
+    const piece = await store.getPieceControl(PIECE_CONTROL_ID);
     expect(piece?.version).toBe(2n);
     expect(piece?.disposedAt).toBe(DISPOSED_AT);
     expect(piece?.disposalMode).toBe('destroyed');
-    expect(store.listDisposals()).toHaveLength(1);
-    expect(store.listDisposals()[0]?.businessDate).toBe('2024-05-06');
+    expect(await store.listDisposals()).toHaveLength(1);
+    expect((await store.listDisposals())[0]?.businessDate).toBe('2024-05-06');
   });
 
   it('rejects malformed commands with INVALID_ARGUMENT and path details', async () => {
@@ -191,8 +191,8 @@ describe('quality.samplePiece.dispose handler', () => {
     expect(second.receipt.completedAt).toBe(first.receipt.completedAt);
     expect(second.result).toEqual(first.result);
 
-    expect(store.getPieceControl(PIECE_CONTROL_ID)?.version).toBe(2n);
-    expect(store.listDisposals()).toHaveLength(1);
+    expect((await store.getPieceControl(PIECE_CONTROL_ID))?.version).toBe(2n);
+    expect(await store.listDisposals()).toHaveLength(1);
   });
 
   it('rejects reusing an idempotency key with a different payload', async () => {
@@ -215,8 +215,8 @@ describe('quality.samplePiece.dispose handler', () => {
     expect(error.code).toBe('VERSION_CONFLICT');
     expect(error.httpStatus).toBe(409);
     expect(error.details).toContain('committedVersion=1');
-    expect(store.getPieceControl(PIECE_CONTROL_ID)?.version).toBe(1n);
-    expect(store.listDisposals()).toHaveLength(0);
+    expect((await store.getPieceControl(PIECE_CONTROL_ID))?.version).toBe(1n);
+    expect(await store.listDisposals()).toHaveLength(0);
   });
 
   it('rejects a second disposal of the same piece with ALREADY_DISPOSED', async () => {

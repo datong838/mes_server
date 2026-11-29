@@ -62,9 +62,10 @@ function makeDeps(repo: InMemoryExtensionRepo) {
   };
 }
 
-function captureError(run: () => unknown): ExtendRetentionError {
+/** handler 自 M3 起异步：同步抛错与异步 reject 都要能被捕获。 */
+async function captureError(run: () => unknown): Promise<ExtendRetentionError> {
   try {
-    run();
+    await run();
   } catch (error) {
     if (error instanceof ExtendRetentionError) {
       return error;
@@ -75,9 +76,9 @@ function captureError(run: () => unknown): ExtendRetentionError {
 }
 
 describe('quality.samplePiece.extendRetention', () => {
-  it('extends the retention window and returns a completed receipt', () => {
+  it('extends the retention window and returns a completed receipt', async () => {
     const repo = seedRepo();
-    const response = extendRetention(buildRequest(), makeDeps(repo));
+    const response = await extendRetention(buildRequest(), makeDeps(repo));
 
     expect(response.status).toBe('completed');
     expect(response.receipt.commandCode).toBe('quality.samplePiece.extendRetention');
@@ -98,35 +99,35 @@ describe('quality.samplePiece.extendRetention', () => {
     expect(pieceObject).toBeDefined();
     expect(pieceObject?.revisionRef.committedVersion).toBe('8');
 
-    const stored = repo.getPieceControl(PIECE_CONTROL_ID);
+    const stored = await repo.getPieceControl(PIECE_CONTROL_ID);
     expect(stored?.version).toBe('8');
     expect(stored?.retentionUntil).toBe('2025-06-01T12:00:00.000000Z');
   });
 
-  it('rejects an invalid request with INVALID_REQUEST and field level details', () => {
+  it('rejects an invalid request with INVALID_REQUEST and field level details', async () => {
     const repo = seedRepo();
     const raw = buildRequest() as unknown as Record<string, unknown>;
     delete raw['reason'];
     raw['idempotencyKey'] = '';
 
-    const error = captureError(() => extendRetention(raw, makeDeps(repo)));
+    const error = await captureError(() => extendRetention(raw, makeDeps(repo)));
 
     expect(error.code).toBe('INVALID_REQUEST');
     expect(error.httpStatus).toBe(400);
     expect(error.details.length).toBeGreaterThanOrEqual(2);
     expect(error.details.map((detail) => detail.path)).toContain('$.reason');
     expect(error.details.map((detail) => detail.path)).toContain('$.idempotencyKey');
-    expect(repo.getPieceControl(PIECE_CONTROL_ID)?.version).toBe('7');
+    expect((await repo.getPieceControl(PIECE_CONTROL_ID))?.version).toBe('7');
   });
 
-  it('rejects malformed identifiers and versions', () => {
+  it('rejects malformed identifiers and versions', async () => {
     const repo = seedRepo();
     const request = buildRequest() as unknown as Record<string, unknown>;
     const payload = request['payload'] as Record<string, unknown>;
     payload['pieceControl'] = { id: 'not-a-uuid', expectedVersion: '0' };
     payload['newRetentionUntil'] = '2025-06-01T12:00:00Z';
 
-    const error = captureError(() => extendRetention(request, makeDeps(repo)));
+    const error = await captureError(() => extendRetention(request, makeDeps(repo)));
 
     expect(error.code).toBe('INVALID_REQUEST');
     const paths = error.details.map((detail) => detail.path);
@@ -135,60 +136,60 @@ describe('quality.samplePiece.extendRetention', () => {
     expect(paths).toContain('$.payload.newRetentionUntil');
   });
 
-  it('replays the stored receipt for a duplicate idempotency key', () => {
+  it('replays the stored receipt for a duplicate idempotency key', async () => {
     const repo = seedRepo();
     const deps = makeDeps(repo);
 
-    const first = extendRetention(buildRequest(), deps);
-    const second = extendRetention(buildRequest(), deps);
+    const first = await extendRetention(buildRequest(), deps);
+    const second = await extendRetention(buildRequest(), deps);
 
     expect(first.receipt.replayed).toBe(false);
     expect(second.receipt.replayed).toBe(true);
     expect(second.receipt.receiptId).toBe(first.receipt.receiptId);
     expect(second.result.piece.version).toBe(first.result.piece.version);
-    expect(repo.getPieceControl(PIECE_CONTROL_ID)?.version).toBe('8');
+    expect((await repo.getPieceControl(PIECE_CONTROL_ID))?.version).toBe('8');
   });
 
-  it('rejects reuse of an idempotency key with a different payload', () => {
+  it('rejects reuse of an idempotency key with a different payload', async () => {
     const repo = seedRepo();
     const deps = makeDeps(repo);
 
-    extendRetention(buildRequest(), deps);
+    await extendRetention(buildRequest(), deps);
     const conflicting = buildRequest();
     conflicting.reason = 'different reason for the same idempotency key';
 
-    const error = captureError(() => extendRetention(conflicting, deps));
+    const error = await captureError(() => extendRetention(conflicting, deps));
 
     expect(error.code).toBe('IDEMPOTENCY_CONFLICT');
     expect(error.httpStatus).toBe(409);
-    expect(repo.getPieceControl(PIECE_CONTROL_ID)?.version).toBe('8');
+    expect((await repo.getPieceControl(PIECE_CONTROL_ID))?.version).toBe('8');
   });
 
-  it('rejects a stale piece control version with VERSION_CONFLICT', () => {
+  it('rejects a stale piece control version with VERSION_CONFLICT', async () => {
     const repo = seedRepo();
     const request = buildRequest();
     request.payload.pieceControl.expectedVersion = '6';
 
-    const error = captureError(() => extendRetention(request, makeDeps(repo)));
+    const error = await captureError(() => extendRetention(request, makeDeps(repo)));
 
     expect(error.code).toBe('VERSION_CONFLICT');
     expect(error.httpStatus).toBe(409);
-    expect(repo.getPieceControl(PIECE_CONTROL_ID)?.version).toBe('7');
+    expect((await repo.getPieceControl(PIECE_CONTROL_ID))?.version).toBe('7');
   });
 
-  it('rejects a retention window that does not extend the current one', () => {
+  it('rejects a retention window that does not extend the current one', async () => {
     const repo = seedRepo();
     const request = buildRequest();
     request.payload.newRetentionUntil = '2024-12-01T00:00:00.000000Z';
 
-    const error = captureError(() => extendRetention(request, makeDeps(repo)));
+    const error = await captureError(() => extendRetention(request, makeDeps(repo)));
 
     expect(error.code).toBe('RETENTION_NOT_EXTENDED');
     expect(error.httpStatus).toBe(422);
-    expect(repo.getPieceControl(PIECE_CONTROL_ID)?.retentionUntil).toBe('2025-01-01T00:00:00.000000Z');
+    expect((await repo.getPieceControl(PIECE_CONTROL_ID))?.retentionUntil).toBe('2025-01-01T00:00:00.000000Z');
   });
 
-  it('rejects an approval binding that is not approved', () => {
+  it('rejects an approval binding that is not approved', async () => {
     const repo = seedRepo();
     repo.seedApprovalBinding({
       id: APPROVAL_ID,
@@ -197,10 +198,10 @@ describe('quality.samplePiece.extendRetention', () => {
       updatedAt: '2024-01-01T00:00:00.000000Z',
     });
 
-    const error = captureError(() => extendRetention(buildRequest(), makeDeps(repo)));
+    const error = await captureError(() => extendRetention(buildRequest(), makeDeps(repo)));
 
     expect(error.code).toBe('APPROVAL_NOT_SATISFIED');
     expect(error.httpStatus).toBe(422);
-    expect(repo.getPieceControl(PIECE_CONTROL_ID)?.version).toBe('7');
+    expect((await repo.getPieceControl(PIECE_CONTROL_ID))?.version).toBe('7');
   });
 });

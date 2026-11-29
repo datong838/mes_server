@@ -43,7 +43,7 @@ RECEIVERS = (
     r'|options\.(?:repo|store|repository)'
 )
 
-IFACE_RE = re.compile(r'^\s*(?:export\s+)?interface\s+\w+\s*\{')
+IFACE_RE = re.compile(r'^\s*(?:export\s+)?interface\s+\w+[^{]*\{')
 METHOD_SIG_RE = re.compile(r'^(\s+)(\w+)\((.*)\)\s*:\s*(.+?);\s*$')
 MODS = r'(?:public|private|protected|static|readonly)'
 IMPL_SIG_RE = re.compile(rf'^(\s+)((?:{MODS}\s+)*)(\w+)\((.*)\)\s*:\s*(.+?)\s*\{{\s*$')

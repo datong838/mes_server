@@ -490,14 +490,14 @@ export interface DraftRecord {
 }
 
 export interface DefinitionRepo {
-  get(id: string): DefinitionRecord | undefined;
+  get(id: string): Promise<DefinitionRecord | undefined>;
 }
 
 export interface DraftRepo {
-  findReceipt(idempotencyKey: string): StoredReceipt | undefined;
-  saveReceipt(idempotencyKey: string, receipt: StoredReceipt): void;
-  insertDraft(record: DraftRecord): void;
-  findDraft(draftId: string): DraftRecord | undefined;
+  findReceipt(idempotencyKey: string): Promise<StoredReceipt | undefined>;
+  saveReceipt(idempotencyKey: string, receipt: StoredReceipt): Promise<void>;
+  insertDraft(record: DraftRecord): Promise<void>;
+  findDraft(draftId: string): Promise<DraftRecord | undefined>;
 }
 
 export class InMemoryDefinitionRepo implements DefinitionRepo {
@@ -507,8 +507,8 @@ export class InMemoryDefinitionRepo implements DefinitionRepo {
     for (const record of seed) this.store.set(record.id, record);
   }
 
-  get(id: string): DefinitionRecord | undefined {
-    return this.store.get(id);
+  async get(id: string): Promise<DefinitionRecord | undefined> {
+    return await this.store.get(id);
   }
 
   put(record: DefinitionRecord): void {
@@ -520,20 +520,20 @@ export class InMemoryDraftRepo implements DraftRepo {
   private readonly receipts = new Map<string, StoredReceipt>();
   private readonly drafts = new Map<string, DraftRecord>();
 
-  findReceipt(idempotencyKey: string): StoredReceipt | undefined {
+  async findReceipt(idempotencyKey: string): Promise<StoredReceipt | undefined> {
     return this.receipts.get(idempotencyKey);
   }
 
-  saveReceipt(idempotencyKey: string, receipt: StoredReceipt): void {
+  async saveReceipt(idempotencyKey: string, receipt: StoredReceipt): Promise<void> {
     if (this.receipts.has(idempotencyKey)) return;
     this.receipts.set(idempotencyKey, receipt);
   }
 
-  insertDraft(record: DraftRecord): void {
+  async insertDraft(record: DraftRecord): Promise<void> {
     this.drafts.set(record.draftId, record);
   }
 
-  findDraft(draftId: string): DraftRecord | undefined {
+  async findDraft(draftId: string): Promise<DraftRecord | undefined> {
     return this.drafts.get(draftId);
   }
 
@@ -577,9 +577,12 @@ export function createInMemoryDeps(seed: readonly DefinitionRecord[] = []): InMe
 
 /* ---------- service ---------- */
 
-export function executeCreateDraft(deps: HandlerDeps, request: CreateDraftRequest): CreateDraftResponse {
+export async function executeCreateDraft(
+  deps: HandlerDeps,
+  request: CreateDraftRequest,
+): Promise<CreateDraftResponse> {
   const requestDigest = deps.digest(request);
-  const stored = deps.drafts.findReceipt(request.idempotencyKey);
+  const stored = await deps.drafts.findReceipt(request.idempotencyKey);
 
   if (stored !== undefined) {
     if (stored.requestDigest !== requestDigest) {
@@ -594,7 +597,7 @@ export function executeCreateDraft(deps: HandlerDeps, request: CreateDraftReques
   }
 
   const definitionId = request.payload.definition.id;
-  const definition = deps.definitions.get(definitionId);
+  const definition = await deps.definitions.get(definitionId);
   if (definition === undefined) {
     throw new RuleCommandError('NOT_FOUND', `definition "${definitionId}" not found`, 404, { definitionId });
   }
@@ -640,7 +643,7 @@ export function executeCreateDraft(deps: HandlerDeps, request: CreateDraftReques
     },
   };
 
-  deps.drafts.insertDraft({
+  await deps.drafts.insertDraft({
     draftId,
     draftVersion,
     draftRevisionId,
@@ -649,17 +652,17 @@ export function executeCreateDraft(deps: HandlerDeps, request: CreateDraftReques
     businessDate: request.businessDate,
     createdAt: completedAt,
   });
-  deps.drafts.saveReceipt(request.idempotencyKey, { requestDigest, response });
+  await deps.drafts.saveReceipt(request.idempotencyKey, { requestDigest, response });
 
   return response;
 }
 
 /* ---------- handler ---------- */
 
-export type CreateDraftHandler = (raw: unknown) => CreateDraftResponse;
+export type CreateDraftHandler = (raw: unknown) => Promise<CreateDraftResponse>;
 
 export function createDraftHandler(deps: HandlerDeps): CreateDraftHandler {
-  return (raw: unknown): CreateDraftResponse => {
+  return async (raw: unknown): Promise<CreateDraftResponse> => {
     const request = parseRequest(raw);
     return executeCreateDraft(deps, request);
   };
@@ -678,9 +681,9 @@ export interface SafeHandlerResult {
   readonly error?: SafeHandlerError;
 }
 
-export function runCreateDraft(deps: HandlerDeps, raw: unknown): SafeHandlerResult {
+export async function runCreateDraft(deps: HandlerDeps, raw: unknown): Promise<SafeHandlerResult> {
   try {
-    return { ok: true, response: createDraftHandler(deps)(raw) };
+    return { ok: true, response: await createDraftHandler(deps)(raw) };
   } catch (error) {
     if (error instanceof RuleCommandError) {
       return {

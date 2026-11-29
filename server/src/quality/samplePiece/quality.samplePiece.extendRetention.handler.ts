@@ -146,13 +146,13 @@ export interface DependencySnapshotRecord {
 }
 
 export interface ExtensionRepo {
-  getIdempotencyRecord(idempotencyKey: string): IdempotencyRecord | undefined;
-  saveIdempotencyRecord(idempotencyKey: string, record: IdempotencyRecord): void;
-  getPieceControl(id: string): PieceControlRecord | undefined;
-  casPieceControl(id: string, expectedVersion: string, patch: PieceControlPatch): PieceControlRecord | undefined;
-  getApprovalBinding(id: string): ApprovalBindingRecord | undefined;
-  casApprovalBinding(id: string, expectedVersion: string, updatedAt: string): ApprovalBindingRecord | undefined;
-  getDependencySnapshot(id: string): DependencySnapshotRecord | undefined;
+  getIdempotencyRecord(idempotencyKey: string): Promise<IdempotencyRecord | undefined>;
+  saveIdempotencyRecord(idempotencyKey: string, record: IdempotencyRecord): Promise<void>;
+  getPieceControl(id: string): Promise<PieceControlRecord | undefined>;
+  casPieceControl(id: string, expectedVersion: string, patch: PieceControlPatch): Promise<PieceControlRecord | undefined>;
+  getApprovalBinding(id: string): Promise<ApprovalBindingRecord | undefined>;
+  casApprovalBinding(id: string, expectedVersion: string, updatedAt: string): Promise<ApprovalBindingRecord | undefined>;
+  getDependencySnapshot(id: string): Promise<DependencySnapshotRecord | undefined>;
 }
 
 function cloneResponse(response: ExtendRetentionResponse): ExtendRetentionResponse {
@@ -188,7 +188,7 @@ export class InMemoryExtensionRepo implements ExtensionRepo {
     this.dependencySnapshots.set(record.id, { ...record });
   }
 
-  getIdempotencyRecord(idempotencyKey: string): IdempotencyRecord | undefined {
+  async getIdempotencyRecord(idempotencyKey: string): Promise<IdempotencyRecord | undefined> {
     const stored = this.idempotencyRecords.get(idempotencyKey);
     if (!stored) {
       return undefined;
@@ -196,19 +196,19 @@ export class InMemoryExtensionRepo implements ExtensionRepo {
     return { requestHash: stored.requestHash, response: cloneResponse(stored.response) };
   }
 
-  saveIdempotencyRecord(idempotencyKey: string, record: IdempotencyRecord): void {
+  async saveIdempotencyRecord(idempotencyKey: string, record: IdempotencyRecord): Promise<void> {
     this.idempotencyRecords.set(idempotencyKey, {
       requestHash: record.requestHash,
       response: cloneResponse(record.response),
     });
   }
 
-  getPieceControl(id: string): PieceControlRecord | undefined {
+  async getPieceControl(id: string): Promise<PieceControlRecord | undefined> {
     const found = this.pieceControls.get(id);
     return found ? { ...found } : undefined;
   }
 
-  casPieceControl(id: string, expectedVersion: string, patch: PieceControlPatch): PieceControlRecord | undefined {
+  async casPieceControl(id: string, expectedVersion: string, patch: PieceControlPatch): Promise<PieceControlRecord | undefined> {
     const current = this.pieceControls.get(id);
     if (!current || current.version !== expectedVersion) {
       return undefined;
@@ -224,12 +224,12 @@ export class InMemoryExtensionRepo implements ExtensionRepo {
     return { ...next };
   }
 
-  getApprovalBinding(id: string): ApprovalBindingRecord | undefined {
+  async getApprovalBinding(id: string): Promise<ApprovalBindingRecord | undefined> {
     const found = this.approvalBindings.get(id);
     return found ? { ...found } : undefined;
   }
 
-  casApprovalBinding(id: string, expectedVersion: string, updatedAt: string): ApprovalBindingRecord | undefined {
+  async casApprovalBinding(id: string, expectedVersion: string, updatedAt: string): Promise<ApprovalBindingRecord | undefined> {
     const current = this.approvalBindings.get(id);
     if (!current || current.version !== expectedVersion) {
       return undefined;
@@ -244,7 +244,7 @@ export class InMemoryExtensionRepo implements ExtensionRepo {
     return { ...next };
   }
 
-  getDependencySnapshot(id: string): DependencySnapshotRecord | undefined {
+  async getDependencySnapshot(id: string): Promise<DependencySnapshotRecord | undefined> {
     const found = this.dependencySnapshots.get(id);
     return found ? { ...found } : undefined;
   }
@@ -541,14 +541,17 @@ export interface ExtendRetentionDeps {
   generateId?: () => string;
 }
 
-export function extendRetention(rawRequest: unknown, deps: ExtendRetentionDeps): ExtendRetentionResponse {
+export async function extendRetention(
+  rawRequest: unknown,
+  deps: ExtendRetentionDeps,
+): Promise<ExtendRetentionResponse> {
   const request = parseExtendRetentionRequest(rawRequest);
   const repo = deps.repo;
   const now = deps.now ?? (() => new Date());
   const generateId = deps.generateId ?? (() => randomUUID());
 
   const requestHash = hashRequest(request);
-  const existing = repo.getIdempotencyRecord(request.idempotencyKey);
+  const existing = await repo.getIdempotencyRecord(request.idempotencyKey);
   if (existing) {
     if (existing.requestHash !== requestHash) {
       throw new ExtendRetentionError(
@@ -566,7 +569,7 @@ export function extendRetention(rawRequest: unknown, deps: ExtendRetentionDeps):
 
   const { pieceControl, extensionApproval, newRetentionUntil } = request.payload;
 
-  const approval = repo.getApprovalBinding(extensionApproval.approvalBinding.id);
+  const approval = await repo.getApprovalBinding(extensionApproval.approvalBinding.id);
   if (!approval) {
     throw new ExtendRetentionError(
       'NOT_FOUND',
@@ -589,7 +592,7 @@ export function extendRetention(rawRequest: unknown, deps: ExtendRetentionDeps):
     );
   }
 
-  const snapshot = repo.getDependencySnapshot(extensionApproval.dependencySnapshot.id);
+  const snapshot = await repo.getDependencySnapshot(extensionApproval.dependencySnapshot.id);
   if (!snapshot) {
     throw new ExtendRetentionError(
       'NOT_FOUND',
@@ -605,7 +608,7 @@ export function extendRetention(rawRequest: unknown, deps: ExtendRetentionDeps):
     );
   }
 
-  const piece = repo.getPieceControl(pieceControl.id);
+  const piece = await repo.getPieceControl(pieceControl.id);
   if (!piece) {
     throw new ExtendRetentionError('NOT_FOUND', 404, `sample piece control ${pieceControl.id} was not found`);
   }
@@ -626,7 +629,7 @@ export function extendRetention(rawRequest: unknown, deps: ExtendRetentionDeps):
 
   const completedAt = formatTimestamp(now());
 
-  const updatedPiece = repo.casPieceControl(piece.id, piece.version, {
+  const updatedPiece = await repo.casPieceControl(piece.id, piece.version, {
     retentionUntil: newRetentionUntil,
     updatedAt: completedAt,
   });
@@ -638,7 +641,7 @@ export function extendRetention(rawRequest: unknown, deps: ExtendRetentionDeps):
     );
   }
 
-  const updatedApproval = repo.casApprovalBinding(approval.id, approval.version, completedAt);
+  const updatedApproval = await repo.casApprovalBinding(approval.id, approval.version, completedAt);
   if (!updatedApproval) {
     throw new ExtendRetentionError(
       'VERSION_CONFLICT',
@@ -679,12 +682,12 @@ export function extendRetention(rawRequest: unknown, deps: ExtendRetentionDeps):
     },
   };
 
-  repo.saveIdempotencyRecord(request.idempotencyKey, { requestHash, response });
+  await repo.saveIdempotencyRecord(request.idempotencyKey, { requestHash, response });
   return cloneResponse(response);
 }
 
 export function createExtendRetentionHandler(
   deps: ExtendRetentionDeps,
-): (rawRequest: unknown) => ExtendRetentionResponse {
+): (rawRequest: unknown) => Promise<ExtendRetentionResponse> {
   return (rawRequest: unknown) => extendRetention(rawRequest, deps);
 }

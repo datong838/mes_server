@@ -361,16 +361,16 @@ export interface UnitRecord {
 }
 
 export interface UomRepository {
-  getUnit(id: string): UnitRecord | undefined;
-  findUnitByCode(code: string): UnitRecord | undefined;
+  getUnit(id: string): Promise<UnitRecord | undefined>;
+  findUnitByCode(code: string): Promise<UnitRecord | undefined>;
 }
 
 export interface EvidenceRepository {
-  isAccessibleRevision(revisionId: string): boolean;
+  isAccessibleRevision(revisionId: string): Promise<boolean>;
 }
 
 export interface PolicyRepository {
-  hasRevision(revisionId: string): boolean;
+  hasRevision(revisionId: string): Promise<boolean>;
 }
 
 export interface IdempotencySnapshot {
@@ -379,8 +379,8 @@ export interface IdempotencySnapshot {
 }
 
 export interface IdempotencyStore {
-  get(idempotencyKey: string): IdempotencySnapshot | undefined;
-  save(idempotencyKey: string, snapshot: IdempotencySnapshot): void;
+  get(idempotencyKey: string): Promise<IdempotencySnapshot | undefined>;
+  save(idempotencyKey: string, snapshot: IdempotencySnapshot): Promise<void>;
 }
 
 export class InMemoryUomRepository implements UomRepository {
@@ -390,11 +390,11 @@ export class InMemoryUomRepository implements UomRepository {
     this.units.set(unit.id, unit);
   }
 
-  getUnit(id: string): UnitRecord | undefined {
+  async getUnit(id: string): Promise<UnitRecord | undefined> {
     return this.units.get(id);
   }
 
-  findUnitByCode(code: string): UnitRecord | undefined {
+  async findUnitByCode(code: string): Promise<UnitRecord | undefined> {
     const normalized = code.trim().toUpperCase();
     for (const unit of this.units.values()) {
       if (unit.code.trim().toUpperCase() === normalized) return unit;
@@ -410,7 +410,7 @@ export class InMemoryEvidenceRepository implements EvidenceRepository {
     this.revisions.add(revisionId);
   }
 
-  isAccessibleRevision(revisionId: string): boolean {
+  async isAccessibleRevision(revisionId: string): Promise<boolean> {
     return this.revisions.has(revisionId);
   }
 }
@@ -422,7 +422,7 @@ export class InMemoryPolicyRepository implements PolicyRepository {
     this.revisions.add(revisionId);
   }
 
-  hasRevision(revisionId: string): boolean {
+  async hasRevision(revisionId: string): Promise<boolean> {
     return this.revisions.has(revisionId);
   }
 }
@@ -430,11 +430,11 @@ export class InMemoryPolicyRepository implements PolicyRepository {
 export class InMemoryIdempotencyStore implements IdempotencyStore {
   private readonly records = new Map<string, IdempotencySnapshot>();
 
-  get(idempotencyKey: string): IdempotencySnapshot | undefined {
+  async get(idempotencyKey: string): Promise<IdempotencySnapshot | undefined> {
     return this.records.get(idempotencyKey);
   }
 
-  save(idempotencyKey: string, snapshot: IdempotencySnapshot): void {
+  async save(idempotencyKey: string, snapshot: IdempotencySnapshot): Promise<void> {
     this.records.set(idempotencyKey, snapshot);
   }
 }
@@ -485,10 +485,10 @@ export class MasterUomCreateDraftService {
     this.newId = deps.newId ?? (() => randomUUID());
   }
 
-  createDraft(request: CreateDraftRequest): Result<CreateDraftResponse> {
+  async createDraft(request: CreateDraftRequest): Promise<Result<CreateDraftResponse>> {
     const requestHash = hashCreateDraftRequest(request);
 
-    const existing = this.deps.idempotencyStore.get(request.idempotencyKey);
+    const existing = await this.deps.idempotencyStore.get(request.idempotencyKey);
     if (existing !== undefined) {
       if (existing.requestHash !== requestHash) {
         return fail("IDEMPOTENCY_KEY_CONFLICT", "同一幂等键已被不同的请求体使用", {
@@ -502,15 +502,20 @@ export class MasterUomCreateDraftService {
       });
     }
 
-    if (!this.deps.policyRepository.hasRevision(request.payload.policyRevisionId)) {
+    if (!(await this.deps.policyRepository.hasRevision(request.payload.policyRevisionId))) {
       return fail("POLICY_REVISION_NOT_FOUND", "主数据维护政策修订不存在或不可用", {
         policyRevisionId: request.payload.policyRevisionId,
       });
     }
 
-    const inaccessible = request.payload.sourceEvidenceRevisionIds.filter(
-      (revisionId) => !this.deps.evidenceRepository.isAccessibleRevision(revisionId),
-    );
+    // 仓储端口异步化后，filter 的同步 predicate 不能 await，改为显式循环：
+    // 语义等价（仍逐项检查全部证据、保持原顺序），只是把判定顺序化。
+    const inaccessible: string[] = [];
+    for (const revisionId of request.payload.sourceEvidenceRevisionIds) {
+      if (!(await this.deps.evidenceRepository.isAccessibleRevision(revisionId))) {
+        inaccessible.push(revisionId);
+      }
+    }
     if (inaccessible.length > 0) {
       return fail("EVIDENCE_REVISION_NOT_ACCESSIBLE", "存在不可访问的证据文件修订", {
         revisionIds: inaccessible,
@@ -523,7 +528,7 @@ export class MasterUomCreateDraftService {
 
     if (target !== undefined) {
       changeKind = "amend";
-      const unit = this.deps.uomRepository.getUnit(target.id);
+      const unit = await this.deps.uomRepository.getUnit(target.id);
       if (unit === undefined) {
         return fail("TARGET_NOT_FOUND", "目标计量单位不存在", { targetId: target.id });
       }
@@ -537,7 +542,7 @@ export class MasterUomCreateDraftService {
       draftVersion = unit.version + 1;
     } else {
       changeKind = "create";
-      const duplicated = this.deps.uomRepository.findUnitByCode(request.payload.fields.code);
+      const duplicated = await this.deps.uomRepository.findUnitByCode(request.payload.fields.code);
       if (duplicated !== undefined) {
         return fail("UNIT_CODE_DUPLICATED", "计量单位代码已存在", {
           code: duplicated.code,
@@ -567,7 +572,7 @@ export class MasterUomCreateDraftService {
       result: { draftId, draftVersion, changeKind },
     };
 
-    this.deps.idempotencyStore.save(request.idempotencyKey, { requestHash, response });
+    await this.deps.idempotencyStore.save(request.idempotencyKey, { requestHash, response });
     return ok(response);
   }
 }
@@ -599,13 +604,13 @@ export class MasterUomCreateDraftHandler {
     this.service = service;
   }
 
-  handle(input: unknown): CreateDraftHandlerOutcome {
+  async handle(input: unknown): Promise<CreateDraftHandlerOutcome> {
     const validated = validateCreateDraftRequest(input);
     if (!validated.ok) {
       return { ok: false, status: 400, body: { error: validated.error } };
     }
 
-    const result = this.service.createDraft(validated.value);
+    const result = await this.service.createDraft(validated.value);
     if (!result.ok) {
       return {
         ok: false,

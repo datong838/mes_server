@@ -144,10 +144,10 @@ export interface DisposeCommitUnit {
 }
 
 export interface DisposePieceStore {
-  getPieceControl(pieceControlId: string): PieceControlRecord | undefined;
-  getCasObject(objectId: string): CasObjectRecord | undefined;
-  findReceipt(idempotencyKey: string): StoredReceipt | undefined;
-  commit(unit: DisposeCommitUnit): void;
+  getPieceControl(pieceControlId: string): Promise<PieceControlRecord | undefined>;
+  getCasObject(objectId: string): Promise<CasObjectRecord | undefined>;
+  findReceipt(idempotencyKey: string): Promise<StoredReceipt | undefined>;
+  commit(unit: DisposeCommitUnit): Promise<void>;
 }
 
 export interface InMemoryDisposeStoreSeed {
@@ -156,7 +156,7 @@ export interface InMemoryDisposeStoreSeed {
 }
 
 export interface InMemoryDisposeStore extends DisposePieceStore {
-  listDisposals(): readonly DisposalRecord[];
+  listDisposals(): Promise<readonly DisposalRecord[]>;
 }
 
 const UUID_RE = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
@@ -210,18 +210,18 @@ export function createInMemoryDisposeStore(seed: InMemoryDisposeStoreSeed = {}):
   const disposals: DisposalRecord[] = [];
 
   return {
-    getPieceControl(pieceControlId: string): PieceControlRecord | undefined {
+    async getPieceControl(pieceControlId: string): Promise<PieceControlRecord | undefined> {
       const record = pieceControls.get(pieceControlId);
       return record === undefined ? undefined : { ...record };
     },
-    getCasObject(objectId: string): CasObjectRecord | undefined {
+    async getCasObject(objectId: string): Promise<CasObjectRecord | undefined> {
       const record = casObjects.get(objectId);
       return record === undefined ? undefined : { ...record };
     },
-    findReceipt(idempotencyKey: string): StoredReceipt | undefined {
+    async findReceipt(idempotencyKey: string): Promise<StoredReceipt | undefined> {
       return receipts.get(idempotencyKey);
     },
-    commit(unit: DisposeCommitUnit): void {
+    async commit(unit: DisposeCommitUnit): Promise<void> {
       if (receipts.has(unit.receipt.idempotencyKey)) {
         throw new Error(`commit: idempotencyKey "${unit.receipt.idempotencyKey}" already committed`);
       }
@@ -263,7 +263,7 @@ export function createInMemoryDisposeStore(seed: InMemoryDisposeStoreSeed = {}):
       disposals.push({ ...unit.disposal });
       receipts.set(unit.receipt.idempotencyKey, unit.receipt);
     },
-    listDisposals(): readonly DisposalRecord[] {
+    async listDisposals(): Promise<readonly DisposalRecord[]> {
       return disposals.map((item) => ({ ...item }));
     },
   };
@@ -598,7 +598,7 @@ export function createDisposeHandler(deps: DisposeHandlerDeps): SamplePieceDispo
     const requestHash = hashCommand(command);
 
     // 2) 幂等：同 key 同载荷 → 重放；同 key 异载荷 → 冲突
-    const replay = store.findReceipt(command.idempotencyKey);
+    const replay = await store.findReceipt(command.idempotencyKey);
     if (replay !== undefined) {
       if (replay.requestHash !== requestHash) {
         throw new CommandError(
@@ -613,7 +613,7 @@ export function createDisposeHandler(deps: DisposeHandlerDeps): SamplePieceDispo
 
     // 3) 状态与 CAS 校验
     const expectedPieceVersion = command.payload.pieceControl.expectedVersion;
-    const piece = store.getPieceControl(command.payload.pieceControl.id);
+    const piece = await store.getPieceControl(command.payload.pieceControl.id);
     if (piece === undefined) {
       throw new CommandError(
         'NOT_FOUND',
@@ -651,7 +651,7 @@ export function createDisposeHandler(deps: DisposeHandlerDeps): SamplePieceDispo
 
     const approval = command.payload.disposalApproval;
     if (approval !== undefined) {
-      const binding = store.getCasObject(approval.approvalBinding.id);
+      const binding = await store.getCasObject(approval.approvalBinding.id);
       if (binding === undefined) {
         throw new CommandError('NOT_FOUND', 404, `approval binding "${approval.approvalBinding.id}" does not exist`);
       }
@@ -683,7 +683,7 @@ export function createDisposeHandler(deps: DisposeHandlerDeps): SamplePieceDispo
 
       const snapshot = approval.dependencySnapshot;
       if (snapshot !== undefined) {
-        const target = store.getCasObject(snapshot.id);
+        const target = await store.getCasObject(snapshot.id);
         if (target === undefined) {
           throw new CommandError('NOT_FOUND', 404, `dependency snapshot "${snapshot.id}" does not exist`);
         }
@@ -734,7 +734,7 @@ export function createDisposeHandler(deps: DisposeHandlerDeps): SamplePieceDispo
       },
     };
 
-    store.commit({
+    await store.commit({
       pieceControlId: piece.id,
       expectedPieceVersion: piece.version,
       nextPieceVersion,
