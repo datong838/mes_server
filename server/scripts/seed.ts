@@ -18,9 +18,10 @@ import { applyDir, connect, controlUrl, ensureDatabase, ensureLedger, shardUrl }
 const HERE = dirname(fileURLToPath(import.meta.url));
 const DB = join(HERE, '..', 'db');
 
+// 生产只有一个租户：旭德铝制品。不造「开发租户」这类并不存在的实体。
 const DEV_TENANT_ID = '11111111-1111-4111-8111-111111111111';
-const DEV_TENANT_CODE = 'dev';
-const DEV_TENANT_NAME = '开发租户';
+const DEV_TENANT_CODE = 'xude';
+const DEV_TENANT_NAME = '旭德铝制品';
 const SHARD_ID = 'shard-01';
 const SHARD_DB = 'mes_shard_01';
 const ADMIN_USERNAME = 'admin';
@@ -35,7 +36,7 @@ async function main(): Promise<void> {
     const created = await ensureDatabase(control, SHARD_DB);
     console.log(`分片库 ${SHARD_DB}：${created ? '已创建' : '已存在'}`);
 
-    // ── 控制面数据 ────────────────────────────────────────────
+    // ── 控制面数据（单租户：旭德铝制品）────────────────────────
     await control.query(
       `insert into shard_control.platform_tenant (tenant_id, tenant_code, display_name, status)
        values ($1, $2, $3, 'active')
@@ -69,7 +70,7 @@ async function main(): Promise<void> {
              updated_at = now()`,
       [DEV_TENANT_ID, SHARD_ID],
     );
-    console.log('控制面：dev 租户 + shard-01 + 路由已就绪');
+    console.log('控制面：旭德铝制品 + shard-01 + 路由已就绪');
 
     // ── 分片内结构与数据 ──────────────────────────────────────
     const shard = await connect(shardUrl(u.hostname, Number(u.port || 5432), SHARD_DB));
@@ -100,12 +101,15 @@ async function main(): Promise<void> {
       );
 
       const hash = bcrypt.hashSync(ADMIN_PASSWORD, 10);
+      // 冲突目标用业务唯一键 (tenant_id, username)：credential_id 只是内部主键，
+      // 租户 code 改名时不应因主键变化而撞唯一约束。
       await shard.query(
         `insert into auth.auth_credential
            (credential_id, tenant_id, username, password_hash, role, status)
          values ($1, $2, $3, $4, 'admin', 'active')
-         on conflict (credential_id) do update
+         on conflict (tenant_id, username) do update
            set password_hash = excluded.password_hash,
+               role = 'admin',
                status = 'active',
                failed_attempts = 0,
                updated_at = now()`,

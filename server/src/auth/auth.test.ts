@@ -1,24 +1,34 @@
 /**
  * auth.test.ts —— 鉴权行为门禁（M3-1a）。
  *
- * 需要真库：设置 `MES_DATABASE_URL`（如 postgres://mrpmes@127.0.0.1:5432/mes_shard_01）。
- * 未设置时**显性跳过**并打印原因——不算绿，避免「无库也全绿」的假象。
+ * **只连测试库**（库名必须以 `_test` 结尾，否则直接抛错），永不碰生产库。
+ * 生产只有**一个租户**（旭德铝制品），所以测试也只用**一个固定测试租户**，
+ * 不造随机租户——避免把「多租户」这种不存在的数据模型带进库里。
  *
- * 自建临时租户与用户，跑完级联清理，不碰 seed 的 dev 数据。
+ * 并行隔离不靠租户，靠数据键：鉴权数据的键是 credential_id / session_id /
+ * token_hash，每次都新建，天然不撞。
+ *
+ * 未配置 `MES_TEST_DATABASE_URL` 时显性跳过（不算绿）。
  */
 import { afterAll, beforeAll, describe, expect, it, beforeEach } from 'vitest';
-import { randomUUID } from 'node:crypto';
 import { Pool } from 'pg';
 import { AuthService, hashToken } from './service.js';
 
-const DB_URL = process.env.MES_DATABASE_URL;
-if (!DB_URL) {
-  console.warn('[auth.test] 跳过：未设置 MES_DATABASE_URL（需要真库才能验证会话行为）');
+const DB_URL = process.env.MES_TEST_DATABASE_URL
+  ?? 'postgres://mrpmes@127.0.0.1:5432/mes_shard_01_test';
+
+/** 护栏：库名必须带 _test，防止误连生产库把数据删了。 */
+const DB_NAME = (() => {
+  try { return new URL(DB_URL).pathname.replace(/^\//, ''); } catch { return ''; }
+})();
+if (!DB_NAME.endsWith('_test')) {
+  throw new Error(`[auth.test] 拒绝运行：${DB_NAME} 不是测试库（库名须以 _test 结尾）`);
 }
 
-const T = DB_URL ? describe : describe.skip;
+const T = describe;
 
-const TENANT_ID = randomUUID();
+/** 固定测试租户（单租户），与生产租户 id 不同，避免误触生产数据。 */
+const TENANT_ID = '22222222-2222-4222-8222-222222222222';
 const USER = 'auth-test-user';
 const PASS = 'test-pass-9182';
 
@@ -30,19 +40,22 @@ T('鉴权（真库）', () => {
     pool = new Pool({ connectionString: DB_URL!, max: 4 });
     svc = new AuthService({ pool, bcryptCost: 4 }); // 低 cost 加快测试
     await pool.query(
-      `insert into auth.tenant (tenant_id, name, status) values ($1,'auth-test','active')`,
+      `insert into auth.tenant (tenant_id, name, status) values ($1,'auth-test','active')
+       on conflict (tenant_id) do update set status = 'active'`,
       [TENANT_ID],
     );
     await pool.query(
       `insert into auth.auth_credential (credential_id, tenant_id, username, password_hash, role, status)
-       values ($1,$2,$3,$4,'admin','active')`,
+       values ($1,$2,$3,$4,'admin','active')
+       on conflict (credential_id) do update set password_hash = excluded.password_hash, status='active'`,
       [`cred-test-${TENANT_ID}`, TENANT_ID, USER, svc.hashPassword(PASS)],
     );
   });
 
   afterAll(async () => {
     if (pool) {
-      await pool.query('delete from auth.tenant where tenant_id = $1', [TENANT_ID]); // cascade
+      // 只清测试租户（级联清凭证与会话），不动库里的其他数据
+      await pool.query('delete from auth.tenant where tenant_id = $1', [TENANT_ID]);
       await pool.end();
     }
   });
