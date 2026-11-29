@@ -174,6 +174,25 @@ async function main(): Promise<void> {
       [TENANT, 'warehouseReceivingLine', 'e2e-l1']);
     check('E13 查库：收货行 preparedAt 已写入', typeof dbL.rows[0]?.doc?.inspectionPreparedAt === 'string',
       `preparedAt=${String(dbL.rows[0]?.doc?.inspectionPreparedAt).slice(0, 19)}`);
+
+    // ── M4-c：REST 别名真打（裸前缀 `/api/<domain>/*` 与 tnet 前缀必须都能命中契约）
+    //    这组断言的意义：别名表从 6 条扩到 25 条后，若只有 match() 单测绿、
+    //    真实请求仍 404，说明网关分支没接上——必须用真 HTTP 证明。
+    const aliasPost = await call('POST', '/api/tnet/document/publication/createDraft', token, {});
+    check('E14 别名命中契约并进 schema（空 body → 400，非 404/501）',
+      aliasPost.status === 400, `status=${aliasPost.status}`);
+
+    const aliasGetOnCommand = await call('GET', '/api/tnet/document/publication/createDraft', token);
+    check('E15 同名路径用 GET → 405（方法校验在别名之后仍生效）',
+      aliasGetOnCommand.status === 405, `status=${aliasGetOnCommand.status}`);
+
+    const bareNoHandler = await call('POST', '/api/cost/calculateDraft', token, { projectCode: 'E2E' });
+    check('E16 裸前缀别名命中契约、后端无 handler → 501（证明裸前缀已归一，不是 404）',
+      bareNoHandler.status === 501, `status=${bareNoHandler.status}`);
+
+    const unknownPath = await call('POST', '/api/tnet/no-such-domain/no-such-action', token, {});
+    check('E17 未登记路径 → 404（别名扩充不得把未知路径也吞掉）',
+      unknownPath.status === 404, `status=${unknownPath.status}`);
   } finally {
     await stop();
     await pool.end().catch(() => undefined);

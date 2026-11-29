@@ -25,12 +25,19 @@ const ENDPOINTS = join(ROOT, 'tasknet/M4-端点对照表.json');
 const CONTRACTS = join(ROOT, 'cloud/contracts/schemas/INDEX.json');
 const OUT = join(HERE, '..', 'src', 'http', 'rest-alias.json');
 
-interface Row { method: string; url: string; apiId: string; hasHandler: boolean }
+interface Row { method: string; url: string; apiId: string; hasHandler: boolean; prefix?: 'tnet' | 'bare' }
 interface Report { matched: Row[]; methodMismatch: Array<{ method: string; url: string; apiId: string; kind: string }> }
 interface ContractApi { api_id: string; kind?: 'command' | 'query' }
 
+/**
+ * endpoint → 别名表键（域内相对路径）。
+ *
+ * 2026-11-29 M4-c：前端存在两种前缀，`/api/tnet/<path>` 与 `/api/<path>`（无 tnet）。
+ * 此前只剥前者，裸前缀端点算出的键会带 `/api/` 前缀，永远匹配不上请求路径，
+ * 导致 24+ 条本可打通的端点一直 404。这里统一剥掉两种前缀。
+ */
 function keyOf(url: string): string {
-  const path = url.replace(/^.*\/api\/tnet\//, '').split('?')[0];
+  const path = url.split('?')[0].replace(/^.*?\/api\/(tnet\/)?/, '');
   return path.replace(/\{[^}]*\}/g, '{}').replace(/\/+$/, '');
 }
 
@@ -42,6 +49,7 @@ function main(): void {
 
   const aliases: Record<string, { apiId: string; confidence: string; evidence: string; hasHandler: boolean }> = {};
   const skipped: string[] = [];
+  const conflicts: string[] = [];
 
   for (const r of report.matched) {
     const kind = kindOf.get(r.apiId);
@@ -52,11 +60,21 @@ function main(): void {
     const want = kind === 'query' ? 'GET' : 'POST';
     const methodNote = r.method !== want ? `；注意：盘点到调用方法 ${r.method}，契约应为 ${want}（该调用点会 405，属前端待修）` : '';
     const key = keyOf(r.url);
-    if (aliases[key] !== undefined) { skipped.push(`${r.method} ${r.url}（键重复 ${key}）`); continue; }
+    const prev = aliases[key];
+    if (prev !== undefined) {
+      // 同一路径两种前缀（`/api/tnet/x` 与 `/api/x`）会算出同一个键：
+      // 同一 apiId → 合并证据（不是冲突）；不同 apiId → 真冲突，必须显性报出来。
+      if (prev.apiId === r.apiId) {
+        prev.evidence += `；另见 ${r.method} ${r.url}（${r.prefix ?? 'tnet'} 前缀）`;
+        continue;
+      }
+      conflicts.push(`${key}：${prev.apiId} vs ${r.apiId}（${r.method} ${r.url}）`);
+      continue;
+    }
     aliases[key] = {
       apiId: r.apiId,
       confidence: 'high',
-      evidence: `AST 端点 ${r.method} ${r.url}；路径逐段同构 → ${r.apiId}；契约 kind=${kind}${methodNote}`,
+      evidence: `AST 端点 ${r.method} ${r.url}（${r.prefix ?? 'tnet'} 前缀）；路径逐段同构 → ${r.apiId}；契约 kind=${kind}${methodNote}`,
       hasHandler: r.hasHandler,
     };
   }
@@ -69,8 +87,9 @@ function main(): void {
     aliases,
   };
 
-  console.log(`生成别名 ${payload.total} 条；跳过 ${skipped.length} 条`);
+  console.log(`生成别名 ${payload.total} 条；跳过 ${skipped.length} 条；冲突 ${conflicts.length} 条`);
   for (const s of skipped) console.log(`  ⊘ ${s}`);
+  for (const c of conflicts) console.log(`  ⚠ ${c}`);
   if (write) {
     writeFileSync(OUT, `${JSON.stringify(payload, null, 2)}\n`, 'utf-8');
     console.log(`✓ 已写 ${relative(ROOT, OUT)}`);

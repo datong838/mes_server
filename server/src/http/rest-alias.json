@@ -1,43 +1,157 @@
 {
   "note": "M4-1 REST 语义别名（gen-rest-alias.ts 生成，勿手改）。命中后按契约路由分发；hasHandler=false 的会在调用时返回 501（后端尚无实现），属预期。",
   "generated_by": "scripts/gen-rest-alias.ts",
-  "total": 6,
+  "total": 25,
   "aliases": {
-    "bank-account/activate-verified": {
-      "apiId": "bankAccount.activateVerified",
-      "confidence": "high",
-      "evidence": "AST 端点 POST /api/tnet/bank-account/activate-verified；路径逐段同构 → bankAccount.activateVerified；契约 kind=command",
-      "hasHandler": false
-    },
     "cost/calculateDraft": {
       "apiId": "cost.calculateDraft",
       "confidence": "high",
-      "evidence": "AST 端点 GET /api/tnet/cost/calculateDraft?projectCode={}；路径逐段同构 → cost.calculateDraft；契约 kind=command；注意：盘点到调用方法 GET，契约应为 POST（该调用点会 405，属前端待修）",
+      "evidence": "AST 端点 POST /api/cost/calculateDraft（bare 前缀）；路径逐段同构 → cost.calculateDraft；契约 kind=command；另见 GET /api/tnet/cost/calculateDraft?projectCode={}（tnet 前缀）",
       "hasHandler": false
     },
     "demand/authorizeDraft": {
       "apiId": "demand.authorizeDraft",
       "confidence": "high",
-      "evidence": "AST 端点 POST /api/tnet/demand/authorizeDraft；路径逐段同构 → demand.authorizeDraft；契约 kind=command",
+      "evidence": "AST 端点 POST /api/demand/authorizeDraft（bare 前缀）；路径逐段同构 → demand.authorizeDraft；契约 kind=command；另见 POST /api/tnet/demand/authorizeDraft（tnet 前缀）",
+      "hasHandler": false
+    },
+    "document/publication/createDraft": {
+      "apiId": "document.publication.createDraft",
+      "confidence": "high",
+      "evidence": "AST 端点 POST /api/document/publication/createDraft（bare 前缀）；路径逐段同构 → document.publication.createDraft；契约 kind=command",
+      "hasHandler": true
+    },
+    "energy/allocateApproved": {
+      "apiId": "energy.allocateApproved",
+      "confidence": "high",
+      "evidence": "AST 端点 POST /api/energy/allocateApproved（bare 前缀）；路径逐段同构 → energy.allocateApproved；契约 kind=command",
       "hasHandler": false
     },
     "engineering/bomRevision/get": {
       "apiId": "engineering.bomRevision.get",
       "confidence": "high",
-      "evidence": "AST 端点 GET /api/tnet/engineering/bomRevision/get；路径逐段同构 → engineering.bomRevision.get；契约 kind=query",
+      "evidence": "AST 端点 GET /api/engineering/bomRevision/get（bare 前缀）；路径逐段同构 → engineering.bomRevision.get；契约 kind=query；另见 GET /api/tnet/engineering/bomRevision/get（tnet 前缀）",
+      "hasHandler": false
+    },
+    "equipment/recordCommissioning": {
+      "apiId": "equipment.recordCommissioning",
+      "confidence": "high",
+      "evidence": "AST 端点 POST /api/equipment/recordCommissioning（bare 前缀）；路径逐段同构 → equipment.recordCommissioning；契约 kind=command",
+      "hasHandler": false
+    },
+    "inspection/submit-result": {
+      "apiId": "inspection.submitResult",
+      "confidence": "high",
+      "evidence": "AST 端点 POST /api/inspection/submit-result（bare 前缀）；路径逐段同构 → inspection.submitResult；契约 kind=command",
+      "hasHandler": false
+    },
+    "inspection/submitResult": {
+      "apiId": "inspection.submitResult",
+      "confidence": "high",
+      "evidence": "AST 端点 POST /api/inspection/submitResult（bare 前缀）；路径逐段同构 → inspection.submitResult；契约 kind=command",
+      "hasHandler": false
+    },
+    "maintenance/acceptAssignment": {
+      "apiId": "maintenance.acceptAssignment",
+      "confidence": "high",
+      "evidence": "AST 端点 POST /api/maintenance/acceptAssignment（bare 前缀）；路径逐段同构 → maintenance.acceptAssignment；契约 kind=command",
+      "hasHandler": false
+    },
+    "materialConversion/adjustFacts": {
+      "apiId": "materialConversion.adjustFacts",
+      "confidence": "high",
+      "evidence": "AST 端点 GET /api/materialConversion/adjustFacts（bare 前缀）；路径逐段同构 → materialConversion.adjustFacts；契约 kind=command；注意：盘点到调用方法 GET，契约应为 POST（该调用点会 405，属前端待修）；另见 POST /api/materialConversion/adjustFacts（bare 前缀）",
+      "hasHandler": true
+    },
+    "order/applyApprovedChange": {
+      "apiId": "order.applyApprovedChange",
+      "confidence": "high",
+      "evidence": "AST 端点 POST /api/order/applyApprovedChange（bare 前缀）；路径逐段同构 → order.applyApprovedChange；契约 kind=command",
+      "hasHandler": false
+    },
+    "payment/allocate": {
+      "apiId": "payment.allocate",
+      "confidence": "high",
+      "evidence": "AST 端点 POST /api/payment/allocate（bare 前缀）；路径逐段同构 → payment.allocate；契约 kind=command",
+      "hasHandler": false
+    },
+    "production/startExecution": {
+      "apiId": "production.startExecution",
+      "confidence": "high",
+      "evidence": "AST 端点 POST /api/production/startExecution（bare 前缀）；路径逐段同构 → production.startExecution；契约 kind=command",
+      "hasHandler": false
+    },
+    "purchase/adopt-supplier-quotation": {
+      "apiId": "purchase.adoptSupplierQuotation",
+      "confidence": "high",
+      "evidence": "AST 端点 POST /api/purchase/adopt-supplier-quotation（bare 前缀）；路径逐段同构 → purchase.adoptSupplierQuotation；契约 kind=command",
+      "hasHandler": true
+    },
+    "purchase/adoptSupplierQuotation": {
+      "apiId": "purchase.adoptSupplierQuotation",
+      "confidence": "high",
+      "evidence": "AST 端点 POST /api/purchase/adoptSupplierQuotation（bare 前缀）；路径逐段同构 → purchase.adoptSupplierQuotation；契约 kind=command；另见 GET /api/tnet/purchase/adoptSupplierQuotation（tnet 前缀）",
+      "hasHandler": true
+    },
+    "quality-case/close": {
+      "apiId": "qualityCase.close",
+      "confidence": "high",
+      "evidence": "AST 端点 POST /api/quality-case/close（bare 前缀）；路径逐段同构 → qualityCase.close；契约 kind=command",
+      "hasHandler": false
+    },
+    "quality/prepare-consumer-selection": {
+      "apiId": "quality.prepareConsumerSelection",
+      "confidence": "high",
+      "evidence": "AST 端点 POST /api/quality/prepare-consumer-selection（bare 前缀）；路径逐段同构 → quality.prepareConsumerSelection；契约 kind=command",
+      "hasHandler": true
+    },
+    "quality/prepareConsumerSelection": {
+      "apiId": "quality.prepareConsumerSelection",
+      "confidence": "high",
+      "evidence": "AST 端点 GET /api/quality/prepareConsumerSelection（bare 前缀）；路径逐段同构 → quality.prepareConsumerSelection；契约 kind=command；注意：盘点到调用方法 GET，契约应为 POST（该调用点会 405，属前端待修）；另见 POST /api/quality/prepareConsumerSelection（bare 前缀）",
+      "hasHandler": true
+    },
+    "qualityCase/close": {
+      "apiId": "qualityCase.close",
+      "confidence": "high",
+      "evidence": "AST 端点 POST /api/qualityCase/close（bare 前缀）；路径逐段同构 → qualityCase.close；契约 kind=command",
+      "hasHandler": false
+    },
+    "quote/createDraft": {
+      "apiId": "quote.createDraft",
+      "confidence": "high",
+      "evidence": "AST 端点 POST /api/quote/createDraft（bare 前缀）；路径逐段同构 → quote.createDraft；契约 kind=command",
+      "hasHandler": false
+    },
+    "schedule/change": {
+      "apiId": "schedule.change",
+      "confidence": "high",
+      "evidence": "AST 端点 POST /api/schedule/change（bare 前缀）；路径逐段同构 → schedule.change；契约 kind=command",
+      "hasHandler": false
+    },
+    "subcontract/dispatch": {
+      "apiId": "subcontract.dispatch",
+      "confidence": "high",
+      "evidence": "AST 端点 GET /api/subcontract/dispatch（bare 前缀）；路径逐段同构 → subcontract.dispatch；契约 kind=command；注意：盘点到调用方法 GET，契约应为 POST（该调用点会 405，属前端待修）；另见 POST /api/subcontract/dispatch（bare 前缀）；另见 GET /api/subcontract/dispatch?purchaseOrderId={}（bare 前缀）",
+      "hasHandler": false
+    },
+    "bank-account/activate-verified": {
+      "apiId": "bankAccount.activateVerified",
+      "confidence": "high",
+      "evidence": "AST 端点 POST /api/tnet/bank-account/activate-verified（tnet 前缀）；路径逐段同构 → bankAccount.activateVerified；契约 kind=command",
       "hasHandler": false
     },
     "output/createJob": {
       "apiId": "output.createJob",
       "confidence": "high",
-      "evidence": "AST 端点 POST /api/tnet/output/createJob；路径逐段同构 → output.createJob；契约 kind=command",
+      "evidence": "AST 端点 POST /api/tnet/output/createJob（tnet 前缀）；路径逐段同构 → output.createJob；契约 kind=command",
       "hasHandler": false
     },
-    "purchase/adoptSupplierQuotation": {
-      "apiId": "purchase.adoptSupplierQuotation",
+    "wiki/acceptExtractedDraft": {
+      "apiId": "wiki.acceptExtractedDraft",
       "confidence": "high",
-      "evidence": "AST 端点 GET /api/tnet/purchase/adoptSupplierQuotation；路径逐段同构 → purchase.adoptSupplierQuotation；契约 kind=command；注意：盘点到调用方法 GET，契约应为 POST（该调用点会 405，属前端待修）",
-      "hasHandler": true
+      "evidence": "AST 端点 POST /api/wiki/acceptExtractedDraft（bare 前缀）；路径逐段同构 → wiki.acceptExtractedDraft；契约 kind=command",
+      "hasHandler": false
     }
   }
 }
