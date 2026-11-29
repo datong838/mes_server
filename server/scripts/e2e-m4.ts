@@ -38,6 +38,10 @@ const E2E_KINDS = [
   'syncTask', 'idempotency:page.deviceSync.submit',
   'shopObservation', 'idempotency:page.shopObservations.create',
   'conversation', 'conversationMessage', 'idempotency:page.conversations.send',
+  'adminTaskRoute', 'reportTemplate', 'controlledOutput', 'idempotency:page.controlledOutputs.create',
+  'settlementLine', 'invoiceLine', 'invoiceMatchResult',
+  'actualObservation', 'idempotency:page.actualObservation.create',
+  'approvalItem', 'idempotency:page.mobileApprovals.action',
 ] as const;
 
 const rows: Array<[string, boolean, string]> = [];
@@ -124,7 +128,20 @@ async function main(): Promise<void> {
         JSON.stringify({ id: 'e2e-c1', customerCode: 'C9', projectCode: 'P9', docType: 'DRAWING', docNo: 'D9', version: '1', status: 'DRAFT', confirmedAt: null }),
         JSON.stringify({ id: 'e2e-l1', materialCode: 'M9', materialName: '钢', batchNo: 'B9', quantity: 5, unit: 'kg', supplier: 'S9', receivedAt: now, inspectionStatus: 'PENDING', version: 1 })],
     );
-    check('E0 造数完成（1 客户资料 + 1 收货行）', true);
+    // 第二批所需参考数据：报表模板、结算单与发票（金额不等以便验 diff）、待审批单
+    await pool.query(
+      `insert into records_data (tenant_id, kind, key, doc, version, created_at, updated_at) values
+         ($1,'reportTemplate','TPL-E2E',$2::jsonb,1,now(),now()),
+         ($1,'settlementLine','S-E2E',$3::jsonb,1,now(),now()),
+         ($1,'invoiceLine','I-E2E',$4::jsonb,1,now(),now()),
+         ($1,'approvalItem','AP-E2E',$5::jsonb,1,now(),now())`,
+      [TENANT,
+        JSON.stringify({ id: 'TPL-E2E', name: 'E2E 报表', version: '1', format: 'pdf', controlled: true, updatedAt: now }),
+        JSON.stringify({ settlementId: 'S-E2E', customerName: 'E2E客户', amount: 1000, currency: 'CNY', period: '2026-11' }),
+        JSON.stringify({ invoiceId: 'I-E2E', invoiceNo: 'INV-E2E', customerName: 'E2E客户', amount: 900, currency: 'CNY', period: '2026-11', status: 'open' }),
+        JSON.stringify({ id: 'AP-E2E', title: 'E2E 加班申请', applicant: 'E2E', submittedAt: now, status: 'pending' })],
+    );
+    check('E0 造数完成（客户资料 / 收货行 / 模板 / 结算 / 发票 / 审批单）', true);
 
     await start();
     check('E1 起服就绪（真进程）', true, BASE);
@@ -295,6 +312,47 @@ async function main(): Promise<void> {
       convs.status === 200 && convs.json?.items?.length === 1
       && typeof convs.json?.items?.[0]?.lastMessageAt === 'string',
       `count=${convs.json?.items?.length}`);
+
+    // ── M4-c 第二批：5 页 13 端点（重点验 page 层首个 PUT 与 envelope 形状）
+    const tr = await call('POST', '/api/tnet/admin/task-routes', token, {
+      name: 'E2E 路由', accountId: 'A-E2E', terminalId: 'T-E2E', profileId: 'P-E2E',
+    });
+    const trId = String(tr.json?.id ?? '');
+    const trPut = await call('PUT', `/api/tnet/admin/task-routes/${trId}`, token, { status: 'disabled' });
+    check('E31 PUT 任务路由改状态 → 200 且 disabled（page 层首个非 GET/POST）',
+      tr.status === 200 && trPut.status === 200 && trPut.json?.status === 'disabled',
+      `post=${tr.status} put=${trPut.status} status=${String(trPut.json?.status)}`);
+
+    const tpls = await call('GET', '/api/tnet/report-templates', token);
+    const out2 = await call('POST', '/api/tnet/controlled-outputs', token, {
+      templateId: 'TPL-E2E', format: 'pdf', requestedBy: 'e2e', idempotencyKey: 'e2e-out-1',
+    });
+    check('E32 报表模板可读 + 受控输出申请 pending',
+      tpls.status === 200 && tpls.json?.items?.length === 1 && out2.json?.status === 'pending',
+      `tpls=${tpls.json?.items?.length} out=${String(out2.json?.status)}`);
+
+    const match = await call('POST', '/api/tnet/invoice-match/match', token, {
+      period: '2026-11', pairs: [{ settlementId: 'S-E2E', invoiceId: 'I-E2E' }],
+    });
+    check('E33 发票核对 → 金额差 100 且 ok=false（不是假成功）',
+      match.status === 200 && match.json?.ok === false && match.json?.results?.[0]?.diff === 100,
+      `ok=${String(match.json?.ok)} diff=${String(match.json?.results?.[0]?.diff)}`);
+
+    const obs = await call('POST', '/api/tnet/actual-observation/create', token, {
+      shift: 'A', area: '一号车间', observer: 'e2e', observedAt: '2026-11-29T08:00:00Z',
+      content: 'E2E 观察', riskLevel: 'low', handoverNote: '', requestId: 'e2e-obs-1',
+    });
+    const obsList = await call('GET', '/api/tnet/actual-observation/list', token);
+    check('E34 现场观察走 envelope 形状（code=0 + data 数组）',
+      obs.json?.code === 0 && Array.isArray(obsList.json?.data) && obsList.json?.data?.length === 1,
+      `create.code=${String(obs.json?.code)} list=${obsList.json?.data?.length}`);
+
+    const ap = await call('POST', '/api/tnet/mobile/approvals/action', token, {
+      idempotencyKey: 'e2e-ap-1', payload: { id: 'AP-E2E', action: 'approve', comment: '同意' },
+    });
+    check('E35 移动审批 approve → approved',
+      ap.status === 200 && ap.json?.status === 'approved',
+      `status=${ap.status} result=${String(ap.json?.status)}`);
 
     check('E27 查库：5 个 kind 各落 1 行（幂等没制造重复行）',
       got.complaintMeasure === 1 && got.freightHandoff === 1 && got.energyShare === 1

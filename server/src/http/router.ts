@@ -21,7 +21,8 @@ export type RestStatus = 'NO_CONTRACT' | 'NOT_MAPPED_REST';
 export interface ContractRoute {
   apiId: string;
   kind: RouteKind;
-  method: 'GET' | 'POST';
+  /** 契约路由只有 GET/POST；page 聚合层可到 PUT/PATCH/DELETE（见 PageMethod）。 */
+  method: PageMethod;
 }
 
 export interface RestEntry {
@@ -53,6 +54,9 @@ export interface RestAlias {
   evidence: string;
 }
 
+/** page 聚合层允许的方法：读 GET，写 POST/PUT/PATCH/DELETE（契约层仍只有 GET/POST）。 */
+export type PageMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+
 export interface RouteTable {
   contract: Map<string, ContractRoute>;
   rest: Map<string, RestEntry>;
@@ -63,7 +67,7 @@ export interface RouteTable {
    * 命中后同样返回**契约路由**（apiId 加 `page:` 前缀），从而复用鉴权/ALS/归一全套；
    * 契约表本身仍是冻结的 594 条，不因 page 层而变化。
    */
-  pages?: Map<string, Array<{ method: 'GET' | 'POST'; kind: 'command' | 'query' }>>;
+  pages?: Map<string, Array<{ method: PageMethod; kind: 'command' | 'query' }>>;
   /** 幽灵 api（设计库有、schema 无）——不注册，只留档。 */
   ghostApiIds: string[];
   stats: {
@@ -203,11 +207,11 @@ function resolvePageMeta(
   table: RouteTable,
   tnet: string,
   reqMethod?: string,
-): { meta: { method: 'GET' | 'POST'; kind: 'command' | 'query' }; key: string } | undefined {
+): { meta: { method: PageMethod; kind: 'command' | 'query' }; key: string } | undefined {
   const pick = (
-    metas: Array<{ method: 'GET' | 'POST'; kind: 'command' | 'query' }>,
+    metas: Array<{ method: PageMethod; kind: 'command' | 'query' }>,
     key: string,
-  ): { meta: { method: 'GET' | 'POST'; kind: 'command' | 'query' }; key: string } => {
+  ): { meta: { method: PageMethod; kind: 'command' | 'query' }; key: string } => {
     const want = (reqMethod ?? 'GET').toUpperCase();
     return { meta: metas.find((m) => m.method === want) ?? metas[0], key };
   };
@@ -216,7 +220,7 @@ function resolvePageMeta(
   if (exact !== undefined && exact.length > 0) return pick(exact, tnet);
 
   let bestKey = '';
-  let best: Array<{ method: 'GET' | 'POST'; kind: 'command' | 'query' }> | undefined;
+  let best: Array<{ method: PageMethod; kind: 'command' | 'query' }> | undefined;
   for (const [key, metas] of table.pages ?? []) {
     if (!key.includes('{}') || key.length <= bestKey.length || metas.length === 0) continue;
     const pattern = new RegExp(

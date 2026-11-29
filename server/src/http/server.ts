@@ -378,7 +378,9 @@ export function createApiServer(opts: ServerOptions): ApiServer {
       // 客户端误给 GET 带 body 时必须消费掉，否则 keep-alive 连接复用会串包
       req.resume();
     }
-    if (route.method === 'POST') {
+    // page 层允许 PUT/PATCH（`PUT /api/tnet/admin/task-routes/<id>` 这类前端真实写法），
+    // 契约层仍只有 GET/POST —— 这里按"非 GET 即可能有 body"统一处理。
+    if (route.method !== 'GET') {
       if (!isJsonContentType(req)) {
         req.resume();
         record(res, route.apiId, 415, { code: 'UNSUPPORTED_MEDIA_TYPE', message: 'content-type must be application/json' }, startedAt, req);
@@ -419,7 +421,7 @@ export function createApiServer(opts: ServerOptions): ApiServer {
     // delivery.notice 的 REQUEST_KEYS 白名单与 schema 定义不一致 → 合法请求被
     // HTTP 层 400 误杀。校验权归 handler（它按 schema 实现且是权威），
     // HTTP 层只判「POST body 必须是 JSON 对象」这一条。
-    if (route.method === 'POST' && (body === null || typeof body !== 'object' || Array.isArray(body))) {
+    if (route.method !== 'GET' && (body === null || typeof body !== 'object' || Array.isArray(body))) {
       record(res, route.apiId, 400, {
         code: 'INVALID_BODY', message: 'body must be a JSON object', apiId: route.apiId,
       }, startedAt, req);

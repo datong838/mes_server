@@ -35,6 +35,11 @@ import { DEMAND_CONVERSION_PAGES, createDemandConversionHandlers } from './page/
 import { DEVICE_SYNC_PAGES, createDeviceSyncHandlers } from './page/device-sync.page.js';
 import { SHOP_OBSERVATIONS_PAGES, createShopObservationsHandlers } from './page/shop-observations.page.js';
 import { CONVERSATIONS_PAGES, createConversationsHandlers } from './page/conversations.page.js';
+import { ADMIN_TASK_ROUTES_PAGES, createAdminTaskRoutesHandlers } from './page/admin-task-routes.page.js';
+import { CONTROLLED_OUTPUTS_PAGES, createControlledOutputsHandlers } from './page/controlled-outputs.page.js';
+import { INVOICE_MATCH_PAGES, createInvoiceMatchHandlers } from './page/invoice-match.page.js';
+import { ACTUAL_OBSERVATION_PAGES, createActualObservationHandlers } from './page/actual-observation.page.js';
+import { MOBILE_APPROVALS_PAGES, createMobileApprovalsHandlers } from './page/mobile-approvals.page.js';
 import type { HandlerFn, HandlerResolver } from './http/server.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url)); // .../src（本文件在 src/ 根）
@@ -215,8 +220,14 @@ async function main(): Promise<void> {
       { defs: SHOP_OBSERVATIONS_PAGES, make: createShopObservationsHandlers },
       // 协作会话（W 端聊天框）：带路径参数 `conversations/{}/messages`
       { defs: CONVERSATIONS_PAGES, make: createConversationsHandlers },
+      // M4-c 第二批：5 页 13 端点（含 page 层首个 PUT）
+      { defs: ADMIN_TASK_ROUTES_PAGES, make: createAdminTaskRoutesHandlers },
+      { defs: CONTROLLED_OUTPUTS_PAGES, make: createControlledOutputsHandlers },
+      { defs: INVOICE_MATCH_PAGES, make: createInvoiceMatchHandlers },
+      { defs: ACTUAL_OBSERVATION_PAGES, make: createActualObservationHandlers },
+      { defs: MOBILE_APPROVALS_PAGES, make: createMobileApprovalsHandlers },
     ];
-    const pages = new Map<string, Array<{ method: 'GET' | 'POST'; kind: 'command' | 'query' }>>();
+    const pages = new Map<string, Array<{ method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'; kind: 'command' | 'query' }>>();
     for (const m of modules) {
       // handler key 形如 `GET page/xxx`，与 route.apiId 的 `page:${key}` 对应
       for (const [key, h] of m.make(pool)) pageHandlers.set(`page:${key}`, h);

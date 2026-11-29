@@ -24,7 +24,9 @@ if (!DB_NAME.endsWith('_test')) {
   throw new Error(`[rule.retireFuture.pg-repo.test] 拒绝运行：${DB_NAME} 不是测试库`);
 }
 
-const TENANT_ID = '22222222-2222-4222-8222-222222222222';
+// 专用租户：与 rule.credit 的 pg-repo 测试共用 22222222 时会互相删 `ruleDefinition`，
+// 并行跑必冲突（2026-11-29 实测：单独跑绿、并行跑红）。测试数据必须是本文件独占的。
+const TENANT_ID = '88888888-8888-4888-8888-888888888888';
 const NOW = new Date('2025-04-01T00:00:00.000Z');
 const KIND_RULE_DEF = 'ruleDefinition';
 const KIND_RULE_CTRL = 'ruleRevisionControl';
@@ -35,8 +37,13 @@ let store: ReturnType<typeof createJsonStore>;
 let repo: ReturnType<typeof createRuleRetireFuturePgRepo>;
 
 describe('rule.retireFuture pg-repo（真库）', () => {
-  beforeAll(() => {
+  beforeAll(async () => {
     pool = new Pool({ connectionString: DB_URL, max: 4 });
+    await pool.query(
+      `insert into auth.tenant (tenant_id, name, status) values ($1,'retireFuture-test','active')
+       on conflict (tenant_id) do nothing`,
+      [TENANT_ID],
+    );
     store = createJsonStore({ db: pool, tenantId: TENANT_ID, now: () => NOW });
     repo = createRuleRetireFuturePgRepo({
       pool, tenantId: TENANT_ID, now: () => NOW,
