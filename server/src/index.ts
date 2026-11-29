@@ -21,6 +21,7 @@ import { Pool } from 'pg';
 import { loadRouteTable } from './http/router.js';
 import { createApiServer } from './http/server.js';
 import { createRegistry } from './http/registry.js';
+import { currentTenantId } from './http/request-context.js';
 import { AuthService } from './auth/service.js';
 import { createAuthRoutes } from './auth/routes.js';
 
@@ -61,13 +62,6 @@ async function main(): Promise<void> {
   const manifest = join(HERE, 'http', 'handler-manifest.json');
 
   const table = loadRouteTable(contractsDir, restMap, designIndex);
-  const registry = createRegistry({ manifestPath: manifest, baseDir: SERVER_ROOT });
-  const pre = await registry.preload();
-
-  const registeredIds = registry.apiIds();
-  const orphans = registeredIds.filter((id) => !table.contract.has(id));
-  const routeable = registeredIds.length - orphans.length;
-  const needsRepo = registry.needsRepositoryIds();
 
   // ── 数据库与鉴权（M3-1a）──────────────────────────────────
   // 未配置库 → 内存模式（保留 M2 行为，测试不依赖库）
@@ -93,7 +87,40 @@ async function main(): Promise<void> {
     }
   }
 
-  // ── 启动自检 ────────────────────────────────────────────────
+  // ── registry（M3 接线：有库则 43 条 NEEDS_REPOSITORY 变真可打）──────────
+  // pgRepoDeps 工厂在**请求期**被调用：tenantId 从 ALS 取（会话租户），
+  // 不得从 body 取（可伪造）。无库时（pool 未建）维持 M2 的 501 显性失败。
+  const registry = createRegistry({
+    manifestPath: manifest,
+    baseDir: SERVER_ROOT,
+    ...(pool
+      ? {
+          pgRepoDeps: () => {
+            try {
+              return { pool: pool!, tenantId: currentTenantId(), now: () => new Date() };
+            } catch {
+              // 无请求上下文（如 preload 探活）→ 返 undefined，装配期不构造 repo
+              return undefined;
+            }
+          },
+        }
+      : {}),
+  });
+  const pre = await registry.preload();
+
+  const registeredIds = registry.apiIds();
+  const orphans = registeredIds.filter((id) => !table.contract.has(id));
+  const routeable = registeredIds.length - orphans.length;
+  const needsRepo = registry.needsRepositoryIds();
+
+  // 自检口径（2026-11-29 接线后分两模式，数字必须显式，不许静默放宽）：
+  //   · 无库（M2 兼容）：43 条 needsRepository 仍 501 → 注册 96 / 需接库 43 / 可路由 93
+  //   · 有库（M3 接线）：43 条全部装配成真 handler → 注册 139 / 需接库 0 / 可路由 136
+  const wired = pool ? EXPECT.needsRepository : 0;
+  const expRegistered = EXPECT.registered + wired;
+  const expNeedsRepo = EXPECT.needsRepository - wired;
+  const expRouteable = EXPECT.routeable + wired;
+
   const problems: string[] = [];
   if (authProblem) problems.push(authProblem);
 
@@ -105,9 +132,9 @@ async function main(): Promise<void> {
   if (table.stats.contract !== EXPECT.contracts) problems.push(`契约路由 ${table.stats.contract} ≠ ${EXPECT.contracts}`);
   if (table.ghostApiIds.length !== EXPECT.ghosts) problems.push(`幽灵 api ${table.ghostApiIds.length} ≠ ${EXPECT.ghosts}`);
   if (table.stats.rest !== EXPECT.rest) problems.push(`REST 登记 ${table.stats.rest} ≠ ${EXPECT.rest}`);
-  if (pre.loaded !== EXPECT.registered) problems.push(`handler 注册 ${pre.loaded} ≠ ${EXPECT.registered}`);
-  if (pre.skipped !== EXPECT.needsRepository) problems.push(`需接库 ${pre.skipped} ≠ ${EXPECT.needsRepository}`);
-  if (routeable !== EXPECT.routeable) problems.push(`可路由 handler ${routeable} ≠ ${EXPECT.routeable}`);
+  if (pre.loaded !== expRegistered) problems.push(`handler 注册 ${pre.loaded} ≠ ${expRegistered}（${pool ? '接线模式' : '无库模式'}）`);
+  if (pre.skipped !== expNeedsRepo) problems.push(`需接库 ${pre.skipped} ≠ ${expNeedsRepo}（${pool ? '接线模式' : '无库模式'}）`);
+  if (routeable !== expRouteable) problems.push(`可路由 handler ${routeable} ≠ ${expRouteable}（${pool ? '接线模式' : '无库模式'}）`);
   if (orphans.length !== EXPECT.orphanHandlers) problems.push(`幽灵 handler ${orphans.length} ≠ ${EXPECT.orphanHandlers}`);
   if (pre.failed.length > 0) problems.push(`预加载失败 ${pre.failed.length}: ${pre.failed.slice(0, 3).map((f) => f.apiId).join(',')}`);
 

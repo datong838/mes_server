@@ -12,8 +12,11 @@
  *     但 139 个工厂签名不统一，统一注入不可行 → 采用「能注入就注入，不能就让它内建，
  *     并以跨 handler 可见性测试验证」的务实策略，测试失败即中止线 5。
  */
-import { readFileSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
+import { join } from 'node:path';
+import { existsSync, readFileSync } from 'node:fs';
 import type { HandlerFn, HandlerResolver } from './server.js';
+import { pgRepoExportName, pgRepoPathsFromHandler, type PgRepoDeps } from '../db/pg-repo.contract.js';
 
 interface ManifestEntry {
   apiId: string;
@@ -36,6 +39,14 @@ export interface RegistryOptions {
   baseDir: string;
   /** 可选的 repo 覆盖表：apiId → 工厂参数。M2 默认空（用 handler 内建）。 */
   repoOverrides?: Map<string, unknown>;
+  /**
+   * M3 接线（2026-11-29）：按 apiId 提供 pg-repo 的基础设施依赖。
+   * 提供了 → needsRepository 条目走「动态 import .pg-repo.js + 注入 deps」
+   * 注册为真 handler（43 条 501 → 真可打）；未提供（或返 undefined，如
+   * 无库模式）→ 维持 M2 的 501 显性失败。
+   * 传入的 deps 必须已带 pool/tenantId/now：tenantId 由调用方从 ALS 取。
+   */
+  pgRepoDeps?: (apiId: string) => PgRepoDeps | undefined;
 }
 
 /** 不可用原因（供 HTTP 层决定 501 的 code）。 */
@@ -61,9 +72,9 @@ export function createRegistry(opts: RegistryOptions): Registry {
   const blocked = new Map<string, UnavailableReason>();
   for (const e of manifest.entries) {
     if (!e.entry) continue;
-    // needsRepository：M2 无库可注入。不注册 → resolve 返 undefined → HTTP 层 501。
-    // 这是**显性失败**，不是假成功（M2 收口前的 8 条假 201 就是缺这道）。
-    if (e.needsRepository) {
+    // needsRepository：无 pgRepoDeps 时维持 M2 显性失败（501）。
+    // 有 pgRepoDeps（M3 接线）→ 正常进 index，load() 走 pg-repo 装配。
+    if (e.needsRepository && !opts.pgRepoDeps) {
       blocked.set(e.apiId, 'NEEDS_REPOSITORY');
       continue;
     }
@@ -76,6 +87,103 @@ export function createRegistry(opts: RegistryOptions): Registry {
     if (cached) return cached;
     const e = index.get(apiId);
     if (!e || !e.entry) return undefined;
+
+    // ── M3 接线：needsRepository 且有 pgRepoDeps → pg-repo / 通用 adapter 装配 ──
+    // 关键设计（2026-11-29）：**装配必须发生在请求期**，不能在这里（preload 时）。
+    // PgRepoDeps.tenantId 是 string 且必须来自会话（ALS），启动期根本没有租户上下文；
+    // 若在此构造 repo，tenantId 会被锁死成占位值 → 跨租户串库。
+    // 43 条两类（2026-11-29 实测分账）：
+    //   · 21 张有专属 .pg-repo.ts → 动态 import + pgRepoExportName 取工厂；
+    //   · 22 张无专属文件 → a-01 通用 adapter（createJsonRepo，按 depsKey 分命名空间）。
+    if (e.needsRepository && opts.pgRepoDeps) {
+      const { ts } = pgRepoPathsFromHandler(e.file);
+      const repoAbs = join(opts.baseDir, ts);
+      const hasDedicated = existsSync(repoAbs);
+      const mod = (await import(new URL(e.file.replace(/^\.\//, '').replace(/\.ts$/, '.js'), `file://${opts.baseDir}/`).href)) as Record<string, unknown>;
+      const fn = mod[e.entry];
+      if (typeof fn !== 'function') {
+        if (fn !== null && typeof fn === 'object'
+          && typeof (fn as { handle?: unknown }).handle === 'function') {
+          const inst = fn as { handle: (i: unknown) => unknown };
+          const boundInst: HandlerFn = (input: unknown) => Promise.resolve(inst.handle(input));
+          cache.set(apiId, boundInst);
+          return boundInst;
+        }
+        throw new Error(`pg-repo 装配失败：${apiId} 入口不是函数（entry=${e.entry}）`);
+      }
+      const repoKeys = (e.requiredDeps ?? []).filter(
+        (k) => !['clock', 'now', 'newId', 'ids', 'digest'].includes(k),
+      );
+      const calls = e.requiredDeps ?? [];
+
+      let dedicatedFactory: ((d: PgRepoDeps) => unknown) | undefined;
+      let createJsonStoreFn: ((d: { db: unknown; tenantId: string; now: () => Date }) => unknown) | undefined;
+      let createJsonRepoFn: ((d: Record<string, unknown>) => unknown) | undefined;
+      if (hasDedicated) {
+        const rel = ts.replace(/^\.\//, '').replace(/\.ts$/, '.js');
+        const repoMod = (await import(new URL(rel, `file://${opts.baseDir}/`).href)) as Record<string, unknown>;
+        const f = repoMod[pgRepoExportName(apiId)];
+        if (typeof f !== 'function') {
+          throw new Error(`pg-repo 装配失败：${apiId} 缺导出 ${pgRepoExportName(apiId)}`);
+        }
+        dedicatedFactory = f as (d: PgRepoDeps) => unknown;
+      } else {
+        // 通用 adapter：路径按契约推导 src/db/{json-store,json-repo}.js
+        const storeMod = (await import(new URL('src/db/json-store.js', `file://${opts.baseDir}/`).href)) as Record<string, unknown>;
+        const repoMod = (await import(new URL('src/db/json-repo.js', `file://${opts.baseDir}/`).href)) as Record<string, unknown>;
+        createJsonStoreFn = storeMod['createJsonStore'] as typeof createJsonStoreFn;
+        createJsonRepoFn = repoMod['createJsonRepo'] as typeof createJsonRepoFn;
+        if (typeof createJsonStoreFn !== 'function' || typeof createJsonRepoFn !== 'function') {
+          throw new Error(`通用 adapter 装配失败：${apiId} 缺 createJsonStore/createJsonRepo 导出`);
+        }
+      }
+
+      // 请求期装配的闭包（模块只 import 一次，repo/handler 每请求实例化——
+      // repo 无状态只是 store 闭包，开销极小；tenantId 必须逐请求隔离）
+      const boundPg: HandlerFn = async (input: unknown) => {
+        const deps = opts.pgRepoDeps!(apiId);
+        if (!deps) {
+          throw new Error(`NO_REQUEST_CONTEXT: ${apiId} 需要请求租户上下文（ALS）才能装配 repo`);
+        }
+        const handlerDeps: Record<string, unknown> = {};
+        if (dedicatedFactory) {
+          const repo = dedicatedFactory(deps);
+          for (const k of repoKeys) handlerDeps[k] = repo;
+        } else {
+          const store = createJsonStoreFn!({
+            db: deps.pool,
+            tenantId: deps.tenantId,
+            now: deps.now,
+          });
+          for (const k of repoKeys) {
+            handlerDeps[k] = createJsonRepoFn!({
+              store,
+              apiId,
+              depsKey: k,
+              tenantId: deps.tenantId,
+              validate: true,
+            });
+          }
+        }
+        if (calls.includes('now')) handlerDeps['now'] = () => new Date();
+        if (calls.includes('newId')) handlerDeps['newId'] = () => randomUUID();
+        if (calls.includes('clock')) handlerDeps['clock'] = () => Date.now();
+
+        const created = (fn as (d: unknown) => unknown)(handlerDeps);
+        if (typeof created === 'function') {
+          return (created as HandlerFn)(input);
+        }
+        if (created !== null && typeof created === 'object'
+          && typeof (created as { handle?: unknown }).handle === 'function') {
+          const inst = created as { handle: (i: unknown) => unknown };
+          return inst.handle(input);
+        }
+        throw new Error(`pg-repo 装配失败：${apiId} 工厂返回形态未识别（invoke=${e.invoke}）`);
+      };
+      cache.set(apiId, boundPg);
+      return boundPg;
+    }
+
     // file 形如 src/xxx/yyy.handler.ts → 相对 baseDir 的动态 import（esm 需 .js 后缀）
     const rel = e.file.replace(/^\.\//, '').replace(/\.ts$/, '.js');
     const mod = (await import(new URL(rel, `file://${opts.baseDir}/`).href)) as Record<string, unknown>;

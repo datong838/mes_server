@@ -280,6 +280,17 @@ export function normalizeResult(
     return { status, body: shapeError('body' in o ? o.body : (o.error ?? o), status, apiId) };
   }
 
+  // ⑥ 业务直返对象（M3 接线 2026-11-29）：handler 返回业务 response 本身，
+  //    形如 {status:'completed'|'ok', receipt, result}（rule.credit 等真实形态），
+  //    既不是 ok-result 也不是 http-envelope。判据从严（防工厂泄漏放行）：
+  //      · status 必须是**字符串**（数字 status 属 http-envelope，已在 ① 处理）
+  //      · 且必须带 receipt / result / data 之一（业务响应特征字段）
+  //    工厂泄漏的形态是函数（上面 typeof 已挡）；对象泄漏通常无这些业务字段。
+  if (typeof o.status === 'string'
+      && ('receipt' in o || 'result' in o || 'data' in o)) {
+    return { status: okStatus, body: o };
+  }
+
   return null;
 }
 
