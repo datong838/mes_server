@@ -41,6 +41,16 @@ const OUT_JSON = join(ROOT, 'tasknet/M4-端点对照表.json');
 
 const HTTP_METHODS = new Set(['get', 'post', 'put', 'patch', 'delete', 'head', 'options']);
 
+/** 被跳过的动态路径计数（整段是插值、无法归域），用于说明盘点口径的边界。 */
+let SKIPPED_DYNAMIC = 0;
+
+/**
+ * base-relative 调用（`client.get('/tnet/complaints')`）：基址 `/api` 由调用方注入，
+ * 字面量里没有 `/api/`，所以既进不了端点表，也进不了声明面。
+ * 不能静默丢弃——这类调用说明"该页面在接后端"，只是 URL 需要拼基址才能还原。
+ */
+const RELATIVE_CALLS: Array<{ url: string; method: string; file: string; line: number }> = [];
+
 interface Endpoint {
   method: string;
   url: string;
@@ -137,12 +147,18 @@ function parseFile(path: string): Endpoint[] {
   const lineOf = (n: ts.Node): number => sf.getLineAndCharacterOfPosition(n.getStart(sf)).line + 1;
   const push = (method: string, url: string, node: ts.Node): void => {
     if (!/\/api\//.test(url)) return;
-    // `/api/tnet/*` 是契约主通道；`/api/<domain>/*` 是前端早期写法，网关 M4-1 已能接，
-    // 但盘点器此前直接 return 掉了，导致 71+ 条真实调用在报告里不存在。
-    const prefix: 'tnet' | 'bare' = url.includes('/api/tnet') ? 'tnet' : 'bare';
+    // 归一：① 只保留从 `/api/` 起的部分（URL 前半可能是无法还原的 base 参数，如 `{}/api/tnet/x`）；
+    //       ② 连续占位 `{}{}` 合并成一个（`${base}${qs}` 这类拼接）。
+    let norm = url.replace(/^[\s\S]*?(?=\/api\/)/, '').replace(/(\{\})+/, '{}');
+    const bare = norm.replace(/^.*?\/api\/(tnet\/)?/, '').split('?')[0];
+    // 路径部分是纯占位/空 → 动态路径（如 fetch(`/api/tnet${path}`)），进不了域级决策，
+    // 计入跳过，而不是伪造一个 `{}` 域去污染决策表
+    const firstSeg = bare.split('/')[0];
+    if (bare === '' || bare === '{}' || firstSeg === '{}' || firstSeg === 'tnet{}') { SKIPPED_DYNAMIC += 1; return; }
+    norm = norm.replace(/\$\{[^}]*\}/g, '{}').replace(/\{[^}]*\}/g, '{}');
+    const prefix: 'tnet' | 'bare' = norm.includes('/api/tnet') ? 'tnet' : 'bare';
     out.push({
-      method, prefix,
-      url: url.replace(/\$\{[^}]*\}/g, '{}').replace(/\{[^}]*\}/g, '{}'),
+      method, prefix, url: norm,
       file: relative(RENDERER, path), line: lineOf(node), isTest: isTestFile(path),
     });
   };
@@ -150,27 +166,67 @@ function parseFile(path: string): Endpoint[] {
   const visit = (n: ts.Node): void => {
     if (ts.isCallExpression(n)) {
       const callee = n.expression;
-      // client.get(url, ...) / apiClient.post(...)
-      if (ts.isPropertyAccessExpression(callee) && HTTP_METHODS.has(callee.name.text)) {
-        const url = resolve(n.arguments[0]);
-        if (url) push(callee.name.text.toUpperCase(), url, n);
+      const url = resolve(n.arguments[0]);
+      // 口径（2026-11-29 M4-c v3）：**只要第一实参能还原出含 `/api/` 的字符串，就算端点调用**。
+      // 不再要求被调者叫 `client.get` / `fetch` —— 实测漏扫都发生在这条约束上：
+      //   · `fetchImpl(\`${base}/api/tnet/stock-ledger\`)`   （注入的 fetch 实现）
+      //   · `httpJson(\`${API_BASE}/salesOrders\`)`           （本地包装函数，URL 在调用点）
+      // 只认名字的扫描器会把这两类页面判成"零 API 调用"，进而误当成设计演示页对待。
+      // base-relative：`/tnet/xxx`、`/page/xxx`（基址注入），单独记账，不混进端点表
+      if (url !== undefined && /^\/(tnet|page)\//.test(url)) {
+        if (isTestFile(path)) return; // 测试里的桩调用不算页面的 API 面
+        let m = 'ANY';
+        if (ts.isPropertyAccessExpression(callee) && HTTP_METHODS.has(callee.name.text)) m = callee.name.text.toUpperCase();
+        RELATIVE_CALLS.push({ url, method: m, file: relative(RENDERER, path), line: lineOf(n) });
+        return; // 不再走 /api/ 分支
       }
-      // fetch(url, { method: 'POST' })
-      if (ts.isIdentifier(callee) && callee.text === 'fetch') {
-        const url = resolve(n.arguments[0]);
-        if (url) {
-          let method = 'GET';
+      if (url !== undefined && /\/api\//.test(url)) {
+        let method = 'ANY'; // 无法确定方法：不进方法一致性判定，只进盘点
+        if (ts.isPropertyAccessExpression(callee) && HTTP_METHODS.has(callee.name.text)) {
+          method = callee.name.text.toUpperCase();
+        } else {
+          // fetch(url, { method }) / fetchImpl(url, { method })：方法在第二参对象里
           const opt = n.arguments[1];
           if (opt && ts.isObjectLiteralExpression(opt)) {
             for (const prop of opt.properties) {
               if (ts.isPropertyAssignment(prop) && ts.isIdentifier(prop.name) && prop.name.text === 'method') {
-                method = (resolve(prop.initializer) ?? 'GET').toUpperCase();
+                method = (resolve(prop.initializer) ?? 'ANY').toUpperCase();
               }
             }
           }
-          push(method, url, n);
         }
+        push(method, url, n);
       }
+    }
+    ts.forEachChild(n, visit);
+  };
+  visit(sf);
+  return out;
+}
+
+/**
+ * 声明面：文件内所有含 `/api/` 的字符串 / 模板字面量（**不要求**出现在调用实参里）。
+ *
+ * 用途：判"这个页面有没有 API 面"。有些页面把端点写在工厂函数返回的对象里
+ * （`articles: (id) => \`/api/wiki/articles?id=${id}\``），调用点 `client.get(ENDPOINTS.articles(id))`
+ * 的第一实参是 CallExpression，静态还原不了 —— 但这不等于该页面不接后端。
+ * 注释天然不是 AST 节点，所以不会被误收（旧正则方案正是被注释里的 API 文档行污染）。
+ */
+function parseDeclared(path: string): Array<{ url: string; file: string; line: number }> {
+  const text = readFileSync(path, 'utf-8');
+  const sf = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true,
+    path.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
+  const out: Array<{ url: string; file: string; line: number }> = [];
+  const lineOf = (n: ts.Node): number => sf.getLineAndCharacterOfPosition(n.getStart(sf)).line + 1;
+  const visit = (n: ts.Node): void => {
+    let s: string | undefined;
+    if (ts.isStringLiteral(n) || ts.isNoSubstitutionTemplateLiteral(n)) s = n.text;
+    else if (ts.isTemplateExpression(n)) {
+      s = n.head.text;
+      for (const span of n.templateSpans) s += '{}' + span.literal.text;
+    }
+    if (s !== undefined && /\/api\//.test(s)) {
+      out.push({ url: s.replace(/\$\{[^}]*\}/g, '{}'), file: relative(RENDERER, path), line: lineOf(n) });
     }
     ts.forEachChild(n, visit);
   };
@@ -247,6 +303,7 @@ function main(): void {
   const files = walk(RENDERER);
   const all: Endpoint[] = [];
   for (const f of files) all.push(...parseFile(f));
+  const declared = files.filter((f) => !isTestFile(f)).flatMap((f) => parseDeclared(f));
 
   const prod = all.filter((e) => !e.isTest);
   const scope = includeTests ? all : prod;
@@ -292,6 +349,9 @@ function main(): void {
   console.log(`  └ 方法不一致（契约 kind 推出的 method ≠ 调用 method）: ${methodMismatch.length}`);
   console.log(`测试文件端点: ${all.length - prod.length}`);
   console.log(`page 层已实现路由（src/page/*.page.ts）: ${pageRoutes.length}`);
+  console.log(`动态路径跳过（整段插值，无法归域）: ${SKIPPED_DYNAMIC}`);
+  console.log(`base-relative 调用（/tnet/* 或 /page/*，基址注入，未计入端点表）: ${RELATIVE_CALLS.length} 条 / ${new Set(RELATIVE_CALLS.map((r) => r.file)).size} 文件`);
+  console.log(`声明面（文件内含 /api/ 的字符串字面量，仅生产代码）: ${declared.length} 条 / ${new Set(declared.map((d) => d.file)).size} 文件`);
 
   // 基线自检：tnet 子集口径不得因"全前缀抓取"而漂移。
   // 口径排除 `src/dev/*`（M4-0b 联调载体，不是页面）；载体新增端点不应触发基线告警，
@@ -301,7 +361,10 @@ function main(): void {
   //   v1 2026-11-29 R1：只扫 `/api/tnet/` + 字面量/模板/标识符 → 260/6/1/254
   //   v2 2026-11-29 M4-c：补 `const API = {...} as const` + `API.x` 间接引用
   //      → tnet 页面端点 260→277（+17，此前完全不可见），matched/unmatched 同比
-  const BASELINE = { v: 2, tnet: 277, tnetMatched: 6, tnetWithHandler: 1, tnetUnmatched: 271 };
+  //   v3 2026-11-29 M4-c：口径改为「第一实参能还原含 /api/ 的字符串即算调用」，
+  //      不再要求被调者叫 client/fetch（`fetchImpl(...)` / `httpJson(...)` 全漏）
+  //      → tnet 页面 277→298（+21），匹配 6→8、可打 1→3；另补"声明面"供页面级判定
+  const BASELINE = { v: 3, tnet: 298, tnetMatched: 8, tnetWithHandler: 3, tnetUnmatched: 290 };
   const isHarness = (f: string): boolean => /^dev\//.test(f);
   const tnetPage = tnetRows.filter((r) => !isHarness(r.file));
   const tnetPageMatched = tnetMatched.filter((m) => !isHarness(m.e.file));
@@ -323,7 +386,8 @@ function main(): void {
   a('> `npx tsx cloud/server/scripts/gen-endpoints.ts --write`;口径：TS AST 解析真实调用点');
   a('> 后端真相：`cloud/contracts/schemas/INDEX.json`（594）+ `handler-manifest.json`（139）');
   a('> 2026-11-29 M4-c：加入第二种前缀 `/api/<domain>/*`（无 tnet）；扫描器 v2 补 `as const` 常量表间接引用');
-  a('> 基线 v2（仅页面代码，不含 `src/dev` 载体）：tnet 277 / 对上契约 6 / 可打 1 / 对不上 271');
+  a('> 基线 v3（仅页面代码，不含 `src/dev` 载体）：tnet 298 / 对上契约 8 / 可打 3 / 对不上 290');
+  a('> v3 口径：第一实参能还原含 `/api/` 的字符串即算端点调用（不再只认 client/fetch 命名）');
   a();
   a('## 一、总览');
   a();
@@ -394,6 +458,16 @@ function main(): void {
   a('| METHOD | path | 文件 |');
   a('|---|---|---|');
   for (const r of pageRoutes) a(`| ${r.method} | \`${r.path}\` | ${r.file} |`);
+  a();
+  a('## 七、base-relative 调用（`/tnet/*`，基址注入，**未计入端点表**）');
+  a();
+  a('> `client.get(\'/tnet/complaints\')` 这类写法：基址 `/api` 由调用方注入，字面量里没有 `/api/`。');
+  a('> 它证明页面在接后端，但 URL 需要拼基址才能还原 —— 计入"页面有 API 面"，不计入端点缺口统计。');
+  a();
+  a(`共 ${RELATIVE_CALLS.length} 条 / ${new Set(RELATIVE_CALLS.map((r) => r.file)).size} 文件：`);
+  a();
+  for (const r of RELATIVE_CALLS.slice(0, 80)) a(`- \`${r.method} ${r.url}\` ← ${r.file}:${r.line}`);
+  if (RELATIVE_CALLS.length > 80) a(`- …另有 ${RELATIVE_CALLS.length - 80} 条`);
 
   writeFileSync(OUT_MD, L.join('\n'), 'utf-8');
   writeFileSync(OUT_JSON, JSON.stringify({
@@ -403,6 +477,8 @@ function main(): void {
     unmatched: unmatched.map((e) => ({ method: e.method, url: e.url, prefix: e.prefix, count: e.count, file: e.file, line: e.line })),
     methodMismatch: methodMismatch.map((m) => ({ method: m.e.method, url: m.e.url, prefix: m.e.prefix, apiId: m.apiId, kind: apis.get(m.apiId) })),
     pageRoutes,
+    declared,
+    relativeCalls: RELATIVE_CALLS,
   }, null, 1), 'utf-8');
   console.log(`✓ 已写 ${relative(ROOT, OUT_MD)} 与 .json`);
 }
