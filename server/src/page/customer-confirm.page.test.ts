@@ -38,8 +38,8 @@ function seed(id: string, status: 'DRAFT' | 'CONFIRMED' = 'DRAFT', version = '1'
 beforeAll(async () => {
   pool = new Pool({ connectionString: DB, max: 4 });
   const routes = createCustomerConfirmHandlers(pool);
-  list = routes.get('page/customerConfirm/list')!;
-  confirm = routes.get('page/customerConfirm/confirm')!;
+  list = routes.get('GET page/customerConfirm/list')!;
+  confirm = routes.get('POST page/customerConfirm/confirm')!;
 });
 
 afterAll(async () => {

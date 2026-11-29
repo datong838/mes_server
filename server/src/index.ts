@@ -26,6 +26,8 @@ import { currentTenantId } from './http/request-context.js';
 import { AuthService } from './auth/service.js';
 import { createAuthRoutes } from './auth/routes.js';
 import { CUSTOMER_CONFIRM_PAGES, createCustomerConfirmHandlers } from './page/customer-confirm.page.js';
+import { RULE_DRAFTS_PAGES, createRuleDraftsHandlers } from './page/rule-drafts.page.js';
+import { WAREHOUSE_RECEIVING_PAGES, createWarehouseReceivingHandlers } from './page/warehouse-receiving.page.js';
 import type { HandlerFn, HandlerResolver } from './http/server.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url)); // .../src（本文件在 src/ 根）
@@ -193,10 +195,22 @@ async function main(): Promise<void> {
   // 只在有库时启用（page 层直接读 records_data）；无库模式保持 404，绝不假装成功。
   const pageHandlers = new Map<string, HandlerFn>();
   if (pool) {
-    for (const [path, h] of createCustomerConfirmHandlers(pool)) pageHandlers.set(`page:${path}`, h);
-    table.pages = new Map(
-      CUSTOMER_CONFIRM_PAGES.map((p) => [p.path, { method: p.method, kind: p.kind }] as const),
-    );
+    const modules = [
+      { defs: CUSTOMER_CONFIRM_PAGES, make: createCustomerConfirmHandlers },
+      { defs: RULE_DRAFTS_PAGES, make: createRuleDraftsHandlers },
+      { defs: WAREHOUSE_RECEIVING_PAGES, make: createWarehouseReceivingHandlers },
+    ];
+    const pages = new Map<string, Array<{ method: 'GET' | 'POST'; kind: 'command' | 'query' }>>();
+    for (const m of modules) {
+      // handler key 形如 `GET page/xxx`，与 route.apiId 的 `page:${key}` 对应
+      for (const [key, h] of m.make(pool)) pageHandlers.set(`page:${key}`, h);
+      for (const d of m.defs) {
+        const arr = pages.get(d.path) ?? [];
+        if (!arr.some((x) => x.method === d.method)) arr.push({ method: d.method, kind: d.kind });
+        pages.set(d.path, arr);
+      }
+    }
+    table.pages = pages;
   }
   const handlers: HandlerResolver = {
     resolve: (apiId: string) => pageHandlers.get(apiId) ?? registry.resolve(apiId),

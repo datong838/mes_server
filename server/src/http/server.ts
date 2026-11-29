@@ -316,7 +316,7 @@ export function createApiServer(opts: ServerOptions): ApiServer {
       if (handled) return;
     }
 
-    const m = match(opts.table, rawPath);
+    const m = match(opts.table, rawPath, req.method);
 
     // ── 四态错误（无需读 body 的分支先判，尽早返回） ──────────────
     if (m.type === 'unknown') {

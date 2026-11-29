@@ -67,7 +67,7 @@ function storeOf(pool: Pool): ReturnType<typeof createJsonStore> {
 export function createCustomerConfirmHandlers(pool: Pool): Map<string, HandlerFn> {
   const routes = new Map<string, HandlerFn>();
 
-  routes.set('page/customerConfirm/list', async (input: unknown, ...rest: unknown[]) => {
+  routes.set('GET page/customerConfirm/list', async (input: unknown, ...rest: unknown[]) => {
     void rest;
     const boxed = input as { query?: ListQuery; body?: unknown } | undefined;
     const q: ListQuery = boxed?.query ?? {};
@@ -100,7 +100,7 @@ export function createCustomerConfirmHandlers(pool: Pool): Map<string, HandlerFn
     return { items: rows.rows.map((r) => r.doc), total: Number(totalRow.rows[0]?.c ?? 0) };
   });
 
-  routes.set('page/customerConfirm/confirm', async (input: unknown) => {
+  routes.set('POST page/customerConfirm/confirm', async (input: unknown) => {
     const boxed = input as { body?: unknown } | undefined;
     const body = (boxed?.body ?? input) as
       { docId?: unknown; requestId?: unknown; remark?: unknown } | undefined;

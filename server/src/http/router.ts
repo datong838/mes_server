@@ -63,7 +63,7 @@ export interface RouteTable {
    * 命中后同样返回**契约路由**（apiId 加 `page:` 前缀），从而复用鉴权/ALS/归一全套；
    * 契约表本身仍是冻结的 594 条，不因 page 层而变化。
    */
-  pages?: Map<string, { method: 'GET' | 'POST'; kind: 'command' | 'query' }>;
+  pages?: Map<string, Array<{ method: 'GET' | 'POST'; kind: 'command' | 'query' }>>;
   /** 幽灵 api（设计库有、schema 无）——不注册，只留档。 */
   ghostApiIds: string[];
   stats: {
@@ -196,7 +196,7 @@ function resolveAlias(table: RouteTable, tnet: string): string | undefined {
  * - `/api/cmd/<api_id>`：契约路由（594 条之一）或 unknown
  * - `/api/tnet/<path>`：REST 登记命中（返四态之一）或 unknown
  */
-export function match(table: RouteTable, rawPath: string): MatchResult {
+export function match(table: RouteTable, rawPath: string, reqMethod?: string): MatchResult {
   const path = rawPath.split('?')[0];
   if (path.startsWith(CMD_PREFIX)) {
     const apiId = path.slice(CMD_PREFIX.length);
@@ -206,10 +206,14 @@ export function match(table: RouteTable, rawPath: string): MatchResult {
   if (path.startsWith(TNET_PREFIX)) {
     const tnet = path.slice(TNET_PREFIX.length);
 
-    // ── M4-2：page 聚合层端点（M4-2）优先于 REST 别名
-    const page = table.pages?.get(tnet);
-    if (page !== undefined) {
-      return { type: 'contract', route: { apiId: `page:${tnet}`, kind: page.kind, method: page.method } };
+    // ── M4-2：page 聚合层端点优先于 REST 别名。
+    // 同一路径可能有多个方法（如 page/ruleDrafts 的 GET 列表 + POST 创建）：
+    // 命中请求方法的那个；方法不存在时取第一个，由上层 `req.method !== route.method → 405` 兜底。
+    const metas = table.pages?.get(tnet);
+    if (metas !== undefined && metas.length > 0) {
+      const want = (reqMethod ?? 'GET').toUpperCase();
+      const hit = metas.find((m) => m.method === want) ?? metas[0];
+      return { type: 'contract', route: { apiId: `page:${hit.method} ${tnet}`, kind: hit.kind, method: hit.method } };
     }
 
     // ── M4-1：先查语义别名（命中即按契约路由分发，鉴权/ALS/方法校验/结果归一闪全复用）
