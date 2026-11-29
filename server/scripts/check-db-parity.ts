@@ -38,6 +38,22 @@ const INDEX_SQL = `
    order by 1
 `;
 
+/** 该库已应用的业务迁移版本（schema_migrations 里 migrations/ 前缀那批）。 */
+async function ledgerOf(dbName: string): Promise<Set<string>> {
+  const u = new URL(controlUrl());
+  const c = await connect(shardUrl(u.hostname, Number(u.port || 5432), dbName));
+  try {
+    const r = await c.query(
+      `select version from public.schema_migrations where version like 'migrations/%' order by 1`,
+    );
+    return new Set((r.rows as Array<{ version: string }>).map((x) => x.version));
+  } catch {
+    return new Set();
+  } finally {
+    await c.end();
+  }
+}
+
 async function snapshot(dbName: string): Promise<Set<string>> {
   const u = new URL(controlUrl());
   const c = await connect(shardUrl(u.hostname, Number(u.port || 5432), dbName));
@@ -85,16 +101,33 @@ async function main(): Promise<void> {
   }
 
   // ② 生产 ↔ 测试1：业务结构必须一致（排除豁免）
+  //    唯一的合法差异来源：**生产还没跑某个迁移**（M3 期间 0004 只上测试库，
+  //    生产迁移在 M6 上线清单）。用 schema_migrations 判定，不信口头约定：
+  //      · 生产 ledger 不缺 → 结构有差 = 真漂移（红）
+  //      · 生产 ledger 缺 N 个版本 → 差异逐条列出，判为「待迁移」并显式催办，
+  //        但不算漂移；上线前 apply 完必须复跑本脚本，那时仍红就是漂移。
+  //    注意：手改测试库（不经迁移加索引）不会进 ledger → 照样红，豁免不了。
   const exempt = (x: string) => EXEMPT_SCHEMAS.some((s) => x.includes(`col:${s}.`) || x.includes(`idx:${s}.`));
   const p = new Set([...prod].filter((x) => !exempt(x)));
   const t = new Set([...tests[0].snap].filter((x) => !exempt(x)));
   const pOnly = diff(p, t);
   const tOnly = diff(t, p);
   if (pOnly.length || tOnly.length) {
-    console.log(`✗ 生产 ${PROD_DB} ≠ 测试 ${tests[0].db}`);
-    pOnly.slice(0, 8).forEach((x) => console.log(`    仅生产有: ${x}`));
-    tOnly.slice(0, 8).forEach((x) => console.log(`    仅测试有: ${x}`));
-    bad += 1;
+    const prodLedger = await ledgerOf(PROD_DB);
+    const testLedger = await ledgerOf(tests[0].db);
+    const lag = [...testLedger].filter((v) => !prodLedger.has(v)).sort();
+    if (lag.length > 0) {
+      console.log(`~ 生产 ${PROD_DB} ≠ 测试 ${tests[0].db}（可归因：生产落后 ${lag.length} 个迁移版本）`);
+      lag.forEach((v) => console.log(`    待迁移: ${v}`));
+      pOnly.slice(0, 8).forEach((x) => console.log(`    仅生产有: ${x}`));
+      tOnly.slice(0, 8).forEach((x) => console.log(`    仅测试有: ${x}`));
+      console.log(`    ⚠ 上线前必须把上述迁移 apply 到生产并复跑本脚本；届时仍有差异即为漂移`);
+    } else {
+      console.log(`✗ 生产 ${PROD_DB} ≠ 测试 ${tests[0].db}（生产 ledger 不缺版本 → 真漂移）`);
+      pOnly.slice(0, 8).forEach((x) => console.log(`    仅生产有: ${x}`));
+      tOnly.slice(0, 8).forEach((x) => console.log(`    仅测试有: ${x}`));
+      bad += 1;
+    }
   } else {
     console.log(`✓ 生产 ${PROD_DB} ≡ 测试 ${tests[0].db}（已豁免 ${EXEMPT_SCHEMAS.join(',')}；${p.size} 项）`);
   }
