@@ -123,14 +123,46 @@ export function createJsonStore(deps: JsonStoreDeps): JsonStore {
   ): Promise<T | undefined> {
     const current = await get<T>(kind, key);
     if (current === undefined) return undefined;
-    const currentVersion = (current.doc as { version?: unknown }).version;
+    // 业务版本字段名自适应（2026-11-29 retireFuture 事故）：
+    // handler 冻结契约里有的卡用 version（partitionCapacity 等），有的用
+    // rowVersion（retireFuture/submitDraft/sampling_sharing 等）。patch 只认
+    // version 时 rowVersion 卡的 CAS 永远 undefined → 全部失败分支。
+    // 规则：doc 里有 version 用 version，否则有 rowVersion 用 rowVersion，
+    // 两个都没有 = 该行没有可 CAS 的业务版本，显式失败（不猜）。
+    const d = current.doc as {
+      version?: unknown;
+      rowVersion?: unknown;
+      revision?: unknown;
+    };
+    // 版本字段名自适应（2026-11-29 三卡事故）：handler 冻结契约里版本字段有
+    // 三种命名——version（partitionCapacity 等数值投影）、rowVersion
+    // （retireFuture/submitDraft 等记录行版本）、revision（事件流的顺序号，
+    // correctCustodyRecord 等）。按此优先级取第一个存在的；都没有 = 该行
+    // 没有可 CAS 的业务版本，显性失败（不猜默认值）。
+    const candidates: [string, unknown][] = [
+      ['version', d.version],
+      ['rowVersion', d.rowVersion],
+      ['revision', d.revision],
+    ];
+    const hit = candidates.find(
+      ([, v]) => v !== undefined && v !== null,
+    );
+    if (hit === undefined) {
+      throw new PgRepoError(
+        'REPO_KEY_UNRESOLVED',
+        `patch(${kind}/${key}): doc has no version/rowVersion/revision to CAS on`,
+        { kind, key },
+      );
+    }
+    const field = hit[0];
+    const currentVersion = hit[1];
     // 业务版本可能是 string 也可能是 number（bigint 投影），统一按字符串比较
     if (String(currentVersion) !== String(expectedVersion)) return undefined;
     const next = apply(current.doc);
     const r = await db.query(
       `update records_data
           set doc = $4, version = version + 1, updated_at = $5
-        where tenant_id = $1 and kind = $2 and key = $3 and (doc->>'version') = $6
+        where tenant_id = $1 and kind = $2 and key = $3 and (doc->>'${field}') = $6
       returning version`,
       [tenantId, kind, key, JSON.stringify(next), ts(), String(expectedVersion)],
     );
