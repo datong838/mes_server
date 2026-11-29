@@ -113,11 +113,11 @@ function issuePaths(failure: HandlerFailure): string[] {
 }
 
 describe('mold.receiveCustodyTransfer', () => {
-  it('commits the custody receipt on the happy path', () => {
+  it('commits the custody receipt on the happy path', async () => {
     const deps = makeDeps();
     const request = buildRequest();
 
-    const success = expectSuccess(handleReceiveCustodyTransfer(request, deps));
+    const success = expectSuccess(await handleReceiveCustodyTransfer(request, deps));
 
     expect(success.status).toBe(200);
     expect(success.replay).toBe(false);
@@ -142,14 +142,14 @@ describe('mold.receiveCustodyTransfer', () => {
     expect(success.body.result.control.position.state).toBe('at_internal');
     expect(success.body.result.control.controlVersion).toBe('8');
 
-    const stored = deps.repo.getTransfer(TRANSFER_ID);
+    const stored = await deps.repo.getTransfer(TRANSFER_ID);
     expect(stored?.transferState).toBe('received');
     expect(stored?.transferVersion).toBe('4');
     expect(stored?.controlVersion).toBe('8');
     expect(stored?.positionState).toBe('at_internal');
   });
 
-  it('rejects a request that violates the frozen request schema', () => {
+  it('rejects a request that violates the frozen request schema', async () => {
     const deps = makeDeps();
     const badRequest = {
       wireVersion: 'u22-mold-custody.design.0',
@@ -167,7 +167,7 @@ describe('mold.receiveCustodyTransfer', () => {
       },
     };
 
-    const failure = expectFailure(handleReceiveCustodyTransfer(badRequest, deps));
+    const failure = expectFailure(await handleReceiveCustodyTransfer(badRequest, deps));
 
     expect(failure.status).toBe(400);
     expect(failure.error.code).toBe('VALIDATION_FAILED');
@@ -178,25 +178,25 @@ describe('mold.receiveCustodyTransfer', () => {
     expect(paths).toContain('$.payload.transferVersion');
     expect(paths).toContain('$.payload.receivedPosition.state');
     // 校验失败不得产生任何写入
-    expect(deps.repo.getTransfer(TRANSFER_ID)?.transferVersion).toBe('3');
-    expect(deps.repo.getTransfer(TRANSFER_ID)?.transferState).toBe('in_transit');
+    expect((await deps.repo.getTransfer(TRANSFER_ID))?.transferVersion).toBe('3');
+    expect((await deps.repo.getTransfer(TRANSFER_ID))?.transferState).toBe('in_transit');
   });
 
-  it('rejects transferVersion outside the BIGINT kernel bound', () => {
+  it('rejects transferVersion outside the BIGINT kernel bound', async () => {
     const deps = makeDeps();
     const request = buildRequest({ transferVersion: '9223372036854775808', expected: {} });
 
-    const failure = expectFailure(handleReceiveCustodyTransfer(request, deps));
+    const failure = expectFailure(await handleReceiveCustodyTransfer(request, deps));
 
     expect(failure.status).toBe(400);
     expect(failure.error.code).toBe('VALIDATION_FAILED');
     expect(issuePaths(failure)).toContain('$.payload.transferVersion');
   });
 
-  it('replays the original receipt for a duplicate submission (idempotent)', () => {
+  it('replays the original receipt for a duplicate submission (idempotent)', async () => {
     const deps = makeDeps();
-    const first = expectSuccess(handleReceiveCustodyTransfer(buildRequest(), deps));
-    const second = expectSuccess(handleReceiveCustodyTransfer(reorderRequest(buildRequest()), deps));
+    const first = expectSuccess(await handleReceiveCustodyTransfer(buildRequest(), deps));
+    const second = expectSuccess(await handleReceiveCustodyTransfer(reorderRequest(buildRequest()), deps));
 
     expect(second.replay).toBe(true);
     expect(second.status).toBe(200);
@@ -206,18 +206,18 @@ describe('mold.receiveCustodyTransfer', () => {
     expect(second.body.committedAt).toBe(first.body.committedAt);
 
     // 版本只推进一次
-    const stored = deps.repo.getTransfer(TRANSFER_ID);
+    const stored = await deps.repo.getTransfer(TRANSFER_ID);
     expect(stored?.transferVersion).toBe('4');
     expect(stored?.controlVersion).toBe('8');
-    expect(deps.repo.findDigestByTransferKey(`${TRANSFER_ID}:3`)).toBe(first.body.requestDigest);
+    expect(await deps.repo.findDigestByTransferKey(`${TRANSFER_ID}:3`)).toBe(first.body.requestDigest);
   });
 
-  it('rejects a different digest bound to the same transferId/transferVersion', () => {
+  it('rejects a different digest bound to the same transferId/transferVersion', async () => {
     const deps = makeDeps();
-    const first = expectSuccess(handleReceiveCustodyTransfer(buildRequest(), deps));
+    const first = expectSuccess(await handleReceiveCustodyTransfer(buildRequest(), deps));
 
     const failure = expectFailure(
-      handleReceiveCustodyTransfer(buildRequest({ receiveCondition: 'damaged' }), deps),
+      await handleReceiveCustodyTransfer(buildRequest({ receiveCondition: 'damaged' }), deps),
     );
 
     expect(failure.status).toBe(409);
@@ -225,35 +225,35 @@ describe('mold.receiveCustodyTransfer', () => {
     expect(failure.error.details?.['boundDigest']).toBe(first.body.requestDigest);
   });
 
-  it('returns 404 when the custody transfer does not exist', () => {
+  it('returns 404 when the custody transfer does not exist', async () => {
     const deps = makeDeps([]);
 
-    const failure = expectFailure(handleReceiveCustodyTransfer(buildRequest(), deps));
+    const failure = expectFailure(await handleReceiveCustodyTransfer(buildRequest(), deps));
 
     expect(failure.status).toBe(404);
     expect(failure.error.code).toBe('TRANSFER_NOT_FOUND');
     expect(failure.error.details?.['transferId']).toBe(TRANSFER_ID);
   });
 
-  it('returns 409 when transferVersion does not match the stored aggregate', () => {
+  it('returns 409 when transferVersion does not match the stored aggregate', async () => {
     const deps = makeDeps();
 
-    const failure = expectFailure(handleReceiveCustodyTransfer(buildRequest({ transferVersion: '4' }), deps));
+    const failure = expectFailure(await handleReceiveCustodyTransfer(buildRequest({ transferVersion: '4' }), deps));
 
     expect(failure.status).toBe(409);
     expect(failure.error.code).toBe('TRANSFER_VERSION_CONFLICT');
     expect(failure.error.details).toMatchObject({ expected: '3', actual: '4' });
-    expect(deps.repo.getTransfer(TRANSFER_ID)?.transferVersion).toBe('3');
+    expect((await deps.repo.getTransfer(TRANSFER_ID))?.transferVersion).toBe('3');
   });
 
-  it('returns 409 when the transfer was already received by another command', () => {
+  it('returns 409 when the transfer was already received by another command', async () => {
     const deps = makeDeps([seedTransfer({ transferState: 'received' })]);
 
-    const failure = expectFailure(handleReceiveCustodyTransfer(buildRequest(), deps));
+    const failure = expectFailure(await handleReceiveCustodyTransfer(buildRequest(), deps));
 
     expect(failure.status).toBe(409);
     expect(failure.error.code).toBe('TRANSFER_STATE_CONFLICT');
     expect(failure.error.details?.['transferState']).toBe('received');
-    expect(deps.repo.findReceipt(computeRequestDigest(buildRequest()))).toBeUndefined();
+    expect(await deps.repo.findReceipt(computeRequestDigest(buildRequest()))).toBeUndefined();
   });
 });

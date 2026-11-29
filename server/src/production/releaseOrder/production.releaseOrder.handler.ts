@@ -138,15 +138,41 @@ export interface StoredCommandRecord {
   response: ReleaseOrderResponse;
 }
 
+/**
+ * 幂等存储端口（M3 a-02，2026-11-29）。
+ *
+ * 原来 deps 直接是 `Map<string, StoredCommandRecord>`：同步 `get/set`，
+ * 既没有接口也没有注入点，PG 化无从下手。抽成异步端口后生产可注入通用 adapter，
+ * 测试与单进程仍用内存实现（行为不变：同键同指纹 → 重放，同键不同指纹 → 409）。
+ */
+export interface ReleaseOrderStore {
+  get(idempotencyKey: string): Promise<StoredCommandRecord | undefined>;
+  set(idempotencyKey: string, record: StoredCommandRecord): Promise<void>;
+  readonly size: number;
+}
+
+export class InMemoryReleaseOrderStore implements ReleaseOrderStore {
+  private readonly rows = new Map<string, StoredCommandRecord>();
+  async get(idempotencyKey: string): Promise<StoredCommandRecord | undefined> {
+    return this.rows.get(idempotencyKey);
+  }
+  async set(idempotencyKey: string, record: StoredCommandRecord): Promise<void> {
+    this.rows.set(idempotencyKey, record);
+  }
+  get size(): number {
+    return this.rows.size;
+  }
+}
+
 export interface ReleaseOrderDeps {
   now: () => Date;
-  store: Map<string, StoredCommandRecord>;
+  store: ReleaseOrderStore;
 }
 
 export function createDefaultDeps(): ReleaseOrderDeps {
   return {
     now: () => new Date(),
-    store: new Map<string, StoredCommandRecord>(),
+    store: new InMemoryReleaseOrderStore(),
   };
 }
 
@@ -540,10 +566,10 @@ function failure(code: ReleaseOrderErrorCode, status: number, message: string, i
  * 2) 幂等键查表：同键同体 → 重放回执（replayed=true）；同键异体 → 409
  * 3) 首次执行 → 生成回执与结果并落库
  */
-export function handleReleaseOrder(
+export async function handleReleaseOrder(
   rawInput: unknown,
   deps: ReleaseOrderDeps = DEFAULT_DEPS,
-): ReleaseOrderOutcome {
+): Promise<ReleaseOrderOutcome> {
   const validation = validateReleaseOrderRequest(rawInput);
   if (!validation.ok) {
     return failure('E_INVALID_REQUEST', 400, 'release order request is invalid', validation.issues);
@@ -551,7 +577,7 @@ export function handleReleaseOrder(
 
   const request = validation.value;
   const fingerprint = fingerprintOf(request);
-  const stored = deps.store.get(request.idempotencyKey);
+  const stored = await deps.store.get(request.idempotencyKey);
 
   if (stored !== undefined) {
     if (stored.fingerprint !== fingerprint) {
@@ -563,7 +589,7 @@ export function handleReleaseOrder(
   }
 
   const response = executeReleaseOrder(request, deps.now());
-  deps.store.set(request.idempotencyKey, { fingerprint, response });
+  await deps.store.set(request.idempotencyKey, { fingerprint, response });
   return { ok: true, value: cloneResponse(response, false) };
 }
 

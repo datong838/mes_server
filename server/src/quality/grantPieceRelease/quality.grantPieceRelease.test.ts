@@ -32,8 +32,8 @@ describe('quality.grantPieceRelease', () => {
     resetGrantPieceReleaseRepo();
   });
 
-  it('releases a piece and returns a deterministic grant record', () => {
-    const response = handleGrantPieceRelease(makeCommand());
+  it('releases a piece and returns a deterministic grant record', async () => {
+    const response = await handleGrantPieceRelease(makeCommand());
 
     expect(response.ok).toBe(true);
     if (!response.ok) throw new Error(response.message);
@@ -49,7 +49,7 @@ describe('quality.grantPieceRelease', () => {
     expect(grantPieceReleaseRepoSize()).toBe(1);
   });
 
-  it('rejects malformed payloads with INVALID_REQUEST', () => {
+  it('rejects malformed payloads with INVALID_REQUEST', async () => {
     const valid = makeCommand();
     const cases: unknown[] = [
       null,
@@ -63,7 +63,7 @@ describe('quality.grantPieceRelease', () => {
     ];
 
     for (const payload of cases) {
-      const response = handleGrantPieceRelease(payload);
+      const response = await handleGrantPieceRelease(payload);
       expect(response.ok).toBe(false);
       if (response.ok) throw new Error('expected validation failure');
       expect(response.code).toBe('INVALID_REQUEST');
@@ -71,10 +71,10 @@ describe('quality.grantPieceRelease', () => {
     expect(grantPieceReleaseRepoSize()).toBe(0);
   });
 
-  it('replays the same idempotent submission without creating a new grant', () => {
+  it('replays the same idempotent submission without creating a new grant', async () => {
     const command = makeCommand();
-    const first = handleGrantPieceRelease(command);
-    const second = handleGrantPieceRelease(command);
+    const first = await handleGrantPieceRelease(command);
+    const second = await handleGrantPieceRelease(command);
 
     if (!first.ok) throw new Error(first.message);
     if (!second.ok) throw new Error(second.message);
@@ -85,15 +85,15 @@ describe('quality.grantPieceRelease', () => {
     expect(grantPieceReleaseRepoSize()).toBe(1);
   });
 
-  it('rejects the same idempotency key with a different payload', () => {
-    const first = handleGrantPieceRelease(makeCommand());
+  it('rejects the same idempotency key with a different payload', async () => {
+    const first = await handleGrantPieceRelease(makeCommand());
     if (!first.ok) throw new Error(first.message);
 
     const base = makeCommand();
     const conflicting = makeCommand({
       business: { ...base.business, pieceId: 'PIECE-0002' },
     });
-    const second = handleGrantPieceRelease(conflicting);
+    const second = await handleGrantPieceRelease(conflicting);
 
     expect(second.ok).toBe(false);
     if (second.ok) throw new Error('expected conflict');

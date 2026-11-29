@@ -249,14 +249,28 @@ interface StoredGrant {
   result: GrantPieceReleaseResult;
 }
 
-class GrantPieceReleaseRepo {
+/**
+ * 存储端口（M3 a-02，2026-11-29）。
+ *
+ * 原来这里是「模块级 `const repo = new XxxRepo()` + 同步 Map」：没有注入点，
+ * 通用 adapter 接不上，PG 化只能改 handler 本身。抽成异步接口后：
+ *   · 生产：registry 注入 `createJsonRepo(...)` 的代理
+ *   · 测试/单进程：默认用内置内存实现（行为与原来完全一致）
+ * 语义一字未改：同 key + 同指纹 → duplicate；同 key + 不同指纹 → IDEMPOTENCY_CONFLICT。
+ */
+export interface GrantPieceReleaseStore {
+  find(idempotencyKey: string): Promise<StoredGrant | undefined>;
+  save(idempotencyKey: string, stored: StoredGrant): Promise<void>;
+}
+
+export class InMemoryGrantPieceReleaseStore implements GrantPieceReleaseStore {
   private readonly byIdempotencyKey = new Map<string, StoredGrant>();
 
-  find(idempotencyKey: string): StoredGrant | undefined {
+  async find(idempotencyKey: string): Promise<StoredGrant | undefined> {
     return this.byIdempotencyKey.get(idempotencyKey);
   }
 
-  save(idempotencyKey: string, stored: StoredGrant): void {
+  async save(idempotencyKey: string, stored: StoredGrant): Promise<void> {
     this.byIdempotencyKey.set(idempotencyKey, stored);
   }
 
@@ -269,17 +283,27 @@ class GrantPieceReleaseRepo {
   }
 }
 
-const repo = new GrantPieceReleaseRepo();
+/** 兼容旧测试与单进程默认实现。 */
+const defaultStore = new InMemoryGrantPieceReleaseStore();
 
 export function resetGrantPieceReleaseRepo(): void {
-  repo.clear();
+  defaultStore.clear();
 }
 
 export function grantPieceReleaseRepoSize(): number {
-  return repo.size();
+  return defaultStore.size();
 }
 
-export function handleGrantPieceRelease(raw: unknown): GrantPieceReleaseResponse {
+export interface GrantPieceReleaseDeps {
+  /** 不传 = 用内置内存实现（与 M2 行为一致）。 */
+  readonly store?: GrantPieceReleaseStore;
+}
+
+export async function handleGrantPieceRelease(
+  raw: unknown,
+  deps: GrantPieceReleaseDeps = {},
+): Promise<GrantPieceReleaseResponse> {
+  const store = deps.store ?? defaultStore;
   const validation = validateRequest(raw);
   if (!validation.ok) {
     return {
@@ -292,7 +316,7 @@ export function handleGrantPieceRelease(raw: unknown): GrantPieceReleaseResponse
 
   const command = validation.value;
   const fingerprint = fingerprintBusiness(command.business);
-  const existing = repo.find(command.idempotencyKey);
+  const existing = await store.find(command.idempotencyKey);
 
   if (existing !== undefined) {
     if (existing.fingerprint !== fingerprint) {
@@ -307,7 +331,7 @@ export function handleGrantPieceRelease(raw: unknown): GrantPieceReleaseResponse
   }
 
   const result = buildResult(command);
-  repo.save(command.idempotencyKey, { fingerprint, result });
+  await store.save(command.idempotencyKey, { fingerprint, result });
   return { ok: true, code: 'OK', data: result };
 }
 

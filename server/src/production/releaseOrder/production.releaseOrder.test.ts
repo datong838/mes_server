@@ -41,11 +41,11 @@ function validRequest(): ReleaseOrderRequest {
 }
 
 describe('production.releaseOrder', () => {
-  it('正常路径：释放草稿并返回 completed 回执与 released 结果', () => {
+  it('正常路径：释放草稿并返回 completed 回执与 released 结果', async () => {
     const deps = createDefaultDeps();
     deps.now = () => new Date('2025-03-04T05:06:07.000Z');
 
-    const outcome = handleReleaseOrder(validRequest(), deps);
+    const outcome = await handleReleaseOrder(validRequest(), deps);
     if (!outcome.ok) {
       throw new Error(`unexpected failure: ${JSON.stringify(outcome.error)}`);
     }
@@ -74,8 +74,8 @@ describe('production.releaseOrder', () => {
     expect(draftObject?.revisionRef.committedVersion).toBe('8');
   });
 
-  it('参数非法：schemaVersion 不符 / UUID 非法 / 日期非法返回 400 且带字段路径', () => {
-    const outcome = handleReleaseOrder({
+  it('参数非法：schemaVersion 不符 / UUID 非法 / 日期非法返回 400 且带字段路径', async () => {
+    const outcome = await handleReleaseOrder({
       ...validRequest(),
       schemaVersion: 'u21-wrong-version',
       approvalRef: 'not-a-uuid',
@@ -95,7 +95,7 @@ describe('production.releaseOrder', () => {
     expect(paths).toContain('$.businessDate');
   });
 
-  it('参数非法：payload 缺失 / 摘要长度错 / CAS 版本越界', () => {
+  it('参数非法：payload 缺失 / 摘要长度错 / CAS 版本越界', async () => {
     const request = validRequest();
     const broken = {
       ...request,
@@ -106,7 +106,7 @@ describe('production.releaseOrder', () => {
       },
     };
 
-    const outcome = handleReleaseOrder(broken);
+    const outcome = await handleReleaseOrder(broken);
     expect(outcome.ok).toBe(false);
     if (outcome.ok) {
       throw new Error('expected validation failure');
@@ -130,8 +130,8 @@ describe('production.releaseOrder', () => {
     expect(missingPayload.issues.map((issue) => issue.path)).toContain('$.payload');
   });
 
-  it('参数非法：出现未知字段（additionalProperties=false）', () => {
-    const outcome = handleReleaseOrder({ ...validRequest(), extraField: true });
+  it('参数非法：出现未知字段（additionalProperties=false）', async () => {
+    const outcome = await handleReleaseOrder({ ...validRequest(), extraField: true });
     expect(outcome.ok).toBe(false);
     if (outcome.ok) {
       throw new Error('expected validation failure');
@@ -139,14 +139,14 @@ describe('production.releaseOrder', () => {
     expect(outcome.error.issues.map((issue) => issue.path)).toContain('$.extraField');
   });
 
-  it('重复提交（幂等）：同键同体重放同一回执，replayed 由 false 变 true', () => {
+  it('重复提交（幂等）：同键同体重放同一回执，replayed 由 false 变 true', async () => {
     const deps = createDefaultDeps();
     let tick = 0;
     deps.now = () => new Date(Date.UTC(2025, 0, 1, 0, 0, tick));
 
-    const first = handleReleaseOrder(validRequest(), deps);
+    const first = await handleReleaseOrder(validRequest(), deps);
     tick = 30;
-    const second = handleReleaseOrder(validRequest(), deps);
+    const second = await handleReleaseOrder(validRequest(), deps);
 
     if (!first.ok || !second.ok) {
       throw new Error('expected both submissions to succeed');
@@ -161,12 +161,12 @@ describe('production.releaseOrder', () => {
     expect(deps.store.size).toBe(1);
   });
 
-  it('重复提交（冲突）：同键不同体返回 409 E_IDEMPOTENCY_CONFLICT', () => {
+  it('重复提交（冲突）：同键不同体返回 409 E_IDEMPOTENCY_CONFLICT', async () => {
     const deps = createDefaultDeps();
-    const first = handleReleaseOrder(validRequest(), deps);
+    const first = await handleReleaseOrder(validRequest(), deps);
     expect(first.ok).toBe(true);
 
-    const second = handleReleaseOrder({ ...validRequest(), reason: '换了原因的二次提交' }, deps);
+    const second = await handleReleaseOrder({ ...validRequest(), reason: '换了原因的二次提交' }, deps);
     expect(second.ok).toBe(false);
     if (second.ok) {
       throw new Error('expected idempotency conflict');
@@ -177,9 +177,9 @@ describe('production.releaseOrder', () => {
     expect(deps.store.size).toBe(1);
   });
 
-  it('回执中的摘要与标识形态符合契约（uuid / 64 位十六进制）', () => {
+  it('回执中的摘要与标识形态符合契约（uuid / 64 位十六进制）', async () => {
     const deps = createDefaultDeps();
-    const outcome = handleReleaseOrder(validRequest(), deps);
+    const outcome = await handleReleaseOrder(validRequest(), deps);
     if (!outcome.ok) {
       throw new Error('unexpected failure');
     }

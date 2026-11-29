@@ -123,11 +123,57 @@ export interface IdempotencyRecord {
   readonly response: RuleSimulateDraftResponse;
 }
 
+/**
+ * 存储端口（M3 a-02，2026-11-29）。
+ *
+ * 原来是两个裸 `Map`：`deps.ruleRevisions.get(...)` 同步调用，没有任何注入点，
+ * PG 化必须改 handler 本身。抽成异步端口后：生产注入通用 adapter，测试仍用内存实现。
+ * 语义未变：只读规则修订、按幂等键去重、同键不同摘要报 409。
+ */
+export interface RuleRevisionPort {
+  get(id: string): Promise<RuleRevisionRecord | undefined>;
+  /** 夹具用：预置一条修订（不是 repo 语义，不参与生产路径）。 */
+  seed(id: string, record: RuleRevisionRecord): void;
+}
+
+export interface IdempotencyPort {
+  get(key: string): Promise<IdempotencyRecord | undefined>;
+  set(key: string, record: IdempotencyRecord): Promise<void>;
+  readonly size: number;
+  clear(): void;
+}
+
 export interface SimulateDraftDeps {
-  readonly ruleRevisions: Map<string, RuleRevisionRecord>;
-  readonly idempotency: Map<string, IdempotencyRecord>;
+  readonly ruleRevisions: RuleRevisionPort;
+  readonly idempotency: IdempotencyPort;
   readonly now: () => Date;
   readonly newId: () => string;
+}
+
+export class InMemoryRuleRevisions implements RuleRevisionPort {
+  private readonly rows = new Map<string, RuleRevisionRecord>();
+  async get(id: string): Promise<RuleRevisionRecord | undefined> {
+    return this.rows.get(id);
+  }
+  seed(id: string, record: RuleRevisionRecord): void {
+    this.rows.set(id, record);
+  }
+}
+
+export class InMemoryIdempotency implements IdempotencyPort {
+  private readonly rows = new Map<string, IdempotencyRecord>();
+  async get(key: string): Promise<IdempotencyRecord | undefined> {
+    return this.rows.get(key);
+  }
+  async set(key: string, record: IdempotencyRecord): Promise<void> {
+    this.rows.set(key, record);
+  }
+  get size(): number {
+    return this.rows.size;
+  }
+  clear(): void {
+    this.rows.clear();
+  }
 }
 
 /** 进程内默认依赖（repo 用 Map 模拟，测试可注入时钟与 id 生成器）。 */
@@ -135,8 +181,8 @@ export function createInMemoryDeps(
   overrides: Partial<Pick<SimulateDraftDeps, 'now' | 'newId'>> = {},
 ): SimulateDraftDeps {
   return {
-    ruleRevisions: new Map<string, RuleRevisionRecord>(),
-    idempotency: new Map<string, IdempotencyRecord>(),
+    ruleRevisions: new InMemoryRuleRevisions(),
+    idempotency: new InMemoryIdempotency(),
     now: overrides.now ?? ((): Date => new Date()),
     newId: overrides.newId ?? ((): string => randomUUID()),
   };
@@ -403,7 +449,7 @@ export async function handleRuleSimulateDraft(
   const request = parseRuleSimulateDraftRequest(raw);
   const requestDigest = digestRequest(request);
 
-  const existing = deps.idempotency.get(request.idempotencyKey);
+  const existing = await deps.idempotency.get(request.idempotencyKey);
   if (existing !== undefined) {
     if (existing.requestDigest !== requestDigest) {
       throw new RuleSimulateDraftError(
@@ -416,7 +462,7 @@ export async function handleRuleSimulateDraft(
     return cloneResponse(existing.response, true);
   }
 
-  const revision = deps.ruleRevisions.get(request.payload.ruleRevision.id);
+  const revision = await deps.ruleRevisions.get(request.payload.ruleRevision.id);
   if (revision === undefined) {
     throw new RuleSimulateDraftError(
       'RULE_REVISION_NOT_FOUND',
@@ -455,7 +501,7 @@ export async function handleRuleSimulateDraft(
     },
   };
 
-  deps.idempotency.set(request.idempotencyKey, { requestDigest, response });
+  await deps.idempotency.set(request.idempotencyKey, { requestDigest, response });
   return cloneResponse(response, false);
 }
 

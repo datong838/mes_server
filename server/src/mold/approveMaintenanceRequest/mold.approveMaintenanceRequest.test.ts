@@ -110,9 +110,9 @@ function seedRepository(repo: InMemoryMoldRepository, options: SeedOptions = {})
   });
 }
 
-function expectApproveError(action: () => unknown, code: string): void {
+async function expectApproveError(action: () => unknown, code: string): Promise<void> {
   try {
-    action();
+    await action();
   } catch (error) {
     expect(error).toBeInstanceOf(ApproveMaintenanceRequestError);
     expect((error as ApproveMaintenanceRequestError).code).toBe(code);
@@ -130,12 +130,12 @@ function createFrozenClockHandler(repo: InMemoryMoldRepository) {
 }
 
 describe('mold.approveMaintenanceRequest handler', () => {
-  it('approves the maintenance request and bumps both aggregate versions', () => {
+  it('approves the maintenance request and bumps both aggregate versions', async () => {
     const repo = new InMemoryMoldRepository();
     seedRepository(repo);
     const handler = createFrozenClockHandler(repo);
 
-    const response = handler.handle(buildInput());
+    const response = await handler.handle(buildInput());
 
     expect(response.schemaVersion).toBe(SCHEMA_VERSION);
     expect(response.status).toBe('completed');
@@ -157,38 +157,38 @@ describe('mold.approveMaintenanceRequest handler', () => {
     expect(response.result.mold.status).toBe('repair');
     expect(response.result.mold.technicalEligibility).toBe('unchanged');
 
-    expect(repo.getMold(MOLD_ID)?.version).toBe(4n);
-    expect(repo.getMold(MOLD_ID)?.status).toBe('repair');
-    expect(repo.getRequest(REQUEST_ID)?.version).toBe(8n);
-    expect(repo.getRequest(REQUEST_ID)?.requestState).toBe('approved');
+    expect((await repo.getMold(MOLD_ID))?.version).toBe(4n);
+    expect((await repo.getMold(MOLD_ID))?.status).toBe('repair');
+    expect((await repo.getRequest(REQUEST_ID))?.version).toBe(8n);
+    expect((await repo.getRequest(REQUEST_ID))?.requestState).toBe('approved');
   });
 
-  it('rejects malformed requests with MOLD_INVALID_ARGUMENT', () => {
+  it('rejects malformed requests with MOLD_INVALID_ARGUMENT', async () => {
     const repo = new InMemoryMoldRepository();
     seedRepository(repo);
     const handler = createFrozenClockHandler(repo);
 
-    expectApproveError(() => handler.handle(null), 'MOLD_INVALID_ARGUMENT');
-    expectApproveError(
+    await expectApproveError(() => handler.handle(null), 'MOLD_INVALID_ARGUMENT');
+    await expectApproveError(
       () => handler.handle({ ...buildInput(), reason: undefined }),
       'MOLD_INVALID_ARGUMENT',
     );
-    expectApproveError(
+    await expectApproveError(
       () => handler.handle({ ...buildInput(), subjectId: 'not-a-uuid' }),
       'MOLD_INVALID_ARGUMENT',
     );
-    expectApproveError(
+    await expectApproveError(
       () => handler.handle({ ...buildInput(), schemaVersion: 'u22-mold-maintenance.design.1' }),
       'MOLD_INVALID_ARGUMENT',
     );
-    expectApproveError(
+    await expectApproveError(
       () => handler.handle({ ...buildInput(), businessDate: '2025-02-30' }),
       'MOLD_INVALID_ARGUMENT',
     );
 
     const base = buildInput();
     const payload = base['payload'] as Record<string, unknown>;
-    expectApproveError(
+    await expectApproveError(
       () =>
         handler.handle({
           ...base,
@@ -198,7 +198,7 @@ describe('mold.approveMaintenanceRequest handler', () => {
     );
   });
 
-  it('is idempotent for the same key and payload and conflicts on a different payload', () => {
+  it('is idempotent for the same key and payload and conflicts on a different payload', async () => {
     const repo = new InMemoryMoldRepository();
     seedRepository(repo);
     let generatedIds = 0;
@@ -211,59 +211,59 @@ describe('mold.approveMaintenanceRequest handler', () => {
       },
     });
 
-    const first = handler.handle(buildInput());
-    const second = handler.handle(buildInput());
+    const first = await handler.handle(buildInput());
+    const second = await handler.handle(buildInput());
 
     expect(second.receipt.receiptId).toBe(first.receipt.receiptId);
     expect(second.receipt.requestDigest).toBe(first.receipt.requestDigest);
     expect(second.receipt.replayed).toBe(false);
     expect(generatedIds).toBe(1);
-    expect(repo.getMold(MOLD_ID)?.version).toBe(4n);
-    expect(repo.getRequest(REQUEST_ID)?.version).toBe(8n);
+    expect((await repo.getMold(MOLD_ID))?.version).toBe(4n);
+    expect((await repo.getRequest(REQUEST_ID))?.version).toBe(8n);
 
-    expectApproveError(
+    await expectApproveError(
       () => handler.handle({ ...buildInput(), reason: 'a different approval reason' }),
       'MOLD_IDEMPOTENCY_CONFLICT',
     );
   });
 
-  it('rejects stale expected versions with MOLD_VERSION_CONFLICT', () => {
+  it('rejects stale expected versions with MOLD_VERSION_CONFLICT', async () => {
     const repo = new InMemoryMoldRepository();
     seedRepository(repo, { moldVersion: 5n, requestVersion: 9n });
     const handler = createFrozenClockHandler(repo);
 
-    expectApproveError(
+    await expectApproveError(
       () => handler.handle(buildInput({ moldExpectedVersion: '3' })),
       'MOLD_VERSION_CONFLICT',
     );
-    expectApproveError(
+    await expectApproveError(
       () => handler.handle(buildInput({ requestExpectedVersion: '7' })),
       'MOLD_VERSION_CONFLICT',
     );
-    expect(repo.getMold(MOLD_ID)?.version).toBe(5n);
-    expect(repo.getRequest(REQUEST_ID)?.version).toBe(9n);
+    expect((await repo.getMold(MOLD_ID))?.version).toBe(5n);
+    expect((await repo.getRequest(REQUEST_ID))?.version).toBe(9n);
   });
 
-  it('fails when the request aggregate is missing or not awaiting approval', () => {
+  it('fails when the request aggregate is missing or not awaiting approval', async () => {
     const emptyRepo = new InMemoryMoldRepository();
     const emptyHandler = createFrozenClockHandler(emptyRepo);
-    expectApproveError(() => emptyHandler.handle(buildInput()), 'MOLD_NOT_FOUND');
+    await expectApproveError(() => emptyHandler.handle(buildInput()), 'MOLD_NOT_FOUND');
 
     const repo = new InMemoryMoldRepository();
     seedRepository(repo, { requestState: 'approved' });
     const handler = createFrozenClockHandler(repo);
-    expectApproveError(() => handler.handle(buildInput()), 'MOLD_REQUEST_STATE_CONFLICT');
+    await expectApproveError(() => handler.handle(buildInput()), 'MOLD_REQUEST_STATE_CONFLICT');
   });
 
-  it('enforces subject binding and technical eligibility', () => {
+  it('enforces subject binding and technical eligibility', async () => {
     const subjectRepo = new InMemoryMoldRepository();
     seedRepository(subjectRepo, { moldSubjectId: '00000000-0000-4000-8000-00000000dead' });
     const subjectHandler = createFrozenClockHandler(subjectRepo);
-    expectApproveError(() => subjectHandler.handle(buildInput()), 'MOLD_SUBJECT_MISMATCH');
+    await expectApproveError(() => subjectHandler.handle(buildInput()), 'MOLD_SUBJECT_MISMATCH');
 
     const retiredRepo = new InMemoryMoldRepository();
     seedRepository(retiredRepo, { moldStatus: 'retired' });
     const retiredHandler = createFrozenClockHandler(retiredRepo);
-    expectApproveError(() => retiredHandler.handle(buildInput()), 'MOLD_TECHNICAL_INELIGIBLE');
+    await expectApproveError(() => retiredHandler.handle(buildInput()), 'MOLD_TECHNICAL_INELIGIBLE');
   });
 });

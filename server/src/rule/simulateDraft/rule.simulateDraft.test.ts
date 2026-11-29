@@ -21,7 +21,7 @@ const FIXED_NOW = new Date('2024-05-01T10:00:00.123Z');
 
 function buildDeps(): SimulateDraftDeps {
   const deps = createInMemoryDeps({ now: () => FIXED_NOW, newId: () => RECEIPT_ID });
-  deps.ruleRevisions.set(REVISION_ID, { id: REVISION_ID, rowVersion: '7', status: 'draft' });
+  deps.ruleRevisions.seed(REVISION_ID, { id: REVISION_ID, rowVersion: '7', status: 'draft' });
   return deps;
 }
 

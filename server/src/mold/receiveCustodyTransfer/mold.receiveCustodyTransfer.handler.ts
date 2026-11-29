@@ -465,7 +465,21 @@ export interface CommitInput {
   transferKey: string;
 }
 
-export class MoldCustodyRepo {
+/**
+ * 存储端口（M3 a-02，2026-11-29）。
+ *
+ * 原来是「具体类 + 同步方法」直接挂在 deps 上：没有接口可注入，PG 化得改 handler。
+ * 抽成异步端口：生产注入通用 adapter，内存实现保留（行为不变，仍是单事务提交语义）。
+ */
+export interface MoldCustodyStore {
+  getTransfer(transferId: string): Promise<TransferRecord | undefined>;
+  findReceipt(requestDigest: string): Promise<ReceiveCustodyTransferResponse | undefined>;
+  findDigestByTransferKey(transferKey: string): Promise<string | undefined>;
+  /** 单事务提交：聚合版本推进 + receipt 落库 + 幂等键绑定（必须原子）。 */
+  commit(input: CommitInput): Promise<void>;
+}
+
+export class MoldCustodyRepo implements MoldCustodyStore {
   private readonly transfers = new Map<string, TransferRecord>();
   private readonly receiptsByDigest = new Map<string, ReceiveCustodyTransferResponse>();
   private readonly digestByTransferKey = new Map<string, string>();
@@ -474,21 +488,21 @@ export class MoldCustodyRepo {
     for (const record of seed) this.transfers.set(record.transferId, { ...record });
   }
 
-  getTransfer(transferId: string): TransferRecord | undefined {
+  async getTransfer(transferId: string): Promise<TransferRecord | undefined> {
     const record = this.transfers.get(transferId);
     return record === undefined ? undefined : { ...record };
   }
 
-  findReceipt(requestDigest: string): ReceiveCustodyTransferResponse | undefined {
+  async findReceipt(requestDigest: string): Promise<ReceiveCustodyTransferResponse | undefined> {
     return this.receiptsByDigest.get(requestDigest);
   }
 
-  findDigestByTransferKey(transferKey: string): string | undefined {
+  async findDigestByTransferKey(transferKey: string): Promise<string | undefined> {
     return this.digestByTransferKey.get(transferKey);
   }
 
   /** 单事务提交：聚合版本推进 + receipt 落库 + 幂等键绑定。 */
-  commit(input: CommitInput): void {
+  async commit(input: CommitInput): Promise<void> {
     this.transfers.set(input.record.transferId, { ...input.record });
     this.receiptsByDigest.set(input.requestDigest, input.receipt);
     this.digestByTransferKey.set(input.transferKey, input.requestDigest);
@@ -500,7 +514,7 @@ export class MoldCustodyRepo {
  * ------------------------------------------------------------------ */
 
 export interface HandlerDeps {
-  repo: MoldCustodyRepo;
+  repo: MoldCustodyStore;
   now: () => Date;
   newId: () => string;
 }
@@ -517,10 +531,10 @@ function fail(status: HandlerFailure['status'], error: CommandError): HandlerFai
   return { ok: false, status, error };
 }
 
-export function handleReceiveCustodyTransfer(
+export async function handleReceiveCustodyTransfer(
   raw: unknown,
   deps: HandlerDeps = createDefaultDeps(),
-): HandlerResult {
+): Promise<HandlerResult> {
   // 1) handler: 入参校验
   const validation = validateRequest(raw);
   if (!validation.ok) {
@@ -539,14 +553,14 @@ export function handleReceiveCustodyTransfer(
   }
 
   // 2) service: 幂等重放（同 digest 直接返回首次 receipt）
-  const existingReceipt = deps.repo.findReceipt(requestDigest);
+  const existingReceipt = await deps.repo.findReceipt(requestDigest);
   if (existingReceipt !== undefined) {
     return { ok: true, status: 200, body: existingReceipt, replay: true };
   }
 
   // 3) service: 幂等键复用检测（同 transferId+transferVersion 但不同 digest）
   const transferKey = `${payload.transferId}:${payload.transferVersion}`;
-  const boundDigest = deps.repo.findDigestByTransferKey(transferKey);
+  const boundDigest = await deps.repo.findDigestByTransferKey(transferKey);
   if (boundDigest !== undefined && boundDigest !== requestDigest) {
     return fail(409, {
       code: 'IDEMPOTENCY_KEY_REUSED',
@@ -560,7 +574,7 @@ export function handleReceiveCustodyTransfer(
   }
 
   // 4) service: 聚合存在性
-  const transfer = deps.repo.getTransfer(payload.transferId);
+  const transfer = await deps.repo.getTransfer(payload.transferId);
   if (transfer === undefined) {
     return fail(404, {
       code: 'TRANSFER_NOT_FOUND',
@@ -670,7 +684,7 @@ export function handleReceiveCustodyTransfer(
     updated.positionLocationId = payload.receivedPosition.locationId;
   }
 
-  deps.repo.commit({ record: updated, receipt: body, requestDigest, transferKey });
+  await deps.repo.commit({ record: updated, receipt: body, requestDigest, transferKey });
 
   return { ok: true, status: 200, body, replay: false };
 }

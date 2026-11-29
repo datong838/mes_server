@@ -395,14 +395,33 @@ export interface IdempotencyEntry {
   response: ApproveMaintenanceRequestResponse;
 }
 
-export class InMemoryIdempotencyStore {
+/**
+ * 存储端口（M3 a-02，2026-11-29）。
+ *
+ * 原 deps 直接写死两个「具体类 + 同步方法」：没有接口可注入，PG 化只能改 handler。
+ * 抽成异步端口后生产注入通用 adapter；内存实现保留，行为不变。
+ */
+export interface ApproveIdempotencyStore {
+  get(key: string): Promise<IdempotencyEntry | undefined>;
+  set(key: string, entry: IdempotencyEntry): Promise<void>;
+  readonly size: number;
+}
+
+export interface ApproveMoldStore {
+  getMold(id: string): Promise<MoldRecord | undefined>;
+  getRequest(id: string): Promise<MaintenanceRequestRecord | undefined>;
+  saveMold(record: MoldRecord): Promise<void>;
+  saveRequest(record: MaintenanceRequestRecord): Promise<void>;
+}
+
+export class InMemoryIdempotencyStore implements ApproveIdempotencyStore {
   private readonly entries = new Map<string, IdempotencyEntry>();
 
-  get(key: string): IdempotencyEntry | undefined {
+  async get(key: string): Promise<IdempotencyEntry | undefined> {
     return this.entries.get(key);
   }
 
-  set(key: string, entry: IdempotencyEntry): void {
+  async set(key: string, entry: IdempotencyEntry): Promise<void> {
     this.entries.set(key, entry);
   }
 
@@ -411,7 +430,7 @@ export class InMemoryIdempotencyStore {
   }
 }
 
-export class InMemoryMoldRepository {
+export class InMemoryMoldRepository implements ApproveMoldStore {
   private readonly molds = new Map<string, MoldRecord>();
   private readonly requests = new Map<string, MaintenanceRequestRecord>();
 
@@ -426,12 +445,12 @@ export class InMemoryMoldRepository {
     });
   }
 
-  getMold(id: string): MoldRecord | undefined {
+  async getMold(id: string): Promise<MoldRecord | undefined> {
     const record = this.molds.get(id);
     return record === undefined ? undefined : { ...record };
   }
 
-  getRequest(id: string): MaintenanceRequestRecord | undefined {
+  async getRequest(id: string): Promise<MaintenanceRequestRecord | undefined> {
     const record = this.requests.get(id);
     if (record === undefined) {
       return undefined;
@@ -439,26 +458,26 @@ export class InMemoryMoldRepository {
     return { ...record, requestDocument: { ...record.requestDocument } };
   }
 
-  saveMold(record: MoldRecord): void {
+  async saveMold(record: MoldRecord): Promise<void> {
     this.molds.set(record.id, { ...record });
   }
 
-  saveRequest(record: MaintenanceRequestRecord): void {
+  async saveRequest(record: MaintenanceRequestRecord): Promise<void> {
     this.requests.set(record.id, { ...record, requestDocument: { ...record.requestDocument } });
   }
 }
 
 export interface ApproveMaintenanceRequestDeps {
-  repo?: InMemoryMoldRepository;
-  idempotency?: InMemoryIdempotencyStore;
+  repo?: ApproveMoldStore;
+  idempotency?: ApproveIdempotencyStore;
   now?: () => Date;
   generateId?: () => string;
 }
 
 export interface ApproveMaintenanceRequestHandler {
-  readonly repo: InMemoryMoldRepository;
-  readonly idempotency: InMemoryIdempotencyStore;
-  handle(input: unknown): ApproveMaintenanceRequestResponse;
+  readonly repo: ApproveMoldStore;
+  readonly idempotency: ApproveIdempotencyStore;
+  handle(input: unknown): Promise<ApproveMaintenanceRequestResponse>;
 }
 
 const APPROVABLE_REQUEST_STATES: ReadonlyArray<MaintenanceRequestState> = [
@@ -483,11 +502,11 @@ export function createApproveMaintenanceRequestHandler(
   return {
     repo,
     idempotency,
-    handle(input: unknown): ApproveMaintenanceRequestResponse {
+    async handle(input: unknown): Promise<ApproveMaintenanceRequestResponse> {
       const parsed = parseApproveMaintenanceRequest(input);
       const requestDigest = computeRequestDigest(input);
 
-      const existing = idempotency.get(parsed.idempotencyKey);
+      const existing = await idempotency.get(parsed.idempotencyKey);
       if (existing !== undefined) {
         if (existing.requestDigest !== requestDigest) {
           throw new ApproveMaintenanceRequestError(
@@ -499,14 +518,14 @@ export function createApproveMaintenanceRequestHandler(
         return cloneResponse(existing.response);
       }
 
-      const mold = repo.getMold(parsed.payload.moldId);
+      const mold = await repo.getMold(parsed.payload.moldId);
       if (mold === undefined) {
         throw new ApproveMaintenanceRequestError('MOLD_NOT_FOUND', 'mold does not exist', {
           moldId: parsed.payload.moldId,
         });
       }
 
-      const request = repo.getRequest(parsed.payload.requestId);
+      const request = await repo.getRequest(parsed.payload.requestId);
       if (request === undefined) {
         throw new ApproveMaintenanceRequestError(
           'MOLD_NOT_FOUND',
@@ -587,8 +606,8 @@ export function createApproveMaintenanceRequestHandler(
         currentApprovalBindingId: parsed.approvalRef,
       };
 
-      repo.saveMold(nextMold);
-      repo.saveRequest(nextRequest);
+      await repo.saveMold(nextMold);
+      await repo.saveRequest(nextRequest);
 
       const response: ApproveMaintenanceRequestResponse = {
         schemaVersion: SCHEMA_VERSION,
