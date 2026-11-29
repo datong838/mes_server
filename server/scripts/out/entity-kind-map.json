@@ -1,0 +1,3323 @@
+{
+  "generated_by": "scripts/gen-entity-kind-map.ts",
+  "generated_at": "2026-11-29T08:00:46.100Z",
+  "summary": {
+    "apis": 43,
+    "methods": 169,
+    "entities": 88,
+    "shared_entities": 14,
+    "unknown_methods": 3
+  },
+  "shared": [
+    {
+      "entity": "mold.receipt",
+      "apis": [
+        "mold.completeMaintenance",
+        "mold.correctCustodyRecord",
+        "mold.createMaintenanceRequest",
+        "mold.recordMaintenanceExpense",
+        "mold.retire"
+      ],
+      "uses": [
+        {
+          "apiId": "mold.completeMaintenance",
+          "method": "findReceipt",
+          "access": "read"
+        },
+        {
+          "apiId": "mold.correctCustodyRecord",
+          "method": "getReceipt",
+          "access": "read"
+        },
+        {
+          "apiId": "mold.correctCustodyRecord",
+          "method": "saveReceipt",
+          "access": "write"
+        },
+        {
+          "apiId": "mold.createMaintenanceRequest",
+          "method": "findByIdempotencyKey",
+          "access": "read"
+        },
+        {
+          "apiId": "mold.createMaintenanceRequest",
+          "method": "insert",
+          "access": "write"
+        },
+        {
+          "apiId": "mold.recordMaintenanceExpense",
+          "method": "getReceipt",
+          "access": "read"
+        },
+        {
+          "apiId": "mold.recordMaintenanceExpense",
+          "method": "saveReceipt",
+          "access": "write"
+        },
+        {
+          "apiId": "mold.retire",
+          "method": "findByIdempotencyKey",
+          "access": "read"
+        },
+        {
+          "apiId": "mold.retire",
+          "method": "save",
+          "access": "write"
+        }
+      ]
+    },
+    {
+      "entity": "quality.idempotency",
+      "apis": [
+        "quality.measurementAttempt.reconcileUnknown",
+        "quality.publishDraftPlan",
+        "quality.reverseExemptQuantity",
+        "quality.samplePiece.extendRetention",
+        "quality.samplingCollection.appendAmendment"
+      ],
+      "uses": [
+        {
+          "apiId": "quality.measurementAttempt.reconcileUnknown",
+          "method": "getIdempotencyRecord",
+          "access": "read"
+        },
+        {
+          "apiId": "quality.measurementAttempt.reconcileUnknown",
+          "method": "putIdempotencyRecord",
+          "access": "write"
+        },
+        {
+          "apiId": "quality.publishDraftPlan",
+          "method": "saveIdempotency",
+          "access": "write"
+        },
+        {
+          "apiId": "quality.reverseExemptQuantity",
+          "method": "findIdempotencyRecord",
+          "access": "read"
+        },
+        {
+          "apiId": "quality.reverseExemptQuantity",
+          "method": "saveIdempotencyRecord",
+          "access": "write"
+        },
+        {
+          "apiId": "quality.samplePiece.extendRetention",
+          "method": "getIdempotencyRecord",
+          "access": "read"
+        },
+        {
+          "apiId": "quality.samplePiece.extendRetention",
+          "method": "saveIdempotencyRecord",
+          "access": "write"
+        },
+        {
+          "apiId": "quality.samplingCollection.appendAmendment",
+          "method": "get",
+          "access": "read"
+        },
+        {
+          "apiId": "quality.samplingCollection.appendAmendment",
+          "method": "put",
+          "access": "write"
+        }
+      ]
+    },
+    {
+      "entity": "rule.idempotency",
+      "apis": [
+        "rule.energyMeter.createDraft",
+        "rule.partitionCapacity.createDraft",
+        "rule.retireFuture",
+        "rule.submitDraft"
+      ],
+      "uses": [
+        {
+          "apiId": "rule.energyMeter.createDraft",
+          "method": "getIdempotencyRecord",
+          "access": "read"
+        },
+        {
+          "apiId": "rule.energyMeter.createDraft",
+          "method": "putIdempotencyRecord",
+          "access": "write"
+        },
+        {
+          "apiId": "rule.partitionCapacity.createDraft",
+          "method": "getIdempotencyRecord",
+          "access": "read"
+        },
+        {
+          "apiId": "rule.partitionCapacity.createDraft",
+          "method": "putIdempotencyRecord",
+          "access": "write"
+        },
+        {
+          "apiId": "rule.retireFuture",
+          "method": "getIdempotency",
+          "access": "read"
+        },
+        {
+          "apiId": "rule.retireFuture",
+          "method": "saveIdempotency",
+          "access": "write"
+        },
+        {
+          "apiId": "rule.submitDraft",
+          "method": "getIdempotencyRecord",
+          "access": "read"
+        },
+        {
+          "apiId": "rule.submitDraft",
+          "method": "saveIdempotencyRecord",
+          "access": "write"
+        }
+      ]
+    },
+    {
+      "entity": "mold.mold",
+      "apis": [
+        "mold.createMaintenanceRequest",
+        "mold.restoreQualified",
+        "mold.retire"
+      ],
+      "uses": [
+        {
+          "apiId": "mold.createMaintenanceRequest",
+          "method": "findById",
+          "access": "read"
+        },
+        {
+          "apiId": "mold.restoreQualified",
+          "method": "findMold",
+          "access": "read"
+        },
+        {
+          "apiId": "mold.restoreQualified",
+          "method": "saveMold",
+          "access": "write"
+        },
+        {
+          "apiId": "mold.retire",
+          "method": "findById",
+          "access": "read"
+        },
+        {
+          "apiId": "mold.retire",
+          "method": "save",
+          "access": "write"
+        }
+      ]
+    },
+    {
+      "entity": "rule.receipt",
+      "apis": [
+        "rule.countVariance.createDraft",
+        "rule.sampling_sharing.createDraft",
+        "rule.scenarioSuite.createDraft"
+      ],
+      "uses": [
+        {
+          "apiId": "rule.countVariance.createDraft",
+          "method": "findReceipt",
+          "access": "read"
+        },
+        {
+          "apiId": "rule.countVariance.createDraft",
+          "method": "saveReceipt",
+          "access": "write"
+        },
+        {
+          "apiId": "rule.sampling_sharing.createDraft",
+          "method": "findReceipt",
+          "access": "read"
+        },
+        {
+          "apiId": "rule.sampling_sharing.createDraft",
+          "method": "saveReceipt",
+          "access": "write"
+        },
+        {
+          "apiId": "rule.scenarioSuite.createDraft",
+          "method": "findReceipt",
+          "access": "read"
+        },
+        {
+          "apiId": "rule.scenarioSuite.createDraft",
+          "method": "saveReceipt",
+          "access": "write"
+        }
+      ]
+    },
+    {
+      "entity": "master.receipt",
+      "apis": [
+        "master.department.createDraft",
+        "master.equipment.createDraft"
+      ],
+      "uses": [
+        {
+          "apiId": "master.department.createDraft",
+          "method": "saveReceipt",
+          "access": "write"
+        },
+        {
+          "apiId": "master.equipment.createDraft",
+          "method": "findReceipt",
+          "access": "read"
+        },
+        {
+          "apiId": "master.equipment.createDraft",
+          "method": "saveReceipt",
+          "access": "write"
+        }
+      ]
+    },
+    {
+      "entity": "master.command",
+      "apis": [
+        "master.legalEntity.createDraft",
+        "master.team.createDraft"
+      ],
+      "uses": [
+        {
+          "apiId": "master.legalEntity.createDraft",
+          "method": "findCommand",
+          "access": "read"
+        },
+        {
+          "apiId": "master.legalEntity.createDraft",
+          "method": "saveCommand",
+          "access": "write"
+        },
+        {
+          "apiId": "master.team.createDraft",
+          "method": "findCommand",
+          "access": "read"
+        },
+        {
+          "apiId": "master.team.createDraft",
+          "method": "persistDraft",
+          "access": "probe"
+        }
+      ]
+    },
+    {
+      "entity": "quality.approvalBinding",
+      "apis": [
+        "quality.measurementAttempt.reconcileUnknown",
+        "quality.samplePiece.extendRetention"
+      ],
+      "uses": [
+        {
+          "apiId": "quality.measurementAttempt.reconcileUnknown",
+          "method": "getApprovalBinding",
+          "access": "read"
+        },
+        {
+          "apiId": "quality.samplePiece.extendRetention",
+          "method": "getApprovalBinding",
+          "access": "read"
+        },
+        {
+          "apiId": "quality.samplePiece.extendRetention",
+          "method": "casApprovalBinding",
+          "access": "write"
+        }
+      ]
+    },
+    {
+      "entity": "quality.dependencySnapshot",
+      "apis": [
+        "quality.openInspection",
+        "quality.samplePiece.extendRetention"
+      ],
+      "uses": [
+        {
+          "apiId": "quality.openInspection",
+          "method": "hasDependencySnapshot",
+          "access": "probe"
+        },
+        {
+          "apiId": "quality.samplePiece.extendRetention",
+          "method": "getDependencySnapshot",
+          "access": "read"
+        }
+      ]
+    },
+    {
+      "entity": "quality.validationReport",
+      "apis": [
+        "quality.openInspection",
+        "quality.publishDraftPlan"
+      ],
+      "uses": [
+        {
+          "apiId": "quality.openInspection",
+          "method": "hasValidationReport",
+          "access": "probe"
+        },
+        {
+          "apiId": "quality.publishDraftPlan",
+          "method": "getValidationReport",
+          "access": "read"
+        }
+      ]
+    },
+    {
+      "entity": "quality.receipt",
+      "apis": [
+        "quality.openInspection",
+        "quality.samplePiece.dispose"
+      ],
+      "uses": [
+        {
+          "apiId": "quality.openInspection",
+          "method": "findReceipt",
+          "access": "read"
+        },
+        {
+          "apiId": "quality.openInspection",
+          "method": "saveReceipt",
+          "access": "write"
+        },
+        {
+          "apiId": "quality.samplePiece.dispose",
+          "method": "findReceipt",
+          "access": "read"
+        }
+      ]
+    },
+    {
+      "entity": "quality.pieceControl",
+      "apis": [
+        "quality.samplePiece.dispose",
+        "quality.samplePiece.extendRetention"
+      ],
+      "uses": [
+        {
+          "apiId": "quality.samplePiece.dispose",
+          "method": "getPieceControl",
+          "access": "read"
+        },
+        {
+          "apiId": "quality.samplePiece.extendRetention",
+          "method": "getPieceControl",
+          "access": "read"
+        },
+        {
+          "apiId": "quality.samplePiece.extendRetention",
+          "method": "casPieceControl",
+          "access": "write"
+        }
+      ]
+    },
+    {
+      "entity": "rule.ruleDefinition",
+      "apis": [
+        "rule.countVariance.createDraft",
+        "rule.partitionCapacity.createDraft"
+      ],
+      "uses": [
+        {
+          "apiId": "rule.countVariance.createDraft",
+          "method": "findDefinition",
+          "access": "read"
+        },
+        {
+          "apiId": "rule.partitionCapacity.createDraft",
+          "method": "getDefinition",
+          "access": "read"
+        }
+      ]
+    },
+    {
+      "entity": "rule.draft",
+      "apis": [
+        "rule.interestCommission.createDraft",
+        "rule.scenarioSuite.createDraft"
+      ],
+      "uses": [
+        {
+          "apiId": "rule.interestCommission.createDraft",
+          "method": "findDraftByIdempotencyKey",
+          "access": "read"
+        },
+        {
+          "apiId": "rule.interestCommission.createDraft",
+          "method": "commitDraft",
+          "access": "write"
+        },
+        {
+          "apiId": "rule.scenarioSuite.createDraft",
+          "method": "insertDraft",
+          "access": "write"
+        },
+        {
+          "apiId": "rule.scenarioSuite.createDraft",
+          "method": "findDraft",
+          "access": "read"
+        }
+      ]
+    }
+  ],
+  "unknown": [
+    {
+      "apiId": "master.uom.createDraft",
+      "iface": "EvidenceRepository",
+      "method": "isAccessibleRevision",
+      "access": "probe",
+      "entity": "?",
+      "basis": "unknown",
+      "keyParam": "revisionId:string",
+      "returns": "Promise<boolean>"
+    },
+    {
+      "apiId": "rule.partitionCapacity.createDraft",
+      "iface": "CreateDraftRepo",
+      "method": "compareAndSwapVersion",
+      "access": "probe",
+      "entity": "?",
+      "basis": "unknown",
+      "keyParam": "id:string",
+      "returns": "Promise<boolean>"
+    },
+    {
+      "apiId": "transport.route.createDraft",
+      "iface": "CreateDraftRepository",
+      "method": "save",
+      "access": "write",
+      "entity": "?",
+      "basis": "unknown",
+      "keyParam": "idempotencyKey:string",
+      "returns": "Promise<void>"
+    }
+  ],
+  "by_entity": {
+    "delegation.ceiling": [
+      {
+        "apiId": "delegation.grantLimited",
+        "method": "getCeiling",
+        "access": "read"
+      },
+      {
+        "apiId": "delegation.grantLimited",
+        "method": "registerCeiling",
+        "access": "probe"
+      }
+    ],
+    "delegation.idempotency": [
+      {
+        "apiId": "delegation.grantLimited",
+        "method": "getIdempotency",
+        "access": "read"
+      },
+      {
+        "apiId": "delegation.grantLimited",
+        "method": "putIdempotency",
+        "access": "write"
+      }
+    ],
+    "delegation.delegation": [
+      {
+        "apiId": "delegation.grantLimited",
+        "method": "putDelegation",
+        "access": "write"
+      }
+    ],
+    "delegation.delegations": [
+      {
+        "apiId": "delegation.grantLimited",
+        "method": "listDelegations",
+        "access": "read"
+      }
+    ],
+    "master.commandReceipt": [
+      {
+        "apiId": "master.department.createDraft",
+        "method": "findReceipt",
+        "access": "read"
+      }
+    ],
+    "master.receipt": [
+      {
+        "apiId": "master.department.createDraft",
+        "method": "saveReceipt",
+        "access": "write"
+      },
+      {
+        "apiId": "master.equipment.createDraft",
+        "method": "findReceipt",
+        "access": "read"
+      },
+      {
+        "apiId": "master.equipment.createDraft",
+        "method": "saveReceipt",
+        "access": "write"
+      }
+    ],
+    "master.equipmentDraft": [
+      {
+        "apiId": "master.equipment.createDraft",
+        "method": "saveDraft",
+        "access": "write"
+      },
+      {
+        "apiId": "master.equipment.createDraft",
+        "method": "findDraft",
+        "access": "read"
+      }
+    ],
+    "master.command": [
+      {
+        "apiId": "master.legalEntity.createDraft",
+        "method": "findCommand",
+        "access": "read"
+      },
+      {
+        "apiId": "master.legalEntity.createDraft",
+        "method": "saveCommand",
+        "access": "write"
+      },
+      {
+        "apiId": "master.team.createDraft",
+        "method": "findCommand",
+        "access": "read"
+      },
+      {
+        "apiId": "master.team.createDraft",
+        "method": "persistDraft",
+        "access": "probe"
+      }
+    ],
+    "master.draft": [
+      {
+        "apiId": "master.legalEntity.createDraft",
+        "method": "insertDraft",
+        "access": "write"
+      },
+      {
+        "apiId": "master.legalEntity.createDraft",
+        "method": "findDraft",
+        "access": "read"
+      }
+    ],
+    "master.drafts": [
+      {
+        "apiId": "master.legalEntity.createDraft",
+        "method": "countDrafts",
+        "access": "read"
+      }
+    ],
+    "master.policyRevision": [
+      {
+        "apiId": "master.team.createDraft",
+        "method": "hasPolicyRevision",
+        "access": "probe"
+      }
+    ],
+    "master.accessibleEvidenceRevisions": [
+      {
+        "apiId": "master.team.createDraft",
+        "method": "listAccessibleEvidenceRevisions",
+        "access": "read"
+      }
+    ],
+    "master.dependencySnapshot": [
+      {
+        "apiId": "master.team.createDraft",
+        "method": "hasDependencySnapshot",
+        "access": "probe"
+      }
+    ],
+    "master.teamVersion": [
+      {
+        "apiId": "master.team.createDraft",
+        "method": "getTeamVersion",
+        "access": "read"
+      }
+    ],
+    "master.teamByCode": [
+      {
+        "apiId": "master.team.createDraft",
+        "method": "findTeamByCode",
+        "access": "read"
+      }
+    ],
+    "master.unit": [
+      {
+        "apiId": "master.uom.createDraft",
+        "method": "getUnit",
+        "access": "read"
+      },
+      {
+        "apiId": "master.uom.createDraft",
+        "method": "findUnitByCode",
+        "access": "read"
+      }
+    ],
+    "master.revision": [
+      {
+        "apiId": "master.uom.createDraft",
+        "method": "hasRevision",
+        "access": "probe"
+      }
+    ],
+    "master.idempotency": [
+      {
+        "apiId": "master.uom.createDraft",
+        "method": "get",
+        "access": "read"
+      },
+      {
+        "apiId": "master.uom.createDraft",
+        "method": "save",
+        "access": "write"
+      }
+    ],
+    "mold.receipt": [
+      {
+        "apiId": "mold.completeMaintenance",
+        "method": "findReceipt",
+        "access": "read"
+      },
+      {
+        "apiId": "mold.correctCustodyRecord",
+        "method": "getReceipt",
+        "access": "read"
+      },
+      {
+        "apiId": "mold.correctCustodyRecord",
+        "method": "saveReceipt",
+        "access": "write"
+      },
+      {
+        "apiId": "mold.createMaintenanceRequest",
+        "method": "findByIdempotencyKey",
+        "access": "read"
+      },
+      {
+        "apiId": "mold.createMaintenanceRequest",
+        "method": "insert",
+        "access": "write"
+      },
+      {
+        "apiId": "mold.recordMaintenanceExpense",
+        "method": "getReceipt",
+        "access": "read"
+      },
+      {
+        "apiId": "mold.recordMaintenanceExpense",
+        "method": "saveReceipt",
+        "access": "write"
+      },
+      {
+        "apiId": "mold.retire",
+        "method": "findByIdempotencyKey",
+        "access": "read"
+      },
+      {
+        "apiId": "mold.retire",
+        "method": "save",
+        "access": "write"
+      }
+    ],
+    "mold.moldAggregate": [
+      {
+        "apiId": "mold.completeMaintenance",
+        "method": "loadMold",
+        "access": "read"
+      }
+    ],
+    "mold.commitCompletionInput": [
+      {
+        "apiId": "mold.completeMaintenance",
+        "method": "commit",
+        "access": "write"
+      }
+    ],
+    "mold.custodyEvent": [
+      {
+        "apiId": "mold.correctCustodyRecord",
+        "method": "getEvent",
+        "access": "read"
+      },
+      {
+        "apiId": "mold.correctCustodyRecord",
+        "method": "findCorrectionForOriginalEvent",
+        "access": "read"
+      },
+      {
+        "apiId": "mold.correctCustodyRecord",
+        "method": "appendEvent",
+        "access": "write"
+      }
+    ],
+    "mold.evidenceRevision": [
+      {
+        "apiId": "mold.correctCustodyRecord",
+        "method": "getEvidence",
+        "access": "read"
+      }
+    ],
+    "mold.streamVersion": [
+      {
+        "apiId": "mold.correctCustodyRecord",
+        "method": "currentStreamVersion",
+        "access": "probe"
+      }
+    ],
+    "mold.mold": [
+      {
+        "apiId": "mold.createMaintenanceRequest",
+        "method": "findById",
+        "access": "read"
+      },
+      {
+        "apiId": "mold.restoreQualified",
+        "method": "findMold",
+        "access": "read"
+      },
+      {
+        "apiId": "mold.restoreQualified",
+        "method": "saveMold",
+        "access": "write"
+      },
+      {
+        "apiId": "mold.retire",
+        "method": "findById",
+        "access": "read"
+      },
+      {
+        "apiId": "mold.retire",
+        "method": "save",
+        "access": "write"
+      }
+    ],
+    "mold.maintenance": [
+      {
+        "apiId": "mold.recordMaintenanceExpense",
+        "method": "getMaintenance",
+        "access": "read"
+      },
+      {
+        "apiId": "mold.recordMaintenanceExpense",
+        "method": "saveMaintenance",
+        "access": "write"
+      }
+    ],
+    "mold.idempotency": [
+      {
+        "apiId": "mold.restoreQualified",
+        "method": "findIdempotency",
+        "access": "read"
+      },
+      {
+        "apiId": "mold.restoreQualified",
+        "method": "saveIdempotency",
+        "access": "write"
+      }
+    ],
+    "mold.dependencyCheck": [
+      {
+        "apiId": "mold.retire",
+        "method": "checkApproval",
+        "access": "probe"
+      },
+      {
+        "apiId": "mold.retire",
+        "method": "checkEvidence",
+        "access": "probe"
+      },
+      {
+        "apiId": "mold.retire",
+        "method": "checkPolicy",
+        "access": "probe"
+      }
+    ],
+    "production.command": [
+      {
+        "apiId": "production.report.createDraft",
+        "method": "findCommand",
+        "access": "read"
+      },
+      {
+        "apiId": "production.report.createDraft",
+        "method": "saveCommand",
+        "access": "write"
+      }
+    ],
+    "production.objectVersion": [
+      {
+        "apiId": "production.report.createDraft",
+        "method": "getObjectVersion",
+        "access": "read"
+      },
+      {
+        "apiId": "production.report.createDraft",
+        "method": "setObjectVersion",
+        "access": "write"
+      }
+    ],
+    "purchase.idempotency": [
+      {
+        "apiId": "purchase.adoptSupplierQuotation",
+        "method": "findIdempotencyRecord",
+        "access": "read"
+      }
+    ],
+    "purchase.quoteScope": [
+      {
+        "apiId": "purchase.adoptSupplierQuotation",
+        "method": "getQuoteScopeState",
+        "access": "read"
+      },
+      {
+        "apiId": "purchase.adoptSupplierQuotation",
+        "method": "scopeState",
+        "access": "probe"
+      }
+    ],
+    "purchase.adoptionCommit": [
+      {
+        "apiId": "purchase.adoptSupplierQuotation",
+        "method": "commit",
+        "access": "write"
+      }
+    ],
+    "purchase.command": [
+      {
+        "apiId": "purchase.order.createDraft",
+        "method": "findByIdempotencyKey",
+        "access": "read"
+      },
+      {
+        "apiId": "purchase.order.createDraft",
+        "method": "save",
+        "access": "write"
+      }
+    ],
+    "quality.consumerSelectionDraft": [
+      {
+        "apiId": "quality.consumerSelection.get",
+        "method": "findById",
+        "access": "read"
+      }
+    ],
+    "quality.attemptControl": [
+      {
+        "apiId": "quality.measurementAttempt.reconcileUnknown",
+        "method": "getAttemptControl",
+        "access": "read"
+      }
+    ],
+    "quality.samplePieceControl": [
+      {
+        "apiId": "quality.measurementAttempt.reconcileUnknown",
+        "method": "getSamplePieceControl",
+        "access": "read"
+      }
+    ],
+    "quality.approvalBinding": [
+      {
+        "apiId": "quality.measurementAttempt.reconcileUnknown",
+        "method": "getApprovalBinding",
+        "access": "read"
+      },
+      {
+        "apiId": "quality.samplePiece.extendRetention",
+        "method": "getApprovalBinding",
+        "access": "read"
+      },
+      {
+        "apiId": "quality.samplePiece.extendRetention",
+        "method": "casApprovalBinding",
+        "access": "write"
+      }
+    ],
+    "quality.reconcileCommitResult": [
+      {
+        "apiId": "quality.measurementAttempt.reconcileUnknown",
+        "method": "commit",
+        "access": "write"
+      }
+    ],
+    "quality.idempotency": [
+      {
+        "apiId": "quality.measurementAttempt.reconcileUnknown",
+        "method": "getIdempotencyRecord",
+        "access": "read"
+      },
+      {
+        "apiId": "quality.measurementAttempt.reconcileUnknown",
+        "method": "putIdempotencyRecord",
+        "access": "write"
+      },
+      {
+        "apiId": "quality.publishDraftPlan",
+        "method": "saveIdempotency",
+        "access": "write"
+      },
+      {
+        "apiId": "quality.reverseExemptQuantity",
+        "method": "findIdempotencyRecord",
+        "access": "read"
+      },
+      {
+        "apiId": "quality.reverseExemptQuantity",
+        "method": "saveIdempotencyRecord",
+        "access": "write"
+      },
+      {
+        "apiId": "quality.samplePiece.extendRetention",
+        "method": "getIdempotencyRecord",
+        "access": "read"
+      },
+      {
+        "apiId": "quality.samplePiece.extendRetention",
+        "method": "saveIdempotencyRecord",
+        "access": "write"
+      },
+      {
+        "apiId": "quality.samplingCollection.appendAmendment",
+        "method": "get",
+        "access": "read"
+      },
+      {
+        "apiId": "quality.samplingCollection.appendAmendment",
+        "method": "put",
+        "access": "write"
+      }
+    ],
+    "quality.draft": [
+      {
+        "apiId": "quality.openInspection",
+        "method": "getDraft",
+        "access": "read"
+      }
+    ],
+    "quality.draftVersion": [
+      {
+        "apiId": "quality.openInspection",
+        "method": "updateDraftVersion",
+        "access": "write"
+      }
+    ],
+    "quality.dependencySnapshot": [
+      {
+        "apiId": "quality.openInspection",
+        "method": "hasDependencySnapshot",
+        "access": "probe"
+      },
+      {
+        "apiId": "quality.samplePiece.extendRetention",
+        "method": "getDependencySnapshot",
+        "access": "read"
+      }
+    ],
+    "quality.validationReport": [
+      {
+        "apiId": "quality.openInspection",
+        "method": "hasValidationReport",
+        "access": "probe"
+      },
+      {
+        "apiId": "quality.publishDraftPlan",
+        "method": "getValidationReport",
+        "access": "read"
+      }
+    ],
+    "quality.approvalRef": [
+      {
+        "apiId": "quality.openInspection",
+        "method": "hasApprovalRef",
+        "access": "probe"
+      }
+    ],
+    "quality.receipt": [
+      {
+        "apiId": "quality.openInspection",
+        "method": "findReceipt",
+        "access": "read"
+      },
+      {
+        "apiId": "quality.openInspection",
+        "method": "saveReceipt",
+        "access": "write"
+      },
+      {
+        "apiId": "quality.samplePiece.dispose",
+        "method": "findReceipt",
+        "access": "read"
+      }
+    ],
+    "quality.inspection": [
+      {
+        "apiId": "quality.openInspection",
+        "method": "createInspection",
+        "access": "write"
+      },
+      {
+        "apiId": "quality.openInspection",
+        "method": "getInspection",
+        "access": "read"
+      },
+      {
+        "apiId": "quality.openInspection",
+        "method": "listInspections",
+        "access": "read"
+      }
+    ],
+    "quality.qualityPlanDraft": [
+      {
+        "apiId": "quality.publishDraftPlan",
+        "method": "getDraft",
+        "access": "read"
+      },
+      {
+        "apiId": "quality.publishDraftPlan",
+        "method": "saveDraft",
+        "access": "write"
+      }
+    ],
+    "quality.scopePolicyRevision": [
+      {
+        "apiId": "quality.publishDraftPlan",
+        "method": "getScopePolicyRevision",
+        "access": "read"
+      }
+    ],
+    "quality.dependency": [
+      {
+        "apiId": "quality.publishDraftPlan",
+        "method": "getDependencySnapshot",
+        "access": "read"
+      }
+    ],
+    "quality.approvalDecision": [
+      {
+        "apiId": "quality.publishDraftPlan",
+        "method": "getApproval",
+        "access": "read"
+      }
+    ],
+    "quality.commandReceipt": [
+      {
+        "apiId": "quality.publishDraftPlan",
+        "method": "getIdempotency",
+        "access": "read"
+      }
+    ],
+    "quality.commitReversalOutput": [
+      {
+        "apiId": "quality.reverseExemptQuantity",
+        "method": "commitReversal",
+        "access": "write"
+      }
+    ],
+    "quality.pieceControl": [
+      {
+        "apiId": "quality.samplePiece.dispose",
+        "method": "getPieceControl",
+        "access": "read"
+      },
+      {
+        "apiId": "quality.samplePiece.extendRetention",
+        "method": "getPieceControl",
+        "access": "read"
+      },
+      {
+        "apiId": "quality.samplePiece.extendRetention",
+        "method": "casPieceControl",
+        "access": "write"
+      }
+    ],
+    "quality.casObject": [
+      {
+        "apiId": "quality.samplePiece.dispose",
+        "method": "getCasObject",
+        "access": "read"
+      }
+    ],
+    "quality.disposeCommitUnit": [
+      {
+        "apiId": "quality.samplePiece.dispose",
+        "method": "commit",
+        "access": "write"
+      }
+    ],
+    "quality.disposals": [
+      {
+        "apiId": "quality.samplePiece.dispose",
+        "method": "listDisposals",
+        "access": "read"
+      }
+    ],
+    "quality.collectionControl": [
+      {
+        "apiId": "quality.samplingCollection.appendAmendment",
+        "method": "findCollection",
+        "access": "read"
+      },
+      {
+        "apiId": "quality.samplingCollection.appendAmendment",
+        "method": "applyAmendment",
+        "access": "write"
+      }
+    ],
+    "quality.collectionAmendment": [
+      {
+        "apiId": "quality.samplingCollection.appendAmendment",
+        "method": "listAmendments",
+        "access": "read"
+      }
+    ],
+    "rule.ruleDefinition": [
+      {
+        "apiId": "rule.countVariance.createDraft",
+        "method": "findDefinition",
+        "access": "read"
+      },
+      {
+        "apiId": "rule.partitionCapacity.createDraft",
+        "method": "getDefinition",
+        "access": "read"
+      }
+    ],
+    "rule.receipt": [
+      {
+        "apiId": "rule.countVariance.createDraft",
+        "method": "findReceipt",
+        "access": "read"
+      },
+      {
+        "apiId": "rule.countVariance.createDraft",
+        "method": "saveReceipt",
+        "access": "write"
+      },
+      {
+        "apiId": "rule.sampling_sharing.createDraft",
+        "method": "findReceipt",
+        "access": "read"
+      },
+      {
+        "apiId": "rule.sampling_sharing.createDraft",
+        "method": "saveReceipt",
+        "access": "write"
+      },
+      {
+        "apiId": "rule.scenarioSuite.createDraft",
+        "method": "findReceipt",
+        "access": "read"
+      },
+      {
+        "apiId": "rule.scenarioSuite.createDraft",
+        "method": "saveReceipt",
+        "access": "write"
+      }
+    ],
+    "rule.commitInput": [
+      {
+        "apiId": "rule.countVariance.createDraft",
+        "method": "commit",
+        "access": "write"
+      }
+    ],
+    "rule.command": [
+      {
+        "apiId": "rule.credit.createDraft",
+        "method": "findCommand",
+        "access": "read"
+      },
+      {
+        "apiId": "rule.credit.createDraft",
+        "method": "saveCommand",
+        "access": "write"
+      }
+    ],
+    "rule.committedVersion": [
+      {
+        "apiId": "rule.credit.createDraft",
+        "method": "readCommittedVersion",
+        "access": "read"
+      }
+    ],
+    "rule.commitRevisionResult": [
+      {
+        "apiId": "rule.credit.createDraft",
+        "method": "commitRevision",
+        "access": "write"
+      }
+    ],
+    "rule.idempotency": [
+      {
+        "apiId": "rule.energyMeter.createDraft",
+        "method": "getIdempotencyRecord",
+        "access": "read"
+      },
+      {
+        "apiId": "rule.energyMeter.createDraft",
+        "method": "putIdempotencyRecord",
+        "access": "write"
+      },
+      {
+        "apiId": "rule.partitionCapacity.createDraft",
+        "method": "getIdempotencyRecord",
+        "access": "read"
+      },
+      {
+        "apiId": "rule.partitionCapacity.createDraft",
+        "method": "putIdempotencyRecord",
+        "access": "write"
+      },
+      {
+        "apiId": "rule.retireFuture",
+        "method": "getIdempotency",
+        "access": "read"
+      },
+      {
+        "apiId": "rule.retireFuture",
+        "method": "saveIdempotency",
+        "access": "write"
+      },
+      {
+        "apiId": "rule.submitDraft",
+        "method": "getIdempotencyRecord",
+        "access": "read"
+      },
+      {
+        "apiId": "rule.submitDraft",
+        "method": "saveIdempotencyRecord",
+        "access": "write"
+      }
+    ],
+    "rule.ruleRevisionControl": [
+      {
+        "apiId": "rule.energyMeter.createDraft",
+        "method": "getControl",
+        "access": "read"
+      },
+      {
+        "apiId": "rule.energyMeter.createDraft",
+        "method": "putControl",
+        "access": "write"
+      }
+    ],
+    "rule.businessRuleRevision": [
+      {
+        "apiId": "rule.energyMeter.createDraft",
+        "method": "getRevision",
+        "access": "read"
+      },
+      {
+        "apiId": "rule.energyMeter.createDraft",
+        "method": "putRevision",
+        "access": "write"
+      }
+    ],
+    "rule.draft": [
+      {
+        "apiId": "rule.interestCommission.createDraft",
+        "method": "findDraftByIdempotencyKey",
+        "access": "read"
+      },
+      {
+        "apiId": "rule.interestCommission.createDraft",
+        "method": "commitDraft",
+        "access": "write"
+      },
+      {
+        "apiId": "rule.scenarioSuite.createDraft",
+        "method": "insertDraft",
+        "access": "write"
+      },
+      {
+        "apiId": "rule.scenarioSuite.createDraft",
+        "method": "findDraft",
+        "access": "read"
+      }
+    ],
+    "rule.ruleControl": [
+      {
+        "apiId": "rule.interestCommission.createDraft",
+        "method": "getRuleControl",
+        "access": "read"
+      }
+    ],
+    "rule.profileAdoptionDraft": [
+      {
+        "apiId": "rule.profileAdoption.createDraft",
+        "method": "findByIdempotencyKey",
+        "access": "read"
+      }
+    ],
+    "rule.definitionVersion": [
+      {
+        "apiId": "rule.profileAdoption.createDraft",
+        "method": "getDefinitionVersion",
+        "access": "read"
+      }
+    ],
+    "rule.commitDraftInput": [
+      {
+        "apiId": "rule.profileAdoption.createDraft",
+        "method": "commitDraft",
+        "access": "write"
+      }
+    ],
+    "rule.commitResult": [
+      {
+        "apiId": "rule.retireFuture",
+        "method": "commitRetire",
+        "access": "write"
+      }
+    ],
+    "rule.ruleVersion": [
+      {
+        "apiId": "rule.sampling_sharing.createDraft",
+        "method": "getCurrentRuleVersion",
+        "access": "read"
+      },
+      {
+        "apiId": "rule.sampling_sharing.createDraft",
+        "method": "setRuleVersion",
+        "access": "write"
+      }
+    ],
+    "rule.definition": [
+      {
+        "apiId": "rule.scenarioSuite.createDraft",
+        "method": "get",
+        "access": "read"
+      }
+    ],
+    "rule.draftCommand": [
+      {
+        "apiId": "rule.sharedAllocation.createDraft",
+        "method": "findCommand",
+        "access": "read"
+      },
+      {
+        "apiId": "rule.sharedAllocation.createDraft",
+        "method": "saveCommand",
+        "access": "write"
+      }
+    ],
+    "rule.control": [
+      {
+        "apiId": "rule.sharedAllocation.createDraft",
+        "method": "getControl",
+        "access": "read"
+      },
+      {
+        "apiId": "rule.sharedAllocation.createDraft",
+        "method": "saveControl",
+        "access": "write"
+      }
+    ],
+    "rule.ruleRevision": [
+      {
+        "apiId": "rule.sharedAllocation.createDraft",
+        "method": "saveRuleRevision",
+        "access": "write"
+      }
+    ],
+    "rule.applySubmitDraftResult": [
+      {
+        "apiId": "rule.submitDraft",
+        "method": "applySubmitDraft",
+        "access": "write"
+      }
+    ],
+    "simulation.draft": [
+      {
+        "apiId": "simulation.profileRegistration.createDraft",
+        "method": "findByIdempotencyKey",
+        "access": "read"
+      }
+    ],
+    "simulation.insertOutcome": [
+      {
+        "apiId": "simulation.profileRegistration.createDraft",
+        "method": "insertIfAbsent",
+        "access": "write"
+      }
+    ],
+    "supplier.objectVersion": [
+      {
+        "apiId": "supplier.agreement.createDraft",
+        "method": "getObjectVersion",
+        "access": "read"
+      }
+    ],
+    "supplier.receipt": [
+      {
+        "apiId": "supplier.agreement.createDraft",
+        "method": "getReceipt",
+        "access": "read"
+      },
+      {
+        "apiId": "supplier.agreement.createDraft",
+        "method": "putReceipt",
+        "access": "write"
+      }
+    ],
+    "supplier.draft": [
+      {
+        "apiId": "supplier.agreement.createDraft",
+        "method": "insertDraft",
+        "access": "write"
+      }
+    ],
+    "supplier.drafts": [
+      {
+        "apiId": "supplier.agreement.createDraft",
+        "method": "listDrafts",
+        "access": "read"
+      }
+    ],
+    "transport.recordedTransportEvent": [
+      {
+        "apiId": "transport.event.record",
+        "method": "findByIdempotencyKey",
+        "access": "read"
+      },
+      {
+        "apiId": "transport.event.record",
+        "method": "findBySourceKey",
+        "access": "read"
+      },
+      {
+        "apiId": "transport.event.record",
+        "method": "save",
+        "access": "write"
+      }
+    ],
+    "transport.idempotency": [
+      {
+        "apiId": "transport.route.createDraft",
+        "method": "findByIdempotencyKey",
+        "access": "read"
+      }
+    ]
+  },
+  "apis": [
+    {
+      "apiId": "delegation.grantLimited",
+      "domain": "delegation",
+      "file": "src/delegation/grantLimited/delegation.grantLimited.handler.ts",
+      "methods": [
+        {
+          "iface": "GrantLimitedRepo",
+          "method": "getCeiling",
+          "access": "read",
+          "entity": "ceiling",
+          "basis": "return-type",
+          "keyParam": "sourceAssignmentRevisionId:string",
+          "returns": "Promise<CeilingRecord|undefined>"
+        },
+        {
+          "iface": "GrantLimitedRepo",
+          "method": "registerCeiling",
+          "access": "probe",
+          "entity": "ceiling",
+          "basis": "param-type",
+          "keyParam": "record:CeilingRecord",
+          "returns": "Promise<void>"
+        },
+        {
+          "iface": "GrantLimitedRepo",
+          "method": "getIdempotency",
+          "access": "read",
+          "entity": "idempotency",
+          "basis": "return-type",
+          "keyParam": "idempotencyKey:string",
+          "returns": "Promise<IdempotencyRecord|undefined>"
+        },
+        {
+          "iface": "GrantLimitedRepo",
+          "method": "putIdempotency",
+          "access": "write",
+          "entity": "idempotency",
+          "basis": "method-name",
+          "keyParam": "idempotencyKey:string",
+          "returns": "Promise<void>"
+        },
+        {
+          "iface": "GrantLimitedRepo",
+          "method": "putDelegation",
+          "access": "write",
+          "entity": "delegation",
+          "basis": "param-type",
+          "keyParam": "record:DelegationRecord",
+          "returns": "Promise<void>"
+        },
+        {
+          "iface": "GrantLimitedRepo",
+          "method": "listDelegations",
+          "access": "read",
+          "entity": "delegations",
+          "basis": "method-name",
+          "keyParam": "—",
+          "returns": "Promise<readonlyDelegationRecord[]>"
+        }
+      ]
+    },
+    {
+      "apiId": "master.department.createDraft",
+      "domain": "master",
+      "file": "src/master/department/master.department.createDraft.handler.ts",
+      "methods": [
+        {
+          "iface": "DepartmentDraftRepository",
+          "method": "findReceipt",
+          "access": "read",
+          "entity": "commandReceipt",
+          "basis": "return-type",
+          "keyParam": "idempotencyKey:string",
+          "returns": "Promise<StoredCommandReceipt|null>"
+        },
+        {
+          "iface": "DepartmentDraftRepository",
+          "method": "saveReceipt",
+          "access": "write",
+          "entity": "receipt",
+          "basis": "method-name",
+          "keyParam": "idempotencyKey:string",
+          "returns": "Promise<void>"
+        }
+      ]
+    },
+    {
+      "apiId": "master.equipment.createDraft",
+      "domain": "master",
+      "file": "src/master/equipment/master.equipment.createDraft.handler.ts",
+      "methods": [
+        {
+          "iface": "EquipmentDraftRepository",
+          "method": "findReceipt",
+          "access": "read",
+          "entity": "receipt",
+          "basis": "return-type",
+          "keyParam": "tenantId:string",
+          "returns": "Promise<StoredReceipt|undefined>"
+        },
+        {
+          "iface": "EquipmentDraftRepository",
+          "method": "saveDraft",
+          "access": "write",
+          "entity": "equipmentDraft",
+          "basis": "param-type",
+          "keyParam": "record:EquipmentDraftRecord",
+          "returns": "Promise<void>"
+        },
+        {
+          "iface": "EquipmentDraftRepository",
+          "method": "saveReceipt",
+          "access": "write",
+          "entity": "receipt",
+          "basis": "param-type",
+          "keyParam": "receipt:StoredReceipt",
+          "returns": "Promise<void>"
+        },
+        {
+          "iface": "EquipmentDraftRepository",
+          "method": "findDraft",
+          "access": "read",
+          "entity": "equipmentDraft",
+          "basis": "return-type",
+          "keyParam": "tenantId:string",
+          "returns": "Promise<EquipmentDraftRecord|undefined>"
+        }
+      ]
+    },
+    {
+      "apiId": "master.legalEntity.createDraft",
+      "domain": "master",
+      "file": "src/master/legalEntity/master.legalEntity.createDraft.handler.ts",
+      "methods": [
+        {
+          "iface": "LegalEntityDraftRepo",
+          "method": "findCommand",
+          "access": "read",
+          "entity": "command",
+          "basis": "return-type",
+          "keyParam": "idempotencyKey:string",
+          "returns": "Promise<StoredCommandRecord|undefined>"
+        },
+        {
+          "iface": "LegalEntityDraftRepo",
+          "method": "saveCommand",
+          "access": "write",
+          "entity": "command",
+          "basis": "method-name",
+          "keyParam": "idempotencyKey:string",
+          "returns": "Promise<void>"
+        },
+        {
+          "iface": "LegalEntityDraftRepo",
+          "method": "insertDraft",
+          "access": "write",
+          "entity": "draft",
+          "basis": "param-type",
+          "keyParam": "record:DraftRecord",
+          "returns": "Promise<void>"
+        },
+        {
+          "iface": "LegalEntityDraftRepo",
+          "method": "findDraft",
+          "access": "read",
+          "entity": "draft",
+          "basis": "return-type",
+          "keyParam": "draftId:string",
+          "returns": "Promise<DraftRecord|undefined>"
+        },
+        {
+          "iface": "LegalEntityDraftRepo",
+          "method": "countDrafts",
+          "access": "read",
+          "entity": "drafts",
+          "basis": "method-name",
+          "keyParam": "—",
+          "returns": "Promise<number>"
+        }
+      ]
+    },
+    {
+      "apiId": "master.team.createDraft",
+      "domain": "master",
+      "file": "src/master/team/master.team.createDraft.handler.ts",
+      "methods": [
+        {
+          "iface": "TeamMasterDataRepository",
+          "method": "findCommand",
+          "access": "read",
+          "entity": "command",
+          "basis": "return-type",
+          "keyParam": "tenantId:string",
+          "returns": "Promise<StoredCommand|undefined>"
+        },
+        {
+          "iface": "TeamMasterDataRepository",
+          "method": "hasPolicyRevision",
+          "access": "probe",
+          "entity": "policyRevision",
+          "basis": "method-name",
+          "keyParam": "tenantId:string",
+          "returns": "Promise<boolean>"
+        },
+        {
+          "iface": "TeamMasterDataRepository",
+          "method": "listAccessibleEvidenceRevisions",
+          "access": "read",
+          "entity": "accessibleEvidenceRevisions",
+          "basis": "method-name",
+          "keyParam": "tenantId:string",
+          "returns": "Promise<string[]>"
+        },
+        {
+          "iface": "TeamMasterDataRepository",
+          "method": "hasDependencySnapshot",
+          "access": "probe",
+          "entity": "dependencySnapshot",
+          "basis": "method-name",
+          "keyParam": "tenantId:string",
+          "returns": "Promise<boolean>"
+        },
+        {
+          "iface": "TeamMasterDataRepository",
+          "method": "getTeamVersion",
+          "access": "read",
+          "entity": "teamVersion",
+          "basis": "method-name",
+          "keyParam": "tenantId:string",
+          "returns": "Promise<number|undefined>"
+        },
+        {
+          "iface": "TeamMasterDataRepository",
+          "method": "findTeamByCode",
+          "access": "read",
+          "entity": "teamByCode",
+          "basis": "method-name",
+          "keyParam": "tenantId:string",
+          "returns": "Promise<{objectId:string;version:number}|undefined>"
+        },
+        {
+          "iface": "TeamMasterDataRepository",
+          "method": "persistDraft",
+          "access": "probe",
+          "entity": "command",
+          "basis": "return-type",
+          "keyParam": "command:PersistDraftCommand",
+          "returns": "Promise<StoredCommand>"
+        }
+      ]
+    },
+    {
+      "apiId": "master.uom.createDraft",
+      "domain": "master",
+      "file": "src/master/uom/master.uom.createDraft.handler.ts",
+      "methods": [
+        {
+          "iface": "UomRepository",
+          "method": "getUnit",
+          "access": "read",
+          "entity": "unit",
+          "basis": "return-type",
+          "keyParam": "id:string",
+          "returns": "Promise<UnitRecord|undefined>"
+        },
+        {
+          "iface": "UomRepository",
+          "method": "findUnitByCode",
+          "access": "read",
+          "entity": "unit",
+          "basis": "return-type",
+          "keyParam": "code:string",
+          "returns": "Promise<UnitRecord|undefined>"
+        },
+        {
+          "iface": "EvidenceRepository",
+          "method": "isAccessibleRevision",
+          "access": "probe",
+          "entity": "?",
+          "basis": "unknown",
+          "keyParam": "revisionId:string",
+          "returns": "Promise<boolean>"
+        },
+        {
+          "iface": "PolicyRepository",
+          "method": "hasRevision",
+          "access": "probe",
+          "entity": "revision",
+          "basis": "method-name",
+          "keyParam": "revisionId:string",
+          "returns": "Promise<boolean>"
+        },
+        {
+          "iface": "IdempotencyStore",
+          "method": "get",
+          "access": "read",
+          "entity": "idempotency",
+          "basis": "return-type",
+          "keyParam": "idempotencyKey:string",
+          "returns": "Promise<IdempotencySnapshot|undefined>"
+        },
+        {
+          "iface": "IdempotencyStore",
+          "method": "save",
+          "access": "write",
+          "entity": "idempotency",
+          "basis": "iface-name",
+          "keyParam": "idempotencyKey:string",
+          "returns": "Promise<void>"
+        }
+      ]
+    },
+    {
+      "apiId": "mold.approveMaintenanceRequest",
+      "domain": "mold",
+      "file": "src/mold/approveMaintenanceRequest/mold.approveMaintenanceRequest.handler.ts",
+      "methods": []
+    },
+    {
+      "apiId": "mold.completeMaintenance",
+      "domain": "mold",
+      "file": "src/mold/completeMaintenance/mold.completeMaintenance.handler.ts",
+      "methods": [
+        {
+          "iface": "CompleteMaintenanceRepo",
+          "method": "findReceipt",
+          "access": "read",
+          "entity": "receipt",
+          "basis": "return-type",
+          "keyParam": "idempotencyKey:string",
+          "returns": "Promise<StoredReceipt|null>"
+        },
+        {
+          "iface": "CompleteMaintenanceRepo",
+          "method": "loadMold",
+          "access": "read",
+          "entity": "moldAggregate",
+          "basis": "return-type",
+          "keyParam": "moldId:string",
+          "returns": "Promise<MoldAggregateState|null>"
+        },
+        {
+          "iface": "CompleteMaintenanceRepo",
+          "method": "commit",
+          "access": "write",
+          "entity": "commitCompletionInput",
+          "basis": "param-type",
+          "keyParam": "input:CommitCompletionInput",
+          "returns": "Promise<void>"
+        }
+      ]
+    },
+    {
+      "apiId": "mold.correctCustodyRecord",
+      "domain": "mold",
+      "file": "src/mold/correctCustodyRecord/mold.correctCustodyRecord.handler.ts",
+      "methods": [
+        {
+          "iface": "MoldCustodyRepo",
+          "method": "getEvent",
+          "access": "read",
+          "entity": "custodyEvent",
+          "basis": "return-type",
+          "keyParam": "eventId:string",
+          "returns": "Promise<CustodyEventRecord|undefined>"
+        },
+        {
+          "iface": "MoldCustodyRepo",
+          "method": "getEvidence",
+          "access": "read",
+          "entity": "evidenceRevision",
+          "basis": "return-type",
+          "keyParam": "revisionId:string",
+          "returns": "Promise<EvidenceRevisionRecord|undefined>"
+        },
+        {
+          "iface": "MoldCustodyRepo",
+          "method": "findCorrectionForOriginalEvent",
+          "access": "read",
+          "entity": "custodyEvent",
+          "basis": "return-type",
+          "keyParam": "originalEventId:string",
+          "returns": "Promise<CustodyEventRecord|undefined>"
+        },
+        {
+          "iface": "MoldCustodyRepo",
+          "method": "currentStreamVersion",
+          "access": "probe",
+          "entity": "streamVersion",
+          "basis": "method-name",
+          "keyParam": "moldId:string",
+          "returns": "Promise<number>"
+        },
+        {
+          "iface": "MoldCustodyRepo",
+          "method": "appendEvent",
+          "access": "write",
+          "entity": "custodyEvent",
+          "basis": "param-type",
+          "keyParam": "event:CustodyEventRecord",
+          "returns": "Promise<void>"
+        },
+        {
+          "iface": "MoldCustodyRepo",
+          "method": "getReceipt",
+          "access": "read",
+          "entity": "receipt",
+          "basis": "return-type",
+          "keyParam": "idempotencyKey:string",
+          "returns": "Promise<StoredReceipt|undefined>"
+        },
+        {
+          "iface": "MoldCustodyRepo",
+          "method": "saveReceipt",
+          "access": "write",
+          "entity": "receipt",
+          "basis": "param-type",
+          "keyParam": "receipt:StoredReceipt",
+          "returns": "Promise<void>"
+        }
+      ]
+    },
+    {
+      "apiId": "mold.createMaintenanceRequest",
+      "domain": "mold",
+      "file": "src/mold/createMaintenanceRequest/mold.createMaintenanceRequest.handler.ts",
+      "methods": [
+        {
+          "iface": "MoldRepository",
+          "method": "findById",
+          "access": "read",
+          "entity": "mold",
+          "basis": "return-type",
+          "keyParam": "id:string",
+          "returns": "Promise<MoldRecord|null>"
+        },
+        {
+          "iface": "ReceiptStore",
+          "method": "findByIdempotencyKey",
+          "access": "read",
+          "entity": "receipt",
+          "basis": "return-type",
+          "keyParam": "idempotencyKey:string",
+          "returns": "Promise<ReceiptRecord|null>"
+        },
+        {
+          "iface": "ReceiptStore",
+          "method": "insert",
+          "access": "write",
+          "entity": "receipt",
+          "basis": "param-type",
+          "keyParam": "record:ReceiptRecord",
+          "returns": "Promise<void>"
+        }
+      ]
+    },
+    {
+      "apiId": "mold.receiveCustodyTransfer",
+      "domain": "mold",
+      "file": "src/mold/receiveCustodyTransfer/mold.receiveCustodyTransfer.handler.ts",
+      "methods": []
+    },
+    {
+      "apiId": "mold.recordMaintenanceExpense",
+      "domain": "mold",
+      "file": "src/mold/recordMaintenanceExpense/mold.recordMaintenanceExpense.handler.ts",
+      "methods": [
+        {
+          "iface": "MoldExpenseRepo",
+          "method": "getMaintenance",
+          "access": "read",
+          "entity": "maintenance",
+          "basis": "return-type",
+          "keyParam": "id:string",
+          "returns": "Promise<MaintenanceRecord|undefined>"
+        },
+        {
+          "iface": "MoldExpenseRepo",
+          "method": "saveMaintenance",
+          "access": "write",
+          "entity": "maintenance",
+          "basis": "param-type",
+          "keyParam": "record:MaintenanceRecord",
+          "returns": "Promise<void>"
+        },
+        {
+          "iface": "MoldExpenseRepo",
+          "method": "getReceipt",
+          "access": "read",
+          "entity": "receipt",
+          "basis": "return-type",
+          "keyParam": "idempotencyKey:string",
+          "returns": "Promise<StoredReceipt|undefined>"
+        },
+        {
+          "iface": "MoldExpenseRepo",
+          "method": "saveReceipt",
+          "access": "write",
+          "entity": "receipt",
+          "basis": "method-name",
+          "keyParam": "idempotencyKey:string",
+          "returns": "Promise<void>"
+        }
+      ]
+    },
+    {
+      "apiId": "mold.restoreQualified",
+      "domain": "mold",
+      "file": "src/mold/restoreQualified/mold.restoreQualified.handler.ts",
+      "methods": [
+        {
+          "iface": "MoldRestoreQualifiedRepo",
+          "method": "findMold",
+          "access": "read",
+          "entity": "mold",
+          "basis": "return-type",
+          "keyParam": "moldId:string",
+          "returns": "Promise<MoldRecord|undefined>"
+        },
+        {
+          "iface": "MoldRestoreQualifiedRepo",
+          "method": "saveMold",
+          "access": "write",
+          "entity": "mold",
+          "basis": "param-type",
+          "keyParam": "record:MoldRecord",
+          "returns": "Promise<void>"
+        },
+        {
+          "iface": "MoldRestoreQualifiedRepo",
+          "method": "findIdempotency",
+          "access": "read",
+          "entity": "idempotency",
+          "basis": "return-type",
+          "keyParam": "key:string",
+          "returns": "Promise<IdempotencyRecord|undefined>"
+        },
+        {
+          "iface": "MoldRestoreQualifiedRepo",
+          "method": "saveIdempotency",
+          "access": "write",
+          "entity": "idempotency",
+          "basis": "param-type",
+          "keyParam": "record:IdempotencyRecord",
+          "returns": "Promise<void>"
+        }
+      ]
+    },
+    {
+      "apiId": "mold.retire",
+      "domain": "mold",
+      "file": "src/mold/retire/mold.retire.handler.ts",
+      "methods": [
+        {
+          "iface": "MoldRepository",
+          "method": "findById",
+          "access": "read",
+          "entity": "mold",
+          "basis": "return-type",
+          "keyParam": "id:string",
+          "returns": "Promise<MoldRecord|undefined>"
+        },
+        {
+          "iface": "MoldRepository",
+          "method": "save",
+          "access": "write",
+          "entity": "mold",
+          "basis": "param-type",
+          "keyParam": "record:MoldRecord",
+          "returns": "Promise<void>"
+        },
+        {
+          "iface": "ReceiptRepository",
+          "method": "findByIdempotencyKey",
+          "access": "read",
+          "entity": "receipt",
+          "basis": "return-type",
+          "keyParam": "idempotencyKey:string",
+          "returns": "Promise<StoredReceipt|undefined>"
+        },
+        {
+          "iface": "ReceiptRepository",
+          "method": "save",
+          "access": "write",
+          "entity": "receipt",
+          "basis": "param-type",
+          "keyParam": "receipt:StoredReceipt",
+          "returns": "Promise<void>"
+        },
+        {
+          "iface": "RetireDependencyGateway",
+          "method": "checkApproval",
+          "access": "probe",
+          "entity": "dependencyCheck",
+          "basis": "return-type",
+          "keyParam": "input:ApprovalCheckInput",
+          "returns": "Promise<DependencyCheck>"
+        },
+        {
+          "iface": "RetireDependencyGateway",
+          "method": "checkEvidence",
+          "access": "probe",
+          "entity": "dependencyCheck",
+          "basis": "return-type",
+          "keyParam": "input:EvidenceCheckInput",
+          "returns": "Promise<DependencyCheck>"
+        },
+        {
+          "iface": "RetireDependencyGateway",
+          "method": "checkPolicy",
+          "access": "probe",
+          "entity": "dependencyCheck",
+          "basis": "return-type",
+          "keyParam": "input:PolicyCheckInput",
+          "returns": "Promise<DependencyCheck>"
+        }
+      ]
+    },
+    {
+      "apiId": "production.releaseOrder",
+      "domain": "production",
+      "file": "src/production/releaseOrder/production.releaseOrder.handler.ts",
+      "methods": []
+    },
+    {
+      "apiId": "production.report.createDraft",
+      "domain": "production",
+      "file": "src/production/report/production.report.createDraft.handler.ts",
+      "methods": [
+        {
+          "iface": "DraftRepository",
+          "method": "findCommand",
+          "access": "read",
+          "entity": "command",
+          "basis": "return-type",
+          "keyParam": "idempotencyKey:string",
+          "returns": "Promise<StoredCommand|undefined>"
+        },
+        {
+          "iface": "DraftRepository",
+          "method": "saveCommand",
+          "access": "write",
+          "entity": "command",
+          "basis": "param-type",
+          "keyParam": "command:StoredCommand",
+          "returns": "Promise<void>"
+        },
+        {
+          "iface": "DraftRepository",
+          "method": "getObjectVersion",
+          "access": "read",
+          "entity": "objectVersion",
+          "basis": "method-name",
+          "keyParam": "objectType:string",
+          "returns": "Promise<number|undefined>"
+        },
+        {
+          "iface": "DraftRepository",
+          "method": "setObjectVersion",
+          "access": "write",
+          "entity": "objectVersion",
+          "basis": "method-name",
+          "keyParam": "objectType:string",
+          "returns": "Promise<void>"
+        }
+      ]
+    },
+    {
+      "apiId": "purchase.adoptSupplierQuotation",
+      "domain": "purchase",
+      "file": "src/purchase/adoptSupplierQuotation/purchase.adoptSupplierQuotation.handler.ts",
+      "methods": [
+        {
+          "iface": "AdoptionRepo",
+          "method": "findIdempotencyRecord",
+          "access": "read",
+          "entity": "idempotency",
+          "basis": "return-type",
+          "keyParam": "idempotencyKey:string",
+          "returns": "Promise<IdempotencyRecord|undefined>"
+        },
+        {
+          "iface": "AdoptionRepo",
+          "method": "getQuoteScopeState",
+          "access": "read",
+          "entity": "quoteScope",
+          "basis": "return-type",
+          "keyParam": "quoteScopeId:string",
+          "returns": "Promise<QuoteScopeState|undefined>"
+        },
+        {
+          "iface": "AdoptionRepo",
+          "method": "commit",
+          "access": "write",
+          "entity": "adoptionCommit",
+          "basis": "param-type",
+          "keyParam": "entry:AdoptionCommit",
+          "returns": "Promise<void>"
+        },
+        {
+          "iface": "InMemoryAdoptionRepo",
+          "method": "scopeState",
+          "access": "probe",
+          "entity": "quoteScope",
+          "basis": "return-type",
+          "keyParam": "quoteScopeId:string",
+          "returns": "Promise<QuoteScopeState|undefined>"
+        }
+      ]
+    },
+    {
+      "apiId": "purchase.order.createDraft",
+      "domain": "purchase",
+      "file": "src/purchase/order/purchase.order.createDraft.handler.ts",
+      "methods": [
+        {
+          "iface": "PurchaseOrderDraftRepo",
+          "method": "findByIdempotencyKey",
+          "access": "read",
+          "entity": "command",
+          "basis": "return-type",
+          "keyParam": "idempotencyKey:string",
+          "returns": "Promise<StoredCommand|undefined>"
+        },
+        {
+          "iface": "PurchaseOrderDraftRepo",
+          "method": "save",
+          "access": "write",
+          "entity": "command",
+          "basis": "param-type",
+          "keyParam": "record:StoredCommand",
+          "returns": "Promise<void>"
+        }
+      ]
+    },
+    {
+      "apiId": "quality.consumerSelection.get",
+      "domain": "quality",
+      "file": "src/quality/consumerSelection/quality.consumerSelection.get.handler.ts",
+      "methods": [
+        {
+          "iface": "ConsumerSelectionReadRepo",
+          "method": "findById",
+          "access": "read",
+          "entity": "consumerSelectionDraft",
+          "basis": "return-type",
+          "keyParam": "draftId:string",
+          "returns": "Promise<ConsumerSelectionDraftRecord|undefined>"
+        }
+      ]
+    },
+    {
+      "apiId": "quality.grantPieceRelease",
+      "domain": "quality",
+      "file": "src/quality/grantPieceRelease/quality.grantPieceRelease.handler.ts",
+      "methods": []
+    },
+    {
+      "apiId": "quality.measurementAttempt.reconcileUnknown",
+      "domain": "quality",
+      "file": "src/quality/measurementAttempt/quality.measurementAttempt.reconcileUnknown.handler.ts",
+      "methods": [
+        {
+          "iface": "ReconcileUnknownStore",
+          "method": "getAttemptControl",
+          "access": "read",
+          "entity": "attemptControl",
+          "basis": "return-type",
+          "keyParam": "id:string",
+          "returns": "Promise<AttemptControlRecord|undefined>"
+        },
+        {
+          "iface": "ReconcileUnknownStore",
+          "method": "getSamplePieceControl",
+          "access": "read",
+          "entity": "samplePieceControl",
+          "basis": "return-type",
+          "keyParam": "id:string",
+          "returns": "Promise<SamplePieceControlRecord|undefined>"
+        },
+        {
+          "iface": "ReconcileUnknownStore",
+          "method": "getApprovalBinding",
+          "access": "read",
+          "entity": "approvalBinding",
+          "basis": "return-type",
+          "keyParam": "id:string",
+          "returns": "Promise<ApprovalBindingRecord|undefined>"
+        },
+        {
+          "iface": "ReconcileUnknownStore",
+          "method": "commit",
+          "access": "write",
+          "entity": "reconcileCommitResult",
+          "basis": "return-type",
+          "keyParam": "plan:ReconcileCommitPlan",
+          "returns": "Promise<ReconcileCommitResult>"
+        },
+        {
+          "iface": "ReconcileUnknownStore",
+          "method": "getIdempotencyRecord",
+          "access": "read",
+          "entity": "idempotency",
+          "basis": "return-type",
+          "keyParam": "key:string",
+          "returns": "Promise<IdempotencyRecord|undefined>"
+        },
+        {
+          "iface": "ReconcileUnknownStore",
+          "method": "putIdempotencyRecord",
+          "access": "write",
+          "entity": "idempotency",
+          "basis": "method-name",
+          "keyParam": "key:string",
+          "returns": "Promise<void>"
+        }
+      ]
+    },
+    {
+      "apiId": "quality.openInspection",
+      "domain": "quality",
+      "file": "src/quality/openInspection/quality.openInspection.handler.ts",
+      "methods": [
+        {
+          "iface": "QualityCommandRepo",
+          "method": "getDraft",
+          "access": "read",
+          "entity": "draft",
+          "basis": "return-type",
+          "keyParam": "draftId:string",
+          "returns": "Promise<DraftRecord|undefined>"
+        },
+        {
+          "iface": "QualityCommandRepo",
+          "method": "updateDraftVersion",
+          "access": "write",
+          "entity": "draftVersion",
+          "basis": "method-name",
+          "keyParam": "draftId:string",
+          "returns": "Promise<boolean>"
+        },
+        {
+          "iface": "QualityCommandRepo",
+          "method": "hasDependencySnapshot",
+          "access": "probe",
+          "entity": "dependencySnapshot",
+          "basis": "method-name",
+          "keyParam": "snapshotId:string",
+          "returns": "Promise<boolean>"
+        },
+        {
+          "iface": "QualityCommandRepo",
+          "method": "hasValidationReport",
+          "access": "probe",
+          "entity": "validationReport",
+          "basis": "method-name",
+          "keyParam": "reportId:string",
+          "returns": "Promise<boolean>"
+        },
+        {
+          "iface": "QualityCommandRepo",
+          "method": "hasApprovalRef",
+          "access": "probe",
+          "entity": "approvalRef",
+          "basis": "method-name",
+          "keyParam": "approvalRef:string",
+          "returns": "Promise<boolean>"
+        },
+        {
+          "iface": "QualityCommandRepo",
+          "method": "findReceipt",
+          "access": "read",
+          "entity": "receipt",
+          "basis": "return-type",
+          "keyParam": "idempotencyKey:string",
+          "returns": "Promise<StoredReceipt|undefined>"
+        },
+        {
+          "iface": "QualityCommandRepo",
+          "method": "saveReceipt",
+          "access": "write",
+          "entity": "receipt",
+          "basis": "param-type",
+          "keyParam": "receipt:StoredReceipt",
+          "returns": "Promise<void>"
+        },
+        {
+          "iface": "QualityCommandRepo",
+          "method": "createInspection",
+          "access": "write",
+          "entity": "inspection",
+          "basis": "return-type",
+          "keyParam": "input:CreateInspectionInput",
+          "returns": "Promise<InspectionRecord>"
+        },
+        {
+          "iface": "QualityCommandRepo",
+          "method": "getInspection",
+          "access": "read",
+          "entity": "inspection",
+          "basis": "return-type",
+          "keyParam": "inspectionId:string",
+          "returns": "Promise<InspectionRecord|undefined>"
+        },
+        {
+          "iface": "QualityCommandRepo",
+          "method": "listInspections",
+          "access": "read",
+          "entity": "inspection",
+          "basis": "return-type",
+          "keyParam": "—",
+          "returns": "Promise<InspectionRecord[]>"
+        }
+      ]
+    },
+    {
+      "apiId": "quality.publishDraftPlan",
+      "domain": "quality",
+      "file": "src/quality/publishDraftPlan/quality.publishDraftPlan.handler.ts",
+      "methods": [
+        {
+          "iface": "QualityPublishRepo",
+          "method": "getDraft",
+          "access": "read",
+          "entity": "qualityPlanDraft",
+          "basis": "return-type",
+          "keyParam": "id:string",
+          "returns": "Promise<QualityPlanDraft|undefined>"
+        },
+        {
+          "iface": "QualityPublishRepo",
+          "method": "saveDraft",
+          "access": "write",
+          "entity": "qualityPlanDraft",
+          "basis": "param-type",
+          "keyParam": "draft:QualityPlanDraft",
+          "returns": "Promise<void>"
+        },
+        {
+          "iface": "QualityPublishRepo",
+          "method": "getValidationReport",
+          "access": "read",
+          "entity": "validationReport",
+          "basis": "return-type",
+          "keyParam": "id:string",
+          "returns": "Promise<ValidationReport|undefined>"
+        },
+        {
+          "iface": "QualityPublishRepo",
+          "method": "getScopePolicyRevision",
+          "access": "read",
+          "entity": "scopePolicyRevision",
+          "basis": "return-type",
+          "keyParam": "id:string",
+          "returns": "Promise<ScopePolicyRevision|undefined>"
+        },
+        {
+          "iface": "QualityPublishRepo",
+          "method": "getDependencySnapshot",
+          "access": "read",
+          "entity": "dependency",
+          "basis": "return-type",
+          "keyParam": "id:string",
+          "returns": "Promise<DependencySnapshot|undefined>"
+        },
+        {
+          "iface": "QualityPublishRepo",
+          "method": "getApproval",
+          "access": "read",
+          "entity": "approvalDecision",
+          "basis": "return-type",
+          "keyParam": "id:string",
+          "returns": "Promise<ApprovalDecision|undefined>"
+        },
+        {
+          "iface": "QualityPublishRepo",
+          "method": "getIdempotency",
+          "access": "read",
+          "entity": "commandReceipt",
+          "basis": "return-type",
+          "keyParam": "key:string",
+          "returns": "Promise<StoredCommandReceipt|undefined>"
+        },
+        {
+          "iface": "QualityPublishRepo",
+          "method": "saveIdempotency",
+          "access": "write",
+          "entity": "idempotency",
+          "basis": "method-name",
+          "keyParam": "key:string",
+          "returns": "Promise<void>"
+        }
+      ]
+    },
+    {
+      "apiId": "quality.reverseExemptQuantity",
+      "domain": "quality",
+      "file": "src/quality/reverseExemptQuantity/quality.reverseExemptQuantity.handler.ts",
+      "methods": [
+        {
+          "iface": "ReverseExemptQuantityRepo",
+          "method": "findIdempotencyRecord",
+          "access": "read",
+          "entity": "idempotency",
+          "basis": "return-type",
+          "keyParam": "key:string",
+          "returns": "Promise<IdempotencyRecord|undefined>"
+        },
+        {
+          "iface": "ReverseExemptQuantityRepo",
+          "method": "saveIdempotencyRecord",
+          "access": "write",
+          "entity": "idempotency",
+          "basis": "param-type",
+          "keyParam": "record:IdempotencyRecord",
+          "returns": "Promise<void>"
+        },
+        {
+          "iface": "ReverseExemptQuantityRepo",
+          "method": "commitReversal",
+          "access": "write",
+          "entity": "commitReversalOutput",
+          "basis": "return-type",
+          "keyParam": "input:CommitReversalInput",
+          "returns": "Promise<CommitReversalOutput>"
+        }
+      ]
+    },
+    {
+      "apiId": "quality.samplePiece.dispose",
+      "domain": "quality",
+      "file": "src/quality/samplePiece/quality.samplePiece.dispose.handler.ts",
+      "methods": [
+        {
+          "iface": "DisposePieceStore",
+          "method": "getPieceControl",
+          "access": "read",
+          "entity": "pieceControl",
+          "basis": "return-type",
+          "keyParam": "pieceControlId:string",
+          "returns": "Promise<PieceControlRecord|undefined>"
+        },
+        {
+          "iface": "DisposePieceStore",
+          "method": "getCasObject",
+          "access": "read",
+          "entity": "casObject",
+          "basis": "return-type",
+          "keyParam": "objectId:string",
+          "returns": "Promise<CasObjectRecord|undefined>"
+        },
+        {
+          "iface": "DisposePieceStore",
+          "method": "findReceipt",
+          "access": "read",
+          "entity": "receipt",
+          "basis": "return-type",
+          "keyParam": "idempotencyKey:string",
+          "returns": "Promise<StoredReceipt|undefined>"
+        },
+        {
+          "iface": "DisposePieceStore",
+          "method": "commit",
+          "access": "write",
+          "entity": "disposeCommitUnit",
+          "basis": "param-type",
+          "keyParam": "unit:DisposeCommitUnit",
+          "returns": "Promise<void>"
+        },
+        {
+          "iface": "InMemoryDisposeStore",
+          "method": "listDisposals",
+          "access": "read",
+          "entity": "disposals",
+          "basis": "method-name",
+          "keyParam": "—",
+          "returns": "Promise<readonlyDisposalRecord[]>"
+        }
+      ]
+    },
+    {
+      "apiId": "quality.samplePiece.extendRetention",
+      "domain": "quality",
+      "file": "src/quality/samplePiece/quality.samplePiece.extendRetention.handler.ts",
+      "methods": [
+        {
+          "iface": "ExtensionRepo",
+          "method": "getIdempotencyRecord",
+          "access": "read",
+          "entity": "idempotency",
+          "basis": "return-type",
+          "keyParam": "idempotencyKey:string",
+          "returns": "Promise<IdempotencyRecord|undefined>"
+        },
+        {
+          "iface": "ExtensionRepo",
+          "method": "saveIdempotencyRecord",
+          "access": "write",
+          "entity": "idempotency",
+          "basis": "method-name",
+          "keyParam": "idempotencyKey:string",
+          "returns": "Promise<void>"
+        },
+        {
+          "iface": "ExtensionRepo",
+          "method": "getPieceControl",
+          "access": "read",
+          "entity": "pieceControl",
+          "basis": "return-type",
+          "keyParam": "id:string",
+          "returns": "Promise<PieceControlRecord|undefined>"
+        },
+        {
+          "iface": "ExtensionRepo",
+          "method": "casPieceControl",
+          "access": "write",
+          "entity": "pieceControl",
+          "basis": "return-type",
+          "keyParam": "id:string",
+          "returns": "Promise<PieceControlRecord|undefined>"
+        },
+        {
+          "iface": "ExtensionRepo",
+          "method": "getApprovalBinding",
+          "access": "read",
+          "entity": "approvalBinding",
+          "basis": "return-type",
+          "keyParam": "id:string",
+          "returns": "Promise<ApprovalBindingRecord|undefined>"
+        },
+        {
+          "iface": "ExtensionRepo",
+          "method": "casApprovalBinding",
+          "access": "write",
+          "entity": "approvalBinding",
+          "basis": "return-type",
+          "keyParam": "id:string",
+          "returns": "Promise<ApprovalBindingRecord|undefined>"
+        },
+        {
+          "iface": "ExtensionRepo",
+          "method": "getDependencySnapshot",
+          "access": "read",
+          "entity": "dependencySnapshot",
+          "basis": "return-type",
+          "keyParam": "id:string",
+          "returns": "Promise<DependencySnapshotRecord|undefined>"
+        }
+      ]
+    },
+    {
+      "apiId": "quality.samplingCollection.appendAmendment",
+      "domain": "quality",
+      "file": "src/quality/samplingCollection/quality.samplingCollection.appendAmendment.handler.ts",
+      "methods": [
+        {
+          "iface": "SamplingCollectionRepo",
+          "method": "findCollection",
+          "access": "read",
+          "entity": "collectionControl",
+          "basis": "return-type",
+          "keyParam": "collectionId:string",
+          "returns": "Promise<CollectionControlRecord|undefined>"
+        },
+        {
+          "iface": "SamplingCollectionRepo",
+          "method": "applyAmendment",
+          "access": "write",
+          "entity": "collectionControl",
+          "basis": "return-type",
+          "keyParam": "input:ApplyAmendmentInput",
+          "returns": "Promise<CollectionControlRecord>"
+        },
+        {
+          "iface": "SamplingCollectionRepo",
+          "method": "listAmendments",
+          "access": "read",
+          "entity": "collectionAmendment",
+          "basis": "return-type",
+          "keyParam": "collectionId:string",
+          "returns": "Promise<CollectionAmendmentRecord[]>"
+        },
+        {
+          "iface": "IdempotencyStore",
+          "method": "get",
+          "access": "read",
+          "entity": "idempotency",
+          "basis": "return-type",
+          "keyParam": "key:string",
+          "returns": "Promise<IdempotencyRecord|undefined>"
+        },
+        {
+          "iface": "IdempotencyStore",
+          "method": "put",
+          "access": "write",
+          "entity": "idempotency",
+          "basis": "iface-name",
+          "keyParam": "key:string",
+          "returns": "Promise<void>"
+        }
+      ]
+    },
+    {
+      "apiId": "rule.countVariance.createDraft",
+      "domain": "rule",
+      "file": "src/rule/countVariance/rule.countVariance.createDraft.handler.ts",
+      "methods": [
+        {
+          "iface": "CountVarianceRepo",
+          "method": "findDefinition",
+          "access": "read",
+          "entity": "ruleDefinition",
+          "basis": "return-type",
+          "keyParam": "id:string",
+          "returns": "Promise<RuleDefinitionRecord|undefined>"
+        },
+        {
+          "iface": "CountVarianceRepo",
+          "method": "findReceipt",
+          "access": "read",
+          "entity": "receipt",
+          "basis": "return-type",
+          "keyParam": "idempotencyKey:string",
+          "returns": "Promise<StoredReceipt|undefined>"
+        },
+        {
+          "iface": "CountVarianceRepo",
+          "method": "commit",
+          "access": "write",
+          "entity": "commitInput",
+          "basis": "param-type",
+          "keyParam": "input:CommitInput",
+          "returns": "Promise<void>"
+        },
+        {
+          "iface": "CountVarianceRepo",
+          "method": "saveReceipt",
+          "access": "write",
+          "entity": "receipt",
+          "basis": "param-type",
+          "keyParam": "receipt:StoredReceipt",
+          "returns": "Promise<void>"
+        }
+      ]
+    },
+    {
+      "apiId": "rule.credit.createDraft",
+      "domain": "rule",
+      "file": "src/rule/credit/rule.credit.createDraft.handler.ts",
+      "methods": [
+        {
+          "iface": "RuleCreditDraftRepository",
+          "method": "findCommand",
+          "access": "read",
+          "entity": "command",
+          "basis": "return-type",
+          "keyParam": "idempotencyKey:string",
+          "returns": "Promise<StoredCommandRecord|undefined>"
+        },
+        {
+          "iface": "RuleCreditDraftRepository",
+          "method": "saveCommand",
+          "access": "write",
+          "entity": "command",
+          "basis": "param-type",
+          "keyParam": "record:StoredCommandRecord",
+          "returns": "Promise<void>"
+        },
+        {
+          "iface": "RuleCreditDraftRepository",
+          "method": "readCommittedVersion",
+          "access": "read",
+          "entity": "committedVersion",
+          "basis": "method-name",
+          "keyParam": "ruleId:string",
+          "returns": "Promise<string|undefined>"
+        },
+        {
+          "iface": "RuleCreditDraftRepository",
+          "method": "commitRevision",
+          "access": "write",
+          "entity": "commitRevisionResult",
+          "basis": "return-type",
+          "keyParam": "input:CommitRevisionInput",
+          "returns": "Promise<CommitRevisionResult>"
+        }
+      ]
+    },
+    {
+      "apiId": "rule.energyMeter.createDraft",
+      "domain": "rule",
+      "file": "src/rule/energyMeter/rule.energyMeter.createDraft.handler.ts",
+      "methods": [
+        {
+          "iface": "EnergyMeterRuleRepo",
+          "method": "getIdempotencyRecord",
+          "access": "read",
+          "entity": "idempotency",
+          "basis": "return-type",
+          "keyParam": "idempotencyKey:string",
+          "returns": "Promise<IdempotencyRecord|undefined>"
+        },
+        {
+          "iface": "EnergyMeterRuleRepo",
+          "method": "putIdempotencyRecord",
+          "access": "write",
+          "entity": "idempotency",
+          "basis": "param-type",
+          "keyParam": "record:IdempotencyRecord",
+          "returns": "Promise<void>"
+        },
+        {
+          "iface": "EnergyMeterRuleRepo",
+          "method": "getControl",
+          "access": "read",
+          "entity": "ruleRevisionControl",
+          "basis": "return-type",
+          "keyParam": "parameterFamily:string",
+          "returns": "Promise<RuleRevisionControlRecord|undefined>"
+        },
+        {
+          "iface": "EnergyMeterRuleRepo",
+          "method": "putControl",
+          "access": "write",
+          "entity": "ruleRevisionControl",
+          "basis": "param-type",
+          "keyParam": "record:RuleRevisionControlRecord",
+          "returns": "Promise<void>"
+        },
+        {
+          "iface": "EnergyMeterRuleRepo",
+          "method": "getRevision",
+          "access": "read",
+          "entity": "businessRuleRevision",
+          "basis": "return-type",
+          "keyParam": "id:string",
+          "returns": "Promise<BusinessRuleRevisionRecord|undefined>"
+        },
+        {
+          "iface": "EnergyMeterRuleRepo",
+          "method": "putRevision",
+          "access": "write",
+          "entity": "businessRuleRevision",
+          "basis": "param-type",
+          "keyParam": "record:BusinessRuleRevisionRecord",
+          "returns": "Promise<void>"
+        }
+      ]
+    },
+    {
+      "apiId": "rule.interestCommission.createDraft",
+      "domain": "rule",
+      "file": "src/rule/interestCommission/rule.interestCommission.createDraft.handler.ts",
+      "methods": [
+        {
+          "iface": "CreateDraftRepo",
+          "method": "findDraftByIdempotencyKey",
+          "access": "read",
+          "entity": "draft",
+          "basis": "return-type",
+          "keyParam": "idempotencyKey:string",
+          "returns": "Promise<StoredDraft|undefined>"
+        },
+        {
+          "iface": "CreateDraftRepo",
+          "method": "getRuleControl",
+          "access": "read",
+          "entity": "ruleControl",
+          "basis": "return-type",
+          "keyParam": "ruleId:string",
+          "returns": "Promise<RuleControlRecord|undefined>"
+        },
+        {
+          "iface": "CreateDraftRepo",
+          "method": "commitDraft",
+          "access": "write",
+          "entity": "draft",
+          "basis": "param-type",
+          "keyParam": "record:StoredDraft",
+          "returns": "Promise<void>"
+        }
+      ]
+    },
+    {
+      "apiId": "rule.partitionCapacity.createDraft",
+      "domain": "rule",
+      "file": "src/rule/partitionCapacity/rule.partitionCapacity.createDraft.handler.ts",
+      "methods": [
+        {
+          "iface": "CreateDraftRepo",
+          "method": "getDefinition",
+          "access": "read",
+          "entity": "ruleDefinition",
+          "basis": "return-type",
+          "keyParam": "id:string",
+          "returns": "Promise<RuleDefinitionRecord|undefined>"
+        },
+        {
+          "iface": "CreateDraftRepo",
+          "method": "compareAndSwapVersion",
+          "access": "probe",
+          "entity": "?",
+          "basis": "unknown",
+          "keyParam": "id:string",
+          "returns": "Promise<boolean>"
+        },
+        {
+          "iface": "CreateDraftRepo",
+          "method": "getIdempotencyRecord",
+          "access": "read",
+          "entity": "idempotency",
+          "basis": "return-type",
+          "keyParam": "idempotencyKey:string",
+          "returns": "Promise<IdempotencyRecord|undefined>"
+        },
+        {
+          "iface": "CreateDraftRepo",
+          "method": "putIdempotencyRecord",
+          "access": "write",
+          "entity": "idempotency",
+          "basis": "param-type",
+          "keyParam": "record:IdempotencyRecord",
+          "returns": "Promise<void>"
+        }
+      ]
+    },
+    {
+      "apiId": "rule.profileAdoption.createDraft",
+      "domain": "rule",
+      "file": "src/rule/profileAdoption/rule.profileAdoption.createDraft.handler.ts",
+      "methods": [
+        {
+          "iface": "ProfileAdoptionDraftRepo",
+          "method": "findByIdempotencyKey",
+          "access": "read",
+          "entity": "profileAdoptionDraft",
+          "basis": "return-type",
+          "keyParam": "idempotencyKey:string",
+          "returns": "Promise<ProfileAdoptionDraftRecord|undefined>"
+        },
+        {
+          "iface": "ProfileAdoptionDraftRepo",
+          "method": "getDefinitionVersion",
+          "access": "read",
+          "entity": "definitionVersion",
+          "basis": "method-name",
+          "keyParam": "definitionId:string",
+          "returns": "Promise<string|undefined>"
+        },
+        {
+          "iface": "ProfileAdoptionDraftRepo",
+          "method": "commitDraft",
+          "access": "write",
+          "entity": "commitDraftInput",
+          "basis": "param-type",
+          "keyParam": "input:CommitDraftInput",
+          "returns": "Promise<void>"
+        }
+      ]
+    },
+    {
+      "apiId": "rule.retireFuture",
+      "domain": "rule",
+      "file": "src/rule/retireFuture/rule.retireFuture.handler.ts",
+      "methods": [
+        {
+          "iface": "RetireFutureRepo",
+          "method": "getIdempotency",
+          "access": "read",
+          "entity": "idempotency",
+          "basis": "return-type",
+          "keyParam": "key:string",
+          "returns": "Promise<StoredIdempotencyRecord|undefined>"
+        },
+        {
+          "iface": "RetireFutureRepo",
+          "method": "saveIdempotency",
+          "access": "write",
+          "entity": "idempotency",
+          "basis": "method-name",
+          "keyParam": "key:string",
+          "returns": "Promise<void>"
+        },
+        {
+          "iface": "RetireFutureRepo",
+          "method": "commitRetire",
+          "access": "write",
+          "entity": "commitResult",
+          "basis": "return-type",
+          "keyParam": "input:{readonlyruleRevision:CasRef;readonlyruleControl:CasRef}",
+          "returns": "Promise<CommitResult>"
+        }
+      ]
+    },
+    {
+      "apiId": "rule.sampling_sharing.createDraft",
+      "domain": "rule",
+      "file": "src/rule/sampling_sharing/rule.sampling_sharing.createDraft.handler.ts",
+      "methods": [
+        {
+          "iface": "DraftCommandRepo",
+          "method": "findReceipt",
+          "access": "read",
+          "entity": "receipt",
+          "basis": "return-type",
+          "keyParam": "idempotencyKey:string",
+          "returns": "Promise<StoredReceipt|undefined>"
+        },
+        {
+          "iface": "DraftCommandRepo",
+          "method": "saveReceipt",
+          "access": "write",
+          "entity": "receipt",
+          "basis": "param-type",
+          "keyParam": "record:StoredReceipt",
+          "returns": "Promise<void>"
+        },
+        {
+          "iface": "DraftCommandRepo",
+          "method": "getCurrentRuleVersion",
+          "access": "read",
+          "entity": "ruleVersion",
+          "basis": "method-name",
+          "keyParam": "ruleId:string",
+          "returns": "Promise<string|undefined>"
+        },
+        {
+          "iface": "DraftCommandRepo",
+          "method": "setRuleVersion",
+          "access": "write",
+          "entity": "ruleVersion",
+          "basis": "method-name",
+          "keyParam": "ruleId:string",
+          "returns": "Promise<void>"
+        }
+      ]
+    },
+    {
+      "apiId": "rule.scenarioSuite.createDraft",
+      "domain": "rule",
+      "file": "src/rule/scenarioSuite/rule.scenarioSuite.createDraft.handler.ts",
+      "methods": [
+        {
+          "iface": "DefinitionRepo",
+          "method": "get",
+          "access": "read",
+          "entity": "definition",
+          "basis": "return-type",
+          "keyParam": "id:string",
+          "returns": "Promise<DefinitionRecord|undefined>"
+        },
+        {
+          "iface": "DraftRepo",
+          "method": "findReceipt",
+          "access": "read",
+          "entity": "receipt",
+          "basis": "return-type",
+          "keyParam": "idempotencyKey:string",
+          "returns": "Promise<StoredReceipt|undefined>"
+        },
+        {
+          "iface": "DraftRepo",
+          "method": "saveReceipt",
+          "access": "write",
+          "entity": "receipt",
+          "basis": "method-name",
+          "keyParam": "idempotencyKey:string",
+          "returns": "Promise<void>"
+        },
+        {
+          "iface": "DraftRepo",
+          "method": "insertDraft",
+          "access": "write",
+          "entity": "draft",
+          "basis": "param-type",
+          "keyParam": "record:DraftRecord",
+          "returns": "Promise<void>"
+        },
+        {
+          "iface": "DraftRepo",
+          "method": "findDraft",
+          "access": "read",
+          "entity": "draft",
+          "basis": "return-type",
+          "keyParam": "draftId:string",
+          "returns": "Promise<DraftRecord|undefined>"
+        }
+      ]
+    },
+    {
+      "apiId": "rule.sharedAllocation.createDraft",
+      "domain": "rule",
+      "file": "src/rule/sharedAllocation/rule.sharedAllocation.createDraft.handler.ts",
+      "methods": [
+        {
+          "iface": "DraftStore",
+          "method": "findCommand",
+          "access": "read",
+          "entity": "draftCommand",
+          "basis": "return-type",
+          "keyParam": "idempotencyKey:string",
+          "returns": "Promise<DraftCommandRecord|undefined>"
+        },
+        {
+          "iface": "DraftStore",
+          "method": "saveCommand",
+          "access": "write",
+          "entity": "draftCommand",
+          "basis": "param-type",
+          "keyParam": "record:DraftCommandRecord",
+          "returns": "Promise<void>"
+        },
+        {
+          "iface": "DraftStore",
+          "method": "getControl",
+          "access": "read",
+          "entity": "control",
+          "basis": "return-type",
+          "keyParam": "definitionId:string",
+          "returns": "Promise<ControlRecord|undefined>"
+        },
+        {
+          "iface": "DraftStore",
+          "method": "saveControl",
+          "access": "write",
+          "entity": "control",
+          "basis": "param-type",
+          "keyParam": "record:ControlRecord",
+          "returns": "Promise<void>"
+        },
+        {
+          "iface": "DraftStore",
+          "method": "saveRuleRevision",
+          "access": "write",
+          "entity": "ruleRevision",
+          "basis": "param-type",
+          "keyParam": "record:RuleRevisionRecord",
+          "returns": "Promise<void>"
+        }
+      ]
+    },
+    {
+      "apiId": "rule.simulateDraft",
+      "domain": "rule",
+      "file": "src/rule/simulateDraft/rule.simulateDraft.handler.ts",
+      "methods": []
+    },
+    {
+      "apiId": "rule.submitDraft",
+      "domain": "rule",
+      "file": "src/rule/submitDraft/rule.submitDraft.handler.ts",
+      "methods": [
+        {
+          "iface": "SubmitDraftRepo",
+          "method": "getIdempotencyRecord",
+          "access": "read",
+          "entity": "idempotency",
+          "basis": "return-type",
+          "keyParam": "idempotencyKey:string",
+          "returns": "Promise<StoredIdempotencyRecord|null>"
+        },
+        {
+          "iface": "SubmitDraftRepo",
+          "method": "saveIdempotencyRecord",
+          "access": "write",
+          "entity": "idempotency",
+          "basis": "param-type",
+          "keyParam": "record:StoredIdempotencyRecord",
+          "returns": "Promise<void>"
+        },
+        {
+          "iface": "SubmitDraftRepo",
+          "method": "applySubmitDraft",
+          "access": "write",
+          "entity": "applySubmitDraftResult",
+          "basis": "return-type",
+          "keyParam": "command:ApplySubmitDraftCommand",
+          "returns": "Promise<ApplySubmitDraftResult>"
+        }
+      ]
+    },
+    {
+      "apiId": "simulation.profileRegistration.createDraft",
+      "domain": "simulation",
+      "file": "src/simulation/profileRegistration/simulation.profileRegistration.createDraft.handler.ts",
+      "methods": [
+        {
+          "iface": "DraftRepository",
+          "method": "findByIdempotencyKey",
+          "access": "read",
+          "entity": "draft",
+          "basis": "return-type",
+          "keyParam": "idempotencyKey:string",
+          "returns": "Promise<DraftRecord|undefined>"
+        },
+        {
+          "iface": "DraftRepository",
+          "method": "insertIfAbsent",
+          "access": "write",
+          "entity": "insertOutcome",
+          "basis": "return-type",
+          "keyParam": "record:DraftRecord",
+          "returns": "Promise<InsertOutcome>"
+        }
+      ]
+    },
+    {
+      "apiId": "supplier.agreement.createDraft",
+      "domain": "supplier",
+      "file": "src/supplier/agreement/supplier.agreement.createDraft.handler.ts",
+      "methods": [
+        {
+          "iface": "CreateDraftRepo",
+          "method": "getObjectVersion",
+          "access": "read",
+          "entity": "objectVersion",
+          "basis": "method-name",
+          "keyParam": "objectType:string",
+          "returns": "Promise<number|undefined>"
+        },
+        {
+          "iface": "CreateDraftRepo",
+          "method": "getReceipt",
+          "access": "read",
+          "entity": "receipt",
+          "basis": "return-type",
+          "keyParam": "idempotencyKey:string",
+          "returns": "Promise<ReceiptRecord|undefined>"
+        },
+        {
+          "iface": "CreateDraftRepo",
+          "method": "putReceipt",
+          "access": "write",
+          "entity": "receipt",
+          "basis": "param-type",
+          "keyParam": "record:ReceiptRecord",
+          "returns": "Promise<void>"
+        },
+        {
+          "iface": "CreateDraftRepo",
+          "method": "insertDraft",
+          "access": "write",
+          "entity": "draft",
+          "basis": "param-type",
+          "keyParam": "draft:DraftRecord",
+          "returns": "Promise<void>"
+        },
+        {
+          "iface": "CreateDraftRepo",
+          "method": "listDrafts",
+          "access": "read",
+          "entity": "drafts",
+          "basis": "method-name",
+          "keyParam": "—",
+          "returns": "Promise<readonlyDraftRecord[]>"
+        }
+      ]
+    },
+    {
+      "apiId": "transport.event.record",
+      "domain": "transport",
+      "file": "src/transport/event/transport.event.record.handler.ts",
+      "methods": [
+        {
+          "iface": "TransportEventRecordStore",
+          "method": "findByIdempotencyKey",
+          "access": "read",
+          "entity": "recordedTransportEvent",
+          "basis": "return-type",
+          "keyParam": "idempotencyKey:string",
+          "returns": "Promise<RecordedTransportEvent|undefined>"
+        },
+        {
+          "iface": "TransportEventRecordStore",
+          "method": "findBySourceKey",
+          "access": "read",
+          "entity": "recordedTransportEvent",
+          "basis": "return-type",
+          "keyParam": "sourceNamespace:string",
+          "returns": "Promise<RecordedTransportEvent|undefined>"
+        },
+        {
+          "iface": "TransportEventRecordStore",
+          "method": "save",
+          "access": "write",
+          "entity": "recordedTransportEvent",
+          "basis": "param-type",
+          "keyParam": "record:RecordedTransportEvent",
+          "returns": "Promise<void>"
+        }
+      ]
+    },
+    {
+      "apiId": "transport.route.createDraft",
+      "domain": "transport",
+      "file": "src/transport/route/transport.route.createDraft.handler.ts",
+      "methods": [
+        {
+          "iface": "CreateDraftRepository",
+          "method": "findByIdempotencyKey",
+          "access": "read",
+          "entity": "idempotency",
+          "basis": "return-type",
+          "keyParam": "idempotencyKey:string",
+          "returns": "Promise<IdempotencyRecord|undefined>"
+        },
+        {
+          "iface": "CreateDraftRepository",
+          "method": "save",
+          "access": "write",
+          "entity": "?",
+          "basis": "unknown",
+          "keyParam": "idempotencyKey:string",
+          "returns": "Promise<void>"
+        }
+      ]
+    }
+  ]
+}

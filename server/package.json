@@ -8,7 +8,8 @@
     "build": "tsc -p .",
     "test": "vitest run",
     "audit:sync": "tsx scripts/audit-sync-repos.ts --gate",
-    "check:protocol": "tsx scripts/check-pg-repo-protocol.ts"
+    "check:protocol": "tsx scripts/check-pg-repo-protocol.ts",
+    "entity:kinds": "tsx scripts/gen-entity-kind-map.ts && tsx scripts/gen-entity-kinds.ts"
   },
   "devDependencies": {
     "@types/node": "^22.9.0",
