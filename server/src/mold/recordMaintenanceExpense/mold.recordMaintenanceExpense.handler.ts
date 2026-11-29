@@ -125,10 +125,10 @@ export interface StoredReceipt {
 }
 
 export interface MoldExpenseRepo {
-  getMaintenance(id: string): MaintenanceRecord | undefined;
-  saveMaintenance(record: MaintenanceRecord): void;
-  getReceipt(idempotencyKey: string): StoredReceipt | undefined;
-  saveReceipt(idempotencyKey: string, stored: StoredReceipt): void;
+  getMaintenance(id: string): Promise<MaintenanceRecord | undefined>;
+  saveMaintenance(record: MaintenanceRecord): Promise<void>;
+  getReceipt(idempotencyKey: string): Promise<StoredReceipt | undefined>;
+  saveReceipt(idempotencyKey: string, stored: StoredReceipt): Promise<void>;
 }
 
 export interface InMemoryRepoOptions {
@@ -146,17 +146,17 @@ export function createInMemoryRepo(options: InMemoryRepoOptions = {}): MoldExpen
   }
   const receipts = new Map<string, StoredReceipt>();
   return {
-    getMaintenance(id: string): MaintenanceRecord | undefined {
+    async getMaintenance(id: string): Promise<MaintenanceRecord | undefined> {
       const record = maintenances.get(id);
       return record === undefined ? undefined : cloneRecord(record);
     },
-    saveMaintenance(record: MaintenanceRecord): void {
+    async saveMaintenance(record: MaintenanceRecord): Promise<void> {
       maintenances.set(record.id, cloneRecord(record));
     },
-    getReceipt(idempotencyKey: string): StoredReceipt | undefined {
+    async getReceipt(idempotencyKey: string): Promise<StoredReceipt | undefined> {
       return receipts.get(idempotencyKey);
     },
-    saveReceipt(idempotencyKey: string, stored: StoredReceipt): void {
+    async saveReceipt(idempotencyKey: string, stored: StoredReceipt): Promise<void> {
       receipts.set(idempotencyKey, stored);
     },
   };
@@ -466,10 +466,10 @@ export interface HandlerDeps {
   generateId?: () => string;
 }
 
-export function recordMaintenanceExpense(
+export async function recordMaintenanceExpense(
   raw: unknown,
   deps: HandlerDeps,
-): Result<RecordMaintenanceExpenseResponse> {
+): Promise<Result<RecordMaintenanceExpenseResponse>> {
   const validated = validateRequest(raw);
   if (!validated.ok) {
     return validated;
@@ -477,7 +477,7 @@ export function recordMaintenanceExpense(
   const request = validated.value;
   const requestDigest = requestDigestOf(request);
 
-  const stored = deps.repo.getReceipt(request.idempotencyKey);
+  const stored = await deps.repo.getReceipt(request.idempotencyKey);
   if (stored !== undefined) {
     if (stored.requestDigest !== requestDigest) {
       return {
@@ -493,7 +493,7 @@ export function recordMaintenanceExpense(
   }
 
   const payload = request.payload;
-  const current = deps.repo.getMaintenance(payload.maintenance.id);
+  const current = await deps.repo.getMaintenance(payload.maintenance.id);
   if (current === undefined) {
     return {
       ok: false,
@@ -537,7 +537,7 @@ export function recordMaintenanceExpense(
     stateSourceArchive: { ...payload.sourceArchive },
   };
 
-  deps.repo.saveMaintenance({
+  await deps.repo.saveMaintenance({
     id: current.id,
     version: nextVersion,
     legalEntityId: snapshot.legalEntityId,
@@ -569,7 +569,7 @@ export function recordMaintenanceExpense(
     result,
   };
 
-  deps.repo.saveReceipt(request.idempotencyKey, { requestDigest, response });
+  await deps.repo.saveReceipt(request.idempotencyKey, { requestDigest, response });
 
   return { ok: true, value: response };
 }

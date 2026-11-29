@@ -261,8 +261,8 @@ export interface IdempotencyRecord {
 }
 
 export interface CreateDraftRepository {
-  findByIdempotencyKey(idempotencyKey: string): IdempotencyRecord | undefined;
-  save(idempotencyKey: string, record: IdempotencyRecord): void;
+  findByIdempotencyKey(idempotencyKey: string): Promise<IdempotencyRecord | undefined>;
+  save(idempotencyKey: string, record: IdempotencyRecord): Promise<void>;
 }
 
 function cloneResponse(response: CreateDraftResponse): CreateDraftResponse {
@@ -272,7 +272,7 @@ function cloneResponse(response: CreateDraftResponse): CreateDraftResponse {
 export class InMemoryCreateDraftRepository implements CreateDraftRepository {
   private readonly records = new Map<string, IdempotencyRecord>();
 
-  public findByIdempotencyKey(idempotencyKey: string): IdempotencyRecord | undefined {
+  public async findByIdempotencyKey(idempotencyKey: string): Promise<IdempotencyRecord | undefined> {
     const record = this.records.get(idempotencyKey);
     if (record === undefined) {
       return undefined;
@@ -283,7 +283,7 @@ export class InMemoryCreateDraftRepository implements CreateDraftRepository {
     };
   }
 
-  public save(idempotencyKey: string, record: IdempotencyRecord): void {
+  public async save(idempotencyKey: string, record: IdempotencyRecord): Promise<void> {
     this.records.set(idempotencyKey, {
       fingerprint: record.fingerprint,
       response: cloneResponse(record.response),
@@ -301,7 +301,7 @@ export class TransportRouteCreateDraftHandler {
   public async handle(input: unknown): Promise<CreateDraftResponse> {
     const request = parseCreateDraftRequest(input);
     const fingerprint = createFingerprint(request);
-    const existing = this.repository.findByIdempotencyKey(request.idempotencyKey);
+    const existing = await this.repository.findByIdempotencyKey(request.idempotencyKey);
 
     if (existing !== undefined) {
       if (existing.fingerprint !== fingerprint) {
@@ -331,7 +331,7 @@ export class TransportRouteCreateDraftHandler {
       },
     };
 
-    this.repository.save(request.idempotencyKey, { fingerprint, response });
+    await this.repository.save(request.idempotencyKey, { fingerprint, response });
     return cloneResponse(response);
   }
 }

@@ -1,18 +1,18 @@
 {
   "generated_by": "scripts/audit-sync-repos.ts",
-  "generated_at": "2026-11-29T07:09:12.236Z",
+  "generated_at": "2026-11-29T07:13:47.793Z",
   "scope": {
     "apis": 43,
     "missing": []
   },
   "summary": {
-    "apis_with_sync": 17,
-    "apis_clean": 26,
-    "sync_methods": 80,
-    "unawaited_calls": 86,
-    "tsc_blind_calls": 27,
+    "apis_with_sync": 14,
+    "apis_clean": 29,
+    "sync_methods": 71,
+    "unawaited_calls": 77,
+    "tsc_blind_calls": 23,
     "dangerous_cond_sites": 2,
-    "generic_dirty": 7,
+    "generic_dirty": 4,
     "custom_dirty": 10
   },
   "apis": [
@@ -342,51 +342,10 @@
       "interfaces": [
         "MoldExpenseRepo"
       ],
-      "syncMethods": [
-        {
-          "iface": "MoldExpenseRepo",
-          "method": "getMaintenance",
-          "returns": "MaintenanceRecord|undefined",
-          "tscBlind": false,
-          "calls": 1,
-          "awaited": 0,
-          "unawaited": 1,
-          "dangerousLines": []
-        },
-        {
-          "iface": "MoldExpenseRepo",
-          "method": "saveMaintenance",
-          "returns": "void",
-          "tscBlind": true,
-          "calls": 1,
-          "awaited": 0,
-          "unawaited": 1,
-          "dangerousLines": []
-        },
-        {
-          "iface": "MoldExpenseRepo",
-          "method": "getReceipt",
-          "returns": "StoredReceipt|undefined",
-          "tscBlind": false,
-          "calls": 1,
-          "awaited": 0,
-          "unawaited": 1,
-          "dangerousLines": []
-        },
-        {
-          "iface": "MoldExpenseRepo",
-          "method": "saveReceipt",
-          "returns": "void",
-          "tscBlind": true,
-          "calls": 1,
-          "awaited": 0,
-          "unawaited": 1,
-          "dangerousLines": []
-        }
-      ],
-      "asyncMethods": 0,
-      "unawaitedTotal": 4,
-      "blindTotal": 2
+      "syncMethods": [],
+      "asyncMethods": 4,
+      "unawaitedTotal": 0,
+      "blindTotal": 0
     },
     {
       "apiId": "mold.restoreQualified",
@@ -1284,41 +1243,10 @@
       "interfaces": [
         "TransportEventRecordStore"
       ],
-      "syncMethods": [
-        {
-          "iface": "TransportEventRecordStore",
-          "method": "findByIdempotencyKey",
-          "returns": "RecordedTransportEvent|undefined",
-          "tscBlind": false,
-          "calls": 1,
-          "awaited": 0,
-          "unawaited": 1,
-          "dangerousLines": []
-        },
-        {
-          "iface": "TransportEventRecordStore",
-          "method": "findBySourceKey",
-          "returns": "RecordedTransportEvent|undefined",
-          "tscBlind": false,
-          "calls": 1,
-          "awaited": 0,
-          "unawaited": 1,
-          "dangerousLines": []
-        },
-        {
-          "iface": "TransportEventRecordStore",
-          "method": "save",
-          "returns": "void",
-          "tscBlind": true,
-          "calls": 1,
-          "awaited": 0,
-          "unawaited": 1,
-          "dangerousLines": []
-        }
-      ],
-      "asyncMethods": 0,
-      "unawaitedTotal": 3,
-      "blindTotal": 1
+      "syncMethods": [],
+      "asyncMethods": 3,
+      "unawaitedTotal": 0,
+      "blindTotal": 0
     },
     {
       "apiId": "transport.route.createDraft",
@@ -1327,31 +1255,10 @@
       "interfaces": [
         "CreateDraftRepository"
       ],
-      "syncMethods": [
-        {
-          "iface": "CreateDraftRepository",
-          "method": "findByIdempotencyKey",
-          "returns": "IdempotencyRecord|undefined",
-          "tscBlind": false,
-          "calls": 1,
-          "awaited": 0,
-          "unawaited": 1,
-          "dangerousLines": []
-        },
-        {
-          "iface": "CreateDraftRepository",
-          "method": "save",
-          "returns": "void",
-          "tscBlind": true,
-          "calls": 1,
-          "awaited": 0,
-          "unawaited": 1,
-          "dangerousLines": []
-        }
-      ],
-      "asyncMethods": 0,
-      "unawaitedTotal": 2,
-      "blindTotal": 1
+      "syncMethods": [],
+      "asyncMethods": 2,
+      "unawaitedTotal": 0,
+      "blindTotal": 0
     }
   ]
 }

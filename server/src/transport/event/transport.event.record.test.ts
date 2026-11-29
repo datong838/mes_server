@@ -105,7 +105,7 @@ describe('transport.event.record — 正常路径', () => {
     expect(response.result.eventLineMappings[1]?.sourceLineKey).toBe('L2');
     expect(isUuid(response.result.eventLineMappings[0]?.eventLineId ?? '')).toBe(true);
 
-    const stored = store.findByIdempotencyKey('idem-0001');
+    const stored = await store.findByIdempotencyKey('idem-0001');
     expect(stored?.response.receiptId).toBe(response.receiptId);
     expect(stored?.response.result.eventId).toBe(response.result.eventId);
   });
@@ -189,7 +189,7 @@ describe('transport.event.record — 幂等与重复提交', () => {
     expect(second.receiptId).toBe(first.receiptId);
     expect(second.result.eventId).toBe(first.result.eventId);
     expect(second.result.eventLineMappings).toEqual(first.result.eventLineMappings);
-    expect(store.findByIdempotencyKey('idem-0001')?.response.receiptId).toBe(first.receiptId);
+    expect((await store.findByIdempotencyKey('idem-0001'))?.response.receiptId).toBe(first.receiptId);
   });
 
   it('同一 idempotencyKey 携带不同载荷时返回 IDEMPOTENCY_KEY_CONFLICT', async () => {

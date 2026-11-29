@@ -502,9 +502,9 @@ export interface RecordedTransportEvent {
 }
 
 export interface TransportEventRecordStore {
-  findByIdempotencyKey(idempotencyKey: string): RecordedTransportEvent | undefined;
-  findBySourceKey(sourceNamespace: string, sourceEventKey: string): RecordedTransportEvent | undefined;
-  save(record: RecordedTransportEvent): void;
+  findByIdempotencyKey(idempotencyKey: string): Promise<RecordedTransportEvent | undefined>;
+  findBySourceKey(sourceNamespace: string, sourceEventKey: string): Promise<RecordedTransportEvent | undefined>;
+  save(record: RecordedTransportEvent): Promise<void>;
 }
 
 function sourceKeyIndex(sourceNamespace: string, sourceEventKey: string): string {
@@ -515,13 +515,13 @@ export function createInMemoryTransportEventRecordStore(): TransportEventRecordS
   const byIdempotencyKey = new Map<string, RecordedTransportEvent>();
   const bySourceKey = new Map<string, RecordedTransportEvent>();
   return {
-    findByIdempotencyKey(idempotencyKey: string): RecordedTransportEvent | undefined {
+    async findByIdempotencyKey(idempotencyKey: string): Promise<RecordedTransportEvent | undefined> {
       return byIdempotencyKey.get(idempotencyKey);
     },
-    findBySourceKey(sourceNamespace: string, sourceEventKey: string): RecordedTransportEvent | undefined {
+    async findBySourceKey(sourceNamespace: string, sourceEventKey: string): Promise<RecordedTransportEvent | undefined> {
       return bySourceKey.get(sourceKeyIndex(sourceNamespace, sourceEventKey));
     },
-    save(record: RecordedTransportEvent): void {
+    async save(record: RecordedTransportEvent): Promise<void> {
       byIdempotencyKey.set(record.idempotencyKey, record);
       bySourceKey.set(sourceKeyIndex(record.sourceNamespace, record.sourceEventKey), record);
     },
@@ -594,7 +594,7 @@ export class TransportEventRecordHandler {
 
     // 2) 幂等：同 key 同载荷 → 原样回放（契约 replayed 恒为 false，回放返回原始回执）
     const fingerprint = stableStringify(request);
-    const existing = this.deps.store.findByIdempotencyKey(request.idempotencyKey);
+    const existing = await this.deps.store.findByIdempotencyKey(request.idempotencyKey);
     if (existing !== undefined) {
       if (existing.fingerprint !== fingerprint) {
         throw new TransportEventRecordError(
@@ -608,7 +608,7 @@ export class TransportEventRecordHandler {
     }
 
     // 3) 源事件去重（同一命名空间 + 源事件键只能登记一次）
-    const duplicateSource = this.deps.store.findBySourceKey(
+    const duplicateSource = await this.deps.store.findBySourceKey(
       request.sourceNamespace,
       request.sourceEventKey,
     );
@@ -644,7 +644,7 @@ export class TransportEventRecordHandler {
       },
     };
 
-    this.deps.store.save({
+    await this.deps.store.save({
       idempotencyKey: request.idempotencyKey,
       sourceNamespace: request.sourceNamespace,
       sourceEventKey: request.sourceEventKey,

@@ -74,9 +74,9 @@ function makeDeps(records: readonly MaintenanceRecord[] = [seedMaintenance()]) {
 }
 
 describe('mold.recordMaintenanceExpense', () => {
-  it('records an estimated cost basis and returns the completed receipt', () => {
+  it('records an estimated cost basis and returns the completed receipt', async () => {
     const deps = makeDeps();
-    const result = recordMaintenanceExpense(baseRequest(), deps);
+    const result = await recordMaintenanceExpense(baseRequest(), deps);
 
     expect(result.ok).toBe(true);
     if (!result.ok) return;
@@ -102,13 +102,13 @@ describe('mold.recordMaintenanceExpense', () => {
     expect(response.result.maintenance.costCurrencyCode).toBe('CNY');
     expect(response.result.maintenance.legalEntityId).toBe(LEGAL_ENTITY_ID);
 
-    const stored = deps.repo.getMaintenance(MAINTENANCE_ID);
+    const stored = await deps.repo.getMaintenance(MAINTENANCE_ID);
     expect(stored?.version).toBe(4n);
     expect(stored?.costBasis).toBe('estimated');
     expect(stored?.costAmount).toBe('1234.5000');
   });
 
-  it('accepts an unknown basis with null legal entity and null currency', () => {
+  it('accepts an unknown basis with null legal entity and null currency', async () => {
     const deps = makeDeps();
     const request = baseRequest({
       idempotencyKey: 'idem-unknown',
@@ -123,7 +123,7 @@ describe('mold.recordMaintenanceExpense', () => {
       },
     });
 
-    const result = recordMaintenanceExpense(request, deps);
+    const result = await recordMaintenanceExpense(request, deps);
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.value.result.maintenance.costBasis).toBe('unknown');
@@ -131,7 +131,7 @@ describe('mold.recordMaintenanceExpense', () => {
     expect(result.value.result.maintenance.legalEntityId).toBeNull();
   });
 
-  it('rejects invalid parameters with INVALID_REQUEST and issue details', () => {
+  it('rejects invalid parameters with INVALID_REQUEST and issue details', async () => {
     const deps = makeDeps();
     const broken = {
       ...baseRequest(),
@@ -140,17 +140,17 @@ describe('mold.recordMaintenanceExpense', () => {
       approvalRef: 'not-a-uuid',
     };
 
-    const result = recordMaintenanceExpense(broken, deps);
+    const result = await recordMaintenanceExpense(broken, deps);
     expect(result.ok).toBe(false);
     if (result.ok) return;
     expect(result.error.code).toBe('INVALID_REQUEST');
     const issues = result.error.details?.['issues'] as string[] | undefined;
     expect(Array.isArray(issues)).toBe(true);
     expect((issues ?? []).length).toBeGreaterThanOrEqual(3);
-    expect(deps.repo.getMaintenance(MAINTENANCE_ID)?.version).toBe(3n);
+    expect((await deps.repo.getMaintenance(MAINTENANCE_ID))?.version).toBe(3n);
   });
 
-  it('rejects a monetary basis without legal entity or currency', () => {
+  it('rejects a monetary basis without legal entity or currency', async () => {
     const deps = makeDeps();
     const request = baseRequest({
       payload: {
@@ -164,19 +164,19 @@ describe('mold.recordMaintenanceExpense', () => {
       },
     });
 
-    const result = recordMaintenanceExpense(request, deps);
+    const result = await recordMaintenanceExpense(request, deps);
     expect(result.ok).toBe(false);
     if (result.ok) return;
     expect(result.error.code).toBe('INVALID_REQUEST');
     expect((result.error.details?.['issues'] as string[]).length).toBeGreaterThan(0);
   });
 
-  it('replays a duplicated submission without mutating the aggregate twice', () => {
+  it('replays a duplicated submission without mutating the aggregate twice', async () => {
     const deps = makeDeps();
     const request = baseRequest();
 
-    const first = recordMaintenanceExpense(request, deps);
-    const second = recordMaintenanceExpense(request, deps);
+    const first = await recordMaintenanceExpense(request, deps);
+    const second = await recordMaintenanceExpense(request, deps);
 
     expect(first.ok).toBe(true);
     expect(second.ok).toBe(true);
@@ -185,14 +185,14 @@ describe('mold.recordMaintenanceExpense', () => {
     expect(second.value.receipt.receiptId).toBe(first.value.receipt.receiptId);
     expect(second.value.receipt.requestDigest).toBe(first.value.receipt.requestDigest);
     expect(second.value.result.maintenance.maintenanceVersion).toBe('4');
-    expect(deps.repo.getMaintenance(MAINTENANCE_ID)?.version).toBe(4n);
+    expect((await deps.repo.getMaintenance(MAINTENANCE_ID))?.version).toBe(4n);
   });
 
-  it('rejects the same idempotency key with a different payload', () => {
+  it('rejects the same idempotency key with a different payload', async () => {
     const deps = makeDeps();
-    expect(recordMaintenanceExpense(baseRequest(), deps).ok).toBe(true);
+    expect((await recordMaintenanceExpense(baseRequest(), deps)).ok).toBe(true);
 
-    const conflicting = recordMaintenanceExpense(
+    const conflicting = await recordMaintenanceExpense(
       baseRequest({ reason: 'a different reason for the same key' }),
       deps,
     );
@@ -200,21 +200,21 @@ describe('mold.recordMaintenanceExpense', () => {
     expect(conflicting.ok).toBe(false);
     if (conflicting.ok) return;
     expect(conflicting.error.code).toBe('IDEMPOTENCY_CONFLICT');
-    expect(deps.repo.getMaintenance(MAINTENANCE_ID)?.version).toBe(4n);
+    expect((await deps.repo.getMaintenance(MAINTENANCE_ID))?.version).toBe(4n);
   });
 
-  it('rejects a stale expectedVersion with VERSION_CONFLICT', () => {
+  it('rejects a stale expectedVersion with VERSION_CONFLICT', async () => {
     const deps = makeDeps([seedMaintenance({ version: 7n })]);
-    const result = recordMaintenanceExpense(baseRequest(), deps);
+    const result = await recordMaintenanceExpense(baseRequest(), deps);
 
     expect(result.ok).toBe(false);
     if (result.ok) return;
     expect(result.error.code).toBe('VERSION_CONFLICT');
     expect(result.error.details?.['actualVersion']).toBe('7');
-    expect(deps.repo.getMaintenance(MAINTENANCE_ID)?.version).toBe(7n);
+    expect((await deps.repo.getMaintenance(MAINTENANCE_ID))?.version).toBe(7n);
   });
 
-  it('reports MAINTENANCE_NOT_FOUND for an unknown maintenance id', () => {
+  it('reports MAINTENANCE_NOT_FOUND for an unknown maintenance id', async () => {
     const deps = makeDeps();
     const request = baseRequest({
       payload: {
@@ -227,7 +227,7 @@ describe('mold.recordMaintenanceExpense', () => {
       },
     });
 
-    const result = recordMaintenanceExpense(request, deps);
+    const result = await recordMaintenanceExpense(request, deps);
     expect(result.ok).toBe(false);
     if (result.ok) return;
     expect(result.error.code).toBe('MAINTENANCE_NOT_FOUND');
