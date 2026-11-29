@@ -1,0 +1,1445 @@
+{
+  "note": "M2 REST 登记表（自动生成，勿手改）。全部 NOT_MAPPED/NO_CONTRACT，可打 0 条；M4 做语义映射。",
+  "generated_by": "scripts/gen-rest-map.ts",
+  "total": 239,
+  "by_status": {
+    "NO_CONTRACT": 172,
+    "NOT_MAPPED_REST": 67
+  },
+  "entries": [
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "actual-observation",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "admin/task-routes",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "admin/task-routes/r1",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "aluminium-exposure",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "bank-account",
+      "apiId": null,
+      "status": "NOT_MAPPED_REST"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "bill",
+      "apiId": null,
+      "status": "NOT_MAPPED_REST"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "complaint-measures",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "controlled-outputs",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "conversations",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "conversations/",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "conversations/c-1/messages",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "cost/calculate",
+      "apiId": null,
+      "status": "NOT_MAPPED_REST"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "customer-credit",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "customer-credit/review",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "customer-engineering",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "customer-engineering/list",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "customer-quotes",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "cutting-plans/preview",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "d/page/receiving",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "d/page/receiving/list",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "d/page/sales",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "delivery/risk-drafts",
+      "apiId": null,
+      "status": "NOT_MAPPED_REST"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "delivery/supplier-followup",
+      "apiId": null,
+      "status": "NOT_MAPPED_REST"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "delivery/supplier-followup/po-1/followup",
+      "apiId": null,
+      "status": "NOT_MAPPED_REST"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "demand-conversion/convert",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "demand-conversion/list",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "demand/authorize",
+      "apiId": null,
+      "status": "NOT_MAPPED_REST"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "device-sync/queue",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "device-sync/submit",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "dispatch-commitments",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "drafts/",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "drafts/d-1001",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "drafts/handoff",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "endpoints",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "endpoints/refresh",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "energy-sharing",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "energy/usage-drafts",
+      "apiId": null,
+      "status": "NOT_MAPPED_REST"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "energy/usage-drafts/",
+      "apiId": null,
+      "status": "NOT_MAPPED_REST"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "engineering/bom",
+      "apiId": null,
+      "status": "NOT_MAPPED_REST"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "equipment/fault-draft",
+      "apiId": null,
+      "status": "NOT_MAPPED_REST"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "equipment/fault-journey",
+      "apiId": null,
+      "status": "NOT_MAPPED_REST"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "exposure",
+      "apiId": null,
+      "status": "NOT_MAPPED_REST"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "factories",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "factories/review",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "finance",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "freight-handoff",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "improvement-cases",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "improvement-progress",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "incoming-handoff",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "inspection/measurement-records",
+      "apiId": null,
+      "status": "NOT_MAPPED_REST"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "inspection/measurement-records/",
+      "apiId": null,
+      "status": "NOT_MAPPED_REST"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "inspection/measurement-records/rec-1/review",
+      "apiId": null,
+      "status": "NOT_MAPPED_REST"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "inspection/measurement-records/x",
+      "apiId": null,
+      "status": "NOT_MAPPED_REST"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "inspection/pending",
+      "apiId": null,
+      "status": "NOT_MAPPED_REST"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "inspection/sampling",
+      "apiId": null,
+      "status": "NOT_MAPPED_REST"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "inventory/movements",
+      "apiId": null,
+      "status": "NOT_MAPPED_REST"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "invoice-match",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "job-system",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "labor-entry/create",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "labor-entry/list",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "labor-quota",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "material-stats",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "material-substitution",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "meter-readings",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "mobile-cash-handoff",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "mobile/approvals",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "mobile/approvals/action",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "mold-custody",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "mold-retirement",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "mold/handoff/accept",
+      "apiId": null,
+      "status": "NOT_MAPPED_REST"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "mold/handoff/detail",
+      "apiId": null,
+      "status": "NOT_MAPPED_REST"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "mold/handoff/list",
+      "apiId": null,
+      "status": "NOT_MAPPED_REST"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "mold/identity",
+      "apiId": null,
+      "status": "NOT_MAPPED_REST"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "mold/life",
+      "apiId": null,
+      "status": "NOT_MAPPED_REST"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "mold/trial/page",
+      "apiId": null,
+      "status": "NOT_MAPPED_REST"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "nonconforming-disposition-drafts",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "offline-queue",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "opening-balance",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "orders/",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "orders/order-1/walkthrough",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "orders/order-1/walkthrough/steps/step-1/visit",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "output/create",
+      "apiId": null,
+      "status": "NOT_MAPPED_REST"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "output/jobs",
+      "apiId": null,
+      "status": "NOT_MAPPED_REST"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "page/aluminium",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "page/aux-material",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "page/collaboration",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "page/collaboration/tasks",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "page/configuration",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "page/correction",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "page/correction-journey",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "page/cost",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "page/cross",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "page/customer",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "page/delivery",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "page/design",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "page/design-states",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "page/employee",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "page/energy",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "page/engineering",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "page/equipment",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "page/futures",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "page/import",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "page/improvement-journey",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "page/improvement-journey/follow-up",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "page/interface-states",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "page/inventory",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "page/location",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "page/material-consumption",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "page/mobile",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "page/operation",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "page/order",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "page/output",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "page/people",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "page/people-task-route",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "page/period",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "page/personnel",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "page/planning",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "page/planning-readiness",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "page/price",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "page/process",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "page/product",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "page/product-flow-balance",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "page/production",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "page/quality",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "page/quick-stats",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "page/quote/detail",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "page/report",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "page/resource-load",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "page/role",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "page/rule",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "page/sales",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "page/scheduling-conflicts",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "page/scheduling-conflicts/c-1/retry",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "page/session-preview",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "page/session-preview/advance",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "page/settlement-source",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "page/shared",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "page/shared/tasks",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "page/shared/tasks/t1/restore",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "page/shift",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "page/shop",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "page/subcontract",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "page/task",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "page/task-preparation",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "page/terminal",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "page/terminal-version",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "page/theoretical",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "page/unstarted",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "page/warehouse",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "page/wiki-drafts/",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "page/wiki-drafts/draft-1",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "page/work",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "payable/import",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "payroll-checks",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "payroll/variance",
+      "apiId": null,
+      "status": "NOT_MAPPED_REST"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "people",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "planning/comparison",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "production-executions",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "production-remainder",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "production/allocations",
+      "apiId": null,
+      "status": "NOT_MAPPED_REST"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "production/demands",
+      "apiId": null,
+      "status": "NOT_MAPPED_REST"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "production/shortage-review",
+      "apiId": null,
+      "status": "NOT_MAPPED_REST"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "production/shortage-review/",
+      "apiId": null,
+      "status": "NOT_MAPPED_REST"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "production/shortage-review/x/ack",
+      "apiId": null,
+      "status": "NOT_MAPPED_REST"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "production/task/page",
+      "apiId": null,
+      "status": "NOT_MAPPED_REST"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "production/task/report",
+      "apiId": null,
+      "status": "NOT_MAPPED_REST"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "purchase-task-route",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "purchase/adopt",
+      "apiId": null,
+      "status": "NOT_MAPPED_REST"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "purchase/arrival-difference",
+      "apiId": null,
+      "status": "NOT_MAPPED_REST"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "purchase/arrival-difference/resolve",
+      "apiId": null,
+      "status": "NOT_MAPPED_REST"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "purchase/delay/handoff",
+      "apiId": null,
+      "status": "NOT_MAPPED_REST"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "purchase/delay/list",
+      "apiId": null,
+      "status": "NOT_MAPPED_REST"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "purchase/demand/allocate",
+      "apiId": null,
+      "status": "NOT_MAPPED_REST"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "purchase/demand/pending",
+      "apiId": null,
+      "status": "NOT_MAPPED_REST"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "purchase/orders/",
+      "apiId": null,
+      "status": "NOT_MAPPED_REST"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "purchase/orders/review",
+      "apiId": null,
+      "status": "NOT_MAPPED_REST"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "purchase/revision",
+      "apiId": null,
+      "status": "NOT_MAPPED_REST"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "purchase/rule/simulate",
+      "apiId": null,
+      "status": "NOT_MAPPED_REST"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "quality/exception-followup",
+      "apiId": null,
+      "status": "NOT_MAPPED_REST"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "quality/exception-followup/",
+      "apiId": null,
+      "status": "NOT_MAPPED_REST"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "quality/exemption/scope",
+      "apiId": null,
+      "status": "NOT_MAPPED_REST"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "quotation",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "quotation/submit",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "quotation/tax-comparison",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "quote/adoption",
+      "apiId": null,
+      "status": "NOT_MAPPED_REST"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "report-templates",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "review-stage/browse",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "review/business-browse",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "review/decision",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "review/items",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "schedule/candidate-compare",
+      "apiId": null,
+      "status": "NOT_MAPPED_REST"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "schedule/candidates",
+      "apiId": null,
+      "status": "NOT_MAPPED_REST"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "schedule/candidates/action",
+      "apiId": null,
+      "status": "NOT_MAPPED_REST"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "shift-handoff",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "shop-floor/tasks",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "shop-material-pick-drafts",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "shop-material-pick-drafts/",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "shop-material-pick-drafts/draft-001",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "shop-material-pick-drafts/submit",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "shop-observations",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "shop-observations/obs-1",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "spec-entry",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "spot-balance",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "stocktake-variance",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "subcontract/difference",
+      "apiId": null,
+      "status": "NOT_MAPPED_REST"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "subcontract/direct",
+      "apiId": null,
+      "status": "NOT_MAPPED_REST"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "subcontract/direct/page",
+      "apiId": null,
+      "status": "NOT_MAPPED_REST"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "subcontract/direct/sd-1/dispatch",
+      "apiId": null,
+      "status": "NOT_MAPPED_REST"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "subcontract/dispatch/",
+      "apiId": null,
+      "status": "NOT_MAPPED_REST"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "subcontract/dispatch/list",
+      "apiId": null,
+      "status": "NOT_MAPPED_REST"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "subcontract/return",
+      "apiId": null,
+      "status": "NOT_MAPPED_REST"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "subcontract/return/create",
+      "apiId": null,
+      "status": "NOT_MAPPED_REST"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "subcontract/return/list",
+      "apiId": null,
+      "status": "NOT_MAPPED_REST"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "subcontract/rework",
+      "apiId": null,
+      "status": "NOT_MAPPED_REST"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "subcontract/rework/",
+      "apiId": null,
+      "status": "NOT_MAPPED_REST"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "supplier-comparison",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "supplier-reviews",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "suppliers",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "sync-review/records",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "sync-review/records/retry",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "tasks",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "terminal-governance",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "terminal-governance/terminals",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "tooling",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "tooling-task-route",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "tooling/handovers",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "tooling/journey",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "tooling/lifecycle",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "transport/consignments/preview",
+      "apiId": null,
+      "status": "NOT_MAPPED_REST"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "transport/handoff",
+      "apiId": null,
+      "status": "NOT_MAPPED_REST"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "walkthrough/items",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "walkthrough/review",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "warehouse/options",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "warehouse/review",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "waybill",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "work-orders",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "work-reports",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "yield-exception",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    },
+    {
+      "method": "UNKNOWN",
+      "tnetPath": "yield-exception/page",
+      "apiId": null,
+      "status": "NO_CONTRACT"
+    }
+  ]
+}

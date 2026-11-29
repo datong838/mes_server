@@ -1,0 +1,2681 @@
+{
+  "generated_by": "scripts/gen-handler-manifest.ts",
+  "total": 139,
+  "by_confidence": {
+    "high": 109,
+    "medium": 28,
+    "needsReview": 2
+  },
+  "entries": [
+    {
+      "apiId": "access.emergency.approve",
+      "file": "src/access/emergency/access.emergency.approve.handler.ts",
+      "entry": "handleAccessEmergencyApprove",
+      "kind": "direct",
+      "confidence": "high",
+      "candidates": [
+        {
+          "name": "handleAccessEmergencyApprove",
+          "score": 130
+        },
+        {
+          "name": "handler",
+          "score": 50
+        }
+      ],
+      "resultShape": "unknown"
+    },
+    {
+      "apiId": "access.emergency.reviewUses",
+      "file": "src/access/emergency/access.emergency.reviewUses.handler.ts",
+      "entry": "handleReviewUses",
+      "kind": "direct",
+      "confidence": "high",
+      "candidates": [
+        {
+          "name": "handleReviewUses",
+          "score": 130
+        },
+        {
+          "name": "createReviewUsesHandler",
+          "score": 60
+        }
+      ],
+      "resultShape": "ok-result"
+    },
+    {
+      "apiId": "access.policy.createDraft",
+      "file": "src/access/policy/access.policy.createDraft.handler.ts",
+      "entry": "handleAccessPolicyCreateDraft",
+      "kind": "direct",
+      "confidence": "high",
+      "candidates": [
+        {
+          "name": "handleAccessPolicyCreateDraft",
+          "score": 130
+        },
+        {
+          "name": "createDraftHandler",
+          "score": 60
+        },
+        {
+          "name": "sha256Hex",
+          "score": 50
+        },
+        {
+          "name": "defaultCreateDraftService",
+          "score": 50
+        }
+      ],
+      "resultShape": "unknown"
+    },
+    {
+      "apiId": "access.role.createDraft",
+      "file": "src/access/role/access.role.createDraft.handler.ts",
+      "entry": "handleCreateDraft",
+      "kind": "direct",
+      "confidence": "high",
+      "candidates": [
+        {
+          "name": "handleCreateDraft",
+          "score": 130
+        },
+        {
+          "name": "createCreateDraftHandler",
+          "score": 60
+        },
+        {
+          "name": "canonicalJsonStringify",
+          "score": 50
+        },
+        {
+          "name": "sha256Hex",
+          "score": 50
+        }
+      ],
+      "resultShape": "result-union"
+    },
+    {
+      "apiId": "bill.reception.createDraft",
+      "file": "src/bill/reception/bill.reception.createDraft.handler.ts",
+      "entry": "handleBillReceptionCreateDraft",
+      "kind": "direct",
+      "confidence": "high",
+      "candidates": [
+        {
+          "name": "handleBillReceptionCreateDraft",
+          "score": 130
+        }
+      ],
+      "resultShape": "unknown"
+    },
+    {
+      "apiId": "content.access.createDraft",
+      "file": "src/content/access/content.access.createDraft.handler.ts",
+      "entry": "createDraftHandler",
+      "kind": "direct",
+      "confidence": "medium",
+      "candidates": [
+        {
+          "name": "createDraftHandler",
+          "score": 60
+        },
+        {
+          "name": "idempotencyKey",
+          "score": 50
+        },
+        {
+          "name": "executeCreateDraft",
+          "score": 50
+        },
+        {
+          "name": "defaultDraftReceiptRepo",
+          "score": 50
+        }
+      ],
+      "resultShape": "unknown"
+    },
+    {
+      "apiId": "delegation.grantLimited",
+      "file": "src/delegation/grantLimited/delegation.grantLimited.handler.ts",
+      "entry": "grantLimited",
+      "kind": "direct",
+      "confidence": "high",
+      "candidates": [
+        {
+          "name": "grantLimited",
+          "score": 125
+        },
+        {
+          "name": "defaultGrantLimitedRepo",
+          "score": 50
+        }
+      ],
+      "resultShape": "unknown"
+    },
+    {
+      "apiId": "delivery.notice.createDraft",
+      "file": "src/delivery/notice/delivery.notice.createDraft.handler.ts",
+      "entry": "createDraft",
+      "kind": "direct",
+      "confidence": "high",
+      "candidates": [
+        {
+          "name": "createDraft",
+          "score": 125
+        },
+        {
+          "name": "createCreateDraftHandler",
+          "score": 60
+        },
+        {
+          "name": "ok",
+          "score": 50
+        },
+        {
+          "name": "err",
+          "score": 50
+        }
+      ],
+      "resultShape": "result-union"
+    },
+    {
+      "apiId": "dictionary.engineeringParameter.createDraft",
+      "file": "src/dictionary/engineeringParameter/dictionary.engineeringParameter.createDraft.handler.ts",
+      "entry": "handleCreateDraft",
+      "kind": "direct",
+      "confidence": "high",
+      "candidates": [
+        {
+          "name": "handleCreateDraft",
+          "score": 130
+        },
+        {
+          "name": "createDraftHandler",
+          "score": 60
+        },
+        {
+          "name": "executeCreateDraft",
+          "score": 50
+        }
+      ],
+      "resultShape": "unknown"
+    },
+    {
+      "apiId": "dictionary.itemUomConversion.createDraft",
+      "file": "src/dictionary/itemUomConversion/dictionary.itemUomConversion.createDraft.handler.ts",
+      "entry": "handleCreateDraft",
+      "kind": "direct",
+      "confidence": "high",
+      "candidates": [
+        {
+          "name": "handleCreateDraft",
+          "score": 130
+        },
+        {
+          "name": "createCreateDraftHandler",
+          "score": 60
+        },
+        {
+          "name": "createDraftHandler",
+          "score": 60
+        }
+      ],
+      "resultShape": "unknown"
+    },
+    {
+      "apiId": "dictionary.operationType.createDraft",
+      "file": "src/dictionary/operationType/dictionary.operationType.createDraft.handler.ts",
+      "entry": "handleCreateDraftCommand",
+      "kind": "direct",
+      "confidence": "high",
+      "candidates": [
+        {
+          "name": "handleCreateDraftCommand",
+          "score": 130
+        },
+        {
+          "name": "createDraftOperationType",
+          "score": 90
+        }
+      ],
+      "resultShape": "unknown"
+    },
+    {
+      "apiId": "dictionary.qualityCharacteristic.createDraft",
+      "file": "src/dictionary/qualityCharacteristic/dictionary.qualityCharacteristic.createDraft.handler.ts",
+      "entry": "createDraft",
+      "kind": "direct",
+      "confidence": "high",
+      "candidates": [
+        {
+          "name": "createDraft",
+          "score": 125
+        },
+        {
+          "name": "createQualityCharacteristicCreateDraftHandler",
+          "score": 60
+        }
+      ],
+      "resultShape": "unknown"
+    },
+    {
+      "apiId": "document.publication.createDraft",
+      "file": "src/document/publication/document.publication.createDraft.handler.ts",
+      "entry": "handleCreateDraft",
+      "kind": "direct",
+      "confidence": "high",
+      "candidates": [
+        {
+          "name": "handleCreateDraft",
+          "score": 130
+        },
+        {
+          "name": "createDraftPublicationDraft",
+          "score": 90
+        },
+        {
+          "name": "systemClock",
+          "score": 50
+        },
+        {
+          "name": "defaultCreateDraftStore",
+          "score": 50
+        }
+      ],
+      "resultShape": "unknown"
+    },
+    {
+      "apiId": "engineering.bom.createDraft",
+      "file": "src/engineering/bom/engineering.bom.createDraft.handler.ts",
+      "entry": "createDraft",
+      "kind": "direct",
+      "confidence": "high",
+      "candidates": [
+        {
+          "name": "createDraft",
+          "score": 125
+        },
+        {
+          "name": "createBomCreateDraftHandler",
+          "score": 60
+        },
+        {
+          "name": "canonicalize",
+          "score": 50
+        },
+        {
+          "name": "sha256Hex",
+          "score": 50
+        }
+      ],
+      "resultShape": "unknown"
+    },
+    {
+      "apiId": "engineering.route.createDraft",
+      "file": "src/engineering/route/engineering.route.createDraft.handler.ts",
+      "entry": "createDraft",
+      "kind": "direct",
+      "confidence": "high",
+      "candidates": [
+        {
+          "name": "createDraft",
+          "score": 125
+        },
+        {
+          "name": "createCreateDraftHandler",
+          "score": 60
+        },
+        {
+          "name": "executeCreateDraft",
+          "score": 50
+        }
+      ],
+      "resultShape": "unknown"
+    },
+    {
+      "apiId": "engineering.routeParameterProfile.createDraft",
+      "file": "src/engineering/routeParameterProfile/engineering.routeParameterProfile.createDraft.handler.ts",
+      "entry": "handleCreateDraft",
+      "kind": "direct",
+      "confidence": "high",
+      "candidates": [
+        {
+          "name": "handleCreateDraft",
+          "score": 130
+        },
+        {
+          "name": "createDraft",
+          "score": 125
+        }
+      ],
+      "resultShape": "unknown"
+    },
+    {
+      "apiId": "engineering.spec.createDraft",
+      "file": "src/engineering/spec/engineering.spec.createDraft.handler.ts",
+      "entry": "defaultCreateDraftHandler",
+      "kind": "instance",
+      "confidence": "high",
+      "candidates": [
+        {
+          "name": "defaultCreateDraftHandler",
+          "score": 100
+        },
+        {
+          "name": "canonicalize",
+          "score": 50
+        },
+        {
+          "name": "sha256Hex",
+          "score": 50
+        },
+        {
+          "name": "uuidFromDigest",
+          "score": 50
+        }
+      ],
+      "resultShape": "result-union"
+    },
+    {
+      "apiId": "expense.replaceApproved",
+      "file": "src/expense/replaceApproved/expense.replaceApproved.handler.ts",
+      "entry": "replaceApproved",
+      "kind": "direct",
+      "confidence": "high",
+      "candidates": [
+        {
+          "name": "replaceApproved",
+          "score": 125
+        },
+        {
+          "name": "expenseReplaceApprovedHandler",
+          "score": 100
+        },
+        {
+          "name": "createReplaceApprovedRepository",
+          "score": 90
+        },
+        {
+          "name": "createReplaceApprovedHandler",
+          "score": 60
+        }
+      ],
+      "resultShape": "unknown"
+    },
+    {
+      "apiId": "expense.restoreApproved",
+      "file": "src/expense/restoreApproved/expense.restoreApproved.handler.ts",
+      "entry": "handleRestoreApproved",
+      "kind": "direct",
+      "confidence": "high",
+      "candidates": [
+        {
+          "name": "handleRestoreApproved",
+          "score": 130
+        },
+        {
+          "name": "restoreApproved",
+          "score": 125
+        },
+        {
+          "name": "expenseRestoreApprovedHandler",
+          "score": 100
+        }
+      ],
+      "resultShape": "unknown"
+    },
+    {
+      "apiId": "expense.reverseApproved",
+      "file": "src/expense/reverseApproved/expense.reverseApproved.handler.ts",
+      "entry": "handleReverseApproved",
+      "kind": "direct",
+      "confidence": "high",
+      "candidates": [
+        {
+          "name": "handleReverseApproved",
+          "score": 130
+        },
+        {
+          "name": "createReverseApprovedHandler",
+          "score": 60
+        }
+      ],
+      "resultShape": "unknown"
+    },
+    {
+      "apiId": "master.department.createDraft",
+      "file": "src/master/department/master.department.createDraft.handler.ts",
+      "entry": "createDepartmentCreateDraftHandler",
+      "kind": "factory",
+      "confidence": "medium",
+      "candidates": [
+        {
+          "name": "createDepartmentCreateDraftHandler",
+          "score": 60
+        }
+      ],
+      "resultShape": "ok-result"
+    },
+    {
+      "apiId": "master.employee.createDraft",
+      "file": "src/master/employee/master.employee.createDraft.handler.ts",
+      "entry": "handleCreateDraft",
+      "kind": "direct",
+      "confidence": "high",
+      "candidates": [
+        {
+          "name": "handleCreateDraft",
+          "score": 130
+        },
+        {
+          "name": "createCreateDraftHandler",
+          "score": 60
+        }
+      ],
+      "resultShape": "unknown"
+    },
+    {
+      "apiId": "master.equipment.createDraft",
+      "file": "src/master/equipment/master.equipment.createDraft.handler.ts",
+      "entry": "createEquipmentDraftHandler",
+      "kind": "factory",
+      "confidence": "medium",
+      "candidates": [
+        {
+          "name": "createEquipmentDraftHandler",
+          "score": 60
+        }
+      ],
+      "resultShape": "result-union"
+    },
+    {
+      "apiId": "master.item.createDraft",
+      "file": "src/master/item/master.item.createDraft.handler.ts",
+      "entry": "handleCreateDraftItem",
+      "kind": "direct",
+      "confidence": "high",
+      "candidates": [
+        {
+          "name": "handleCreateDraftItem",
+          "score": 130
+        },
+        {
+          "name": "createCreateDraftItemHandler",
+          "score": 60
+        }
+      ],
+      "resultShape": "unknown"
+    },
+    {
+      "apiId": "master.legalEntity.createDraft",
+      "file": "src/master/legalEntity/master.legalEntity.createDraft.handler.ts",
+      "entry": "handleCreateDraft",
+      "kind": "direct",
+      "confidence": "high",
+      "candidates": [
+        {
+          "name": "handleCreateDraft",
+          "score": 130
+        },
+        {
+          "name": "createHandlerDeps",
+          "score": 90
+        },
+        {
+          "name": "createLegalEntityDraft",
+          "score": 90
+        }
+      ],
+      "resultShape": "unknown"
+    },
+    {
+      "apiId": "master.location.createDraft",
+      "file": "src/master/location/master.location.createDraft.handler.ts",
+      "entry": "handleMasterLocationCreateDraft",
+      "kind": "direct",
+      "confidence": "high",
+      "candidates": [
+        {
+          "name": "handleMasterLocationCreateDraft",
+          "score": 130
+        },
+        {
+          "name": "createMasterLocationCreateDraftHandler",
+          "score": 60
+        }
+      ],
+      "resultShape": "unknown"
+    },
+    {
+      "apiId": "master.mold.createDraft",
+      "file": "src/master/mold/master.mold.createDraft.handler.ts",
+      "entry": "handleMasterMoldCreateDraft",
+      "kind": "direct",
+      "confidence": "high",
+      "candidates": [
+        {
+          "name": "handleMasterMoldCreateDraft",
+          "score": 130
+        },
+        {
+          "name": "createDraft",
+          "score": 125
+        },
+        {
+          "name": "masterMoldCreateDraftHandler",
+          "score": 100
+        }
+      ],
+      "resultShape": "unknown"
+    },
+    {
+      "apiId": "master.partner.createDraft",
+      "file": "src/master/partner/master.partner.createDraft.handler.ts",
+      "entry": "handleMasterPartnerCreateDraft",
+      "kind": "direct",
+      "confidence": "high",
+      "candidates": [
+        {
+          "name": "handleMasterPartnerCreateDraft",
+          "score": 130
+        },
+        {
+          "name": "createPartnerCreateDraftHandler",
+          "score": 60
+        },
+        {
+          "name": "handler",
+          "score": 50
+        }
+      ],
+      "resultShape": "unknown"
+    },
+    {
+      "apiId": "master.productSpec.createDraft",
+      "file": "src/master/productSpec/master.productSpec.createDraft.handler.ts",
+      "entry": "handleProductSpecCreateDraft",
+      "kind": "direct",
+      "confidence": "high",
+      "candidates": [
+        {
+          "name": "handleProductSpecCreateDraft",
+          "score": 130
+        },
+        {
+          "name": "createDraftStore",
+          "score": 90
+        },
+        {
+          "name": "createProductSpecCreateDraftHandler",
+          "score": 60
+        }
+      ],
+      "resultShape": "unknown"
+    },
+    {
+      "apiId": "master.site.createDraft",
+      "file": "src/master/site/master.site.createDraft.handler.ts",
+      "entry": "masterSiteCreateDraftHandler",
+      "kind": "direct",
+      "confidence": "high",
+      "candidates": [
+        {
+          "name": "masterSiteCreateDraftHandler",
+          "score": 100
+        },
+        {
+          "name": "createMasterSiteCreateDraftHandler",
+          "score": 60
+        }
+      ],
+      "resultShape": "unknown"
+    },
+    {
+      "apiId": "master.team.createDraft",
+      "file": "src/master/team/master.team.createDraft.handler.ts",
+      "entry": "createMasterTeamCreateDraftHandler",
+      "kind": "factory",
+      "confidence": "medium",
+      "candidates": [
+        {
+          "name": "createMasterTeamCreateDraftHandler",
+          "score": 60
+        }
+      ],
+      "resultShape": "unknown"
+    },
+    {
+      "apiId": "master.uom.createDraft",
+      "file": "src/master/uom/master.uom.createDraft.handler.ts",
+      "entry": "createMasterUomCreateDraftHandler",
+      "kind": "factory",
+      "confidence": "medium",
+      "candidates": [
+        {
+          "name": "createMasterUomCreateDraftHandler",
+          "score": 60
+        }
+      ],
+      "resultShape": "result-union"
+    },
+    {
+      "apiId": "master.warehouse.createDraft",
+      "file": "src/master/warehouse/master.warehouse.createDraft.handler.ts",
+      "entry": "handleMasterWarehouseCreateDraft",
+      "kind": "direct",
+      "confidence": "high",
+      "candidates": [
+        {
+          "name": "handleMasterWarehouseCreateDraft",
+          "score": 130
+        },
+        {
+          "name": "defaultWarehouseDraftRepo",
+          "score": 50
+        }
+      ],
+      "resultShape": "unknown"
+    },
+    {
+      "apiId": "materialConversion.adjustFacts",
+      "file": "src/materialConversion/adjustFacts/materialConversion.adjustFacts.handler.ts",
+      "entry": "adjustFacts",
+      "kind": "direct",
+      "confidence": "high",
+      "candidates": [
+        {
+          "name": "adjustFacts",
+          "score": 125
+        },
+        {
+          "name": "createAdjustFactsHandler",
+          "score": 60
+        }
+      ],
+      "resultShape": "unknown"
+    },
+    {
+      "apiId": "materialConversion.closeOrder",
+      "file": "src/materialConversion/closeOrder/materialConversion.closeOrder.handler.ts",
+      "entry": "handleCloseOrder",
+      "kind": "direct",
+      "confidence": "high",
+      "candidates": [
+        {
+          "name": "handleCloseOrder",
+          "score": 130
+        },
+        {
+          "name": "defaultCloseOrderStore",
+          "score": 50
+        }
+      ],
+      "resultShape": "unknown"
+    },
+    {
+      "apiId": "materialConversion.receiveOutput",
+      "file": "src/materialConversion/receiveOutput/materialConversion.receiveOutput.handler.ts",
+      "entry": "receiveOutput",
+      "kind": "direct",
+      "confidence": "high",
+      "candidates": [
+        {
+          "name": "receiveOutput",
+          "score": 125
+        },
+        {
+          "name": "receiveOutputHandler",
+          "score": 100
+        },
+        {
+          "name": "createReceiveOutputHandler",
+          "score": 60
+        },
+        {
+          "name": "deterministicUuid",
+          "score": 50
+        }
+      ],
+      "resultShape": "result-union"
+    },
+    {
+      "apiId": "materialConversion.recordBatch",
+      "file": "src/materialConversion/recordBatch/materialConversion.recordBatch.handler.ts",
+      "entry": "recordBatch",
+      "kind": "direct",
+      "confidence": "high",
+      "candidates": [
+        {
+          "name": "recordBatch",
+          "score": 125
+        }
+      ],
+      "resultShape": "unknown"
+    },
+    {
+      "apiId": "materialConversion.recordLoss",
+      "file": "src/materialConversion/recordLoss/materialConversion.recordLoss.handler.ts",
+      "entry": "recordLossHandler",
+      "kind": "direct",
+      "confidence": "high",
+      "candidates": [
+        {
+          "name": "recordLossHandler",
+          "score": 100
+        },
+        {
+          "name": "createRecordLossHandler",
+          "score": 60
+        }
+      ],
+      "resultShape": "unknown"
+    },
+    {
+      "apiId": "materialConversion.releaseOrder",
+      "file": "src/materialConversion/releaseOrder/materialConversion.releaseOrder.handler.ts",
+      "entry": "releaseOrderHandler",
+      "kind": "direct",
+      "confidence": "high",
+      "candidates": [
+        {
+          "name": "releaseOrderHandler",
+          "score": 100
+        },
+        {
+          "name": "createReleaseOrderHandler",
+          "score": 60
+        },
+        {
+          "name": "releaseOrderService",
+          "score": 50
+        }
+      ],
+      "resultShape": "unknown"
+    },
+    {
+      "apiId": "materialConversion.reopenOrder",
+      "file": "src/materialConversion/reopenOrder/materialConversion.reopenOrder.handler.ts",
+      "entry": "reopenOrder",
+      "kind": "factory",
+      "confidence": "high",
+      "candidates": [
+        {
+          "name": "reopenOrder",
+          "score": 125
+        }
+      ],
+      "resultShape": "unknown"
+    },
+    {
+      "apiId": "mold.accept",
+      "file": "src/mold/accept/mold.accept.handler.ts",
+      "entry": "handleMoldAccept",
+      "kind": "direct",
+      "confidence": "high",
+      "candidates": [
+        {
+          "name": "handleMoldAccept",
+          "score": 130
+        },
+        {
+          "name": "createMoldAcceptHandler",
+          "score": 60
+        },
+        {
+          "name": "acceptMold",
+          "score": 50
+        }
+      ],
+      "resultShape": "unknown"
+    },
+    {
+      "apiId": "mold.approveMaintenanceRequest",
+      "file": "src/mold/approveMaintenanceRequest/mold.approveMaintenanceRequest.handler.ts",
+      "entry": "createApproveMaintenanceRequestHandler",
+      "kind": "factory",
+      "confidence": "medium",
+      "candidates": [
+        {
+          "name": "createApproveMaintenanceRequestHandler",
+          "score": 60
+        }
+      ],
+      "resultShape": "unknown"
+    },
+    {
+      "apiId": "mold.cancelMaintenanceRequest",
+      "file": "src/mold/cancelMaintenanceRequest/mold.cancelMaintenanceRequest.handler.ts",
+      "entry": "cancelMaintenanceRequest",
+      "kind": "direct",
+      "confidence": "high",
+      "candidates": [
+        {
+          "name": "cancelMaintenanceRequest",
+          "score": 125
+        },
+        {
+          "name": "cancelMaintenanceRequestHandler",
+          "score": 100
+        },
+        {
+          "name": "handler",
+          "score": 50
+        }
+      ],
+      "resultShape": "unknown"
+    },
+    {
+      "apiId": "mold.cancelPreparedCustodyTransfer",
+      "file": "src/mold/cancelPreparedCustodyTransfer/mold.cancelPreparedCustodyTransfer.handler.ts",
+      "entry": "moldCancelPreparedCustodyTransferHandler",
+      "kind": "direct",
+      "confidence": "high",
+      "candidates": [
+        {
+          "name": "moldCancelPreparedCustodyTransferHandler",
+          "score": 100
+        }
+      ],
+      "resultShape": "result-union"
+    },
+    {
+      "apiId": "mold.completeMaintenance",
+      "file": "src/mold/completeMaintenance/mold.completeMaintenance.handler.ts",
+      "entry": "completeMaintenance",
+      "kind": "direct",
+      "confidence": "high",
+      "candidates": [
+        {
+          "name": "completeMaintenance",
+          "score": 125
+        }
+      ],
+      "resultShape": "result-union"
+    },
+    {
+      "apiId": "mold.correctCustodyRecord",
+      "file": "src/mold/correctCustodyRecord/mold.correctCustodyRecord.handler.ts",
+      "entry": "createHandler",
+      "kind": "factory",
+      "confidence": "high",
+      "candidates": [
+        {
+          "name": "createHandler",
+          "score": 100
+        }
+      ],
+      "resultShape": "ok-result"
+    },
+    {
+      "apiId": "mold.correctMaintenanceRecord",
+      "file": "src/mold/correctMaintenanceRecord/mold.correctMaintenanceRecord.handler.ts",
+      "entry": "handler",
+      "kind": "direct",
+      "confidence": "high",
+      "candidates": [
+        {
+          "name": "handler",
+          "score": 50
+        }
+      ],
+      "resultShape": "unknown",
+      "note": "人工裁定（M2 实装期）"
+    },
+    {
+      "apiId": "mold.createMaintenanceRequest",
+      "file": "src/mold/createMaintenanceRequest/mold.createMaintenanceRequest.handler.ts",
+      "entry": "handleCreateMaintenanceRequest",
+      "kind": "direct",
+      "confidence": "high",
+      "candidates": [
+        {
+          "name": "handleCreateMaintenanceRequest",
+          "score": 130
+        }
+      ],
+      "resultShape": "unknown"
+    },
+    {
+      "apiId": "mold.dispatchCustodyTransfer",
+      "file": "src/mold/dispatchCustodyTransfer/mold.dispatchCustodyTransfer.handler.ts",
+      "entry": "handleDispatchCustodyTransfer",
+      "kind": "direct",
+      "confidence": "high",
+      "candidates": [
+        {
+          "name": "handleDispatchCustodyTransfer",
+          "score": 130
+        },
+        {
+          "name": "createDispatchCustodyTransferHandler",
+          "score": 60
+        }
+      ],
+      "resultShape": "unknown"
+    },
+    {
+      "apiId": "mold.prepareCustodyTransfer",
+      "file": "src/mold/prepareCustodyTransfer/mold.prepareCustodyTransfer.handler.ts",
+      "entry": "prepareCustodyTransfer",
+      "kind": "direct",
+      "confidence": "high",
+      "candidates": [
+        {
+          "name": "prepareCustodyTransfer",
+          "score": 125
+        },
+        {
+          "name": "createPrepareCustodyTransferHandler",
+          "score": 60
+        }
+      ],
+      "resultShape": "unknown"
+    },
+    {
+      "apiId": "mold.receiveCustodyTransfer",
+      "file": "src/mold/receiveCustodyTransfer/mold.receiveCustodyTransfer.handler.ts",
+      "entry": "handleReceiveCustodyTransfer",
+      "kind": "direct",
+      "confidence": "high",
+      "candidates": [
+        {
+          "name": "handleReceiveCustodyTransfer",
+          "score": 130
+        }
+      ],
+      "resultShape": "unknown"
+    },
+    {
+      "apiId": "mold.reconcileCustody",
+      "file": "src/mold/reconcileCustody/mold.reconcileCustody.handler.ts",
+      "entry": "handleMoldReconcileCustody",
+      "kind": "direct",
+      "confidence": "high",
+      "candidates": [
+        {
+          "name": "handleMoldReconcileCustody",
+          "score": 130
+        },
+        {
+          "name": "defaultMoldCustodyRepo",
+          "score": 50
+        }
+      ],
+      "resultShape": "ok-result"
+    },
+    {
+      "apiId": "mold.recordMaintenanceExpense",
+      "file": "src/mold/recordMaintenanceExpense/mold.recordMaintenanceExpense.handler.ts",
+      "entry": "recordMaintenanceExpense",
+      "kind": "direct",
+      "confidence": "high",
+      "candidates": [
+        {
+          "name": "recordMaintenanceExpense",
+          "score": 125
+        },
+        {
+          "name": "requestDigestOf",
+          "score": 50
+        },
+        {
+          "name": "handler",
+          "score": 50
+        }
+      ],
+      "resultShape": "unknown"
+    },
+    {
+      "apiId": "mold.recordUse",
+      "file": "src/mold/recordUse/mold.recordUse.handler.ts",
+      "entry": "moldRecordUseHandler",
+      "kind": "direct",
+      "confidence": "high",
+      "candidates": [
+        {
+          "name": "moldRecordUseHandler",
+          "score": 100
+        },
+        {
+          "name": "createMoldRecordUseHandler",
+          "score": 60
+        },
+        {
+          "name": "handler",
+          "score": 50
+        }
+      ],
+      "resultShape": "unknown"
+    },
+    {
+      "apiId": "mold.reinstateRetired",
+      "file": "src/mold/reinstateRetired/mold.reinstateRetired.handler.ts",
+      "entry": "reinstateRetiredHandler",
+      "kind": "direct",
+      "confidence": "high",
+      "candidates": [
+        {
+          "name": "reinstateRetiredHandler",
+          "score": 100
+        },
+        {
+          "name": "createReinstateRetiredHandler",
+          "score": 60
+        }
+      ],
+      "resultShape": "unknown"
+    },
+    {
+      "apiId": "mold.restoreQualified",
+      "file": "src/mold/restoreQualified/mold.restoreQualified.handler.ts",
+      "entry": "restoreQualified",
+      "kind": "direct",
+      "confidence": "high",
+      "candidates": [
+        {
+          "name": "restoreQualified",
+          "score": 125
+        }
+      ],
+      "resultShape": "result-union"
+    },
+    {
+      "apiId": "mold.retire",
+      "file": "src/mold/retire/mold.retire.handler.ts",
+      "entry": "moldRetire",
+      "kind": "direct",
+      "confidence": "medium",
+      "candidates": [
+        {
+          "name": "moldRetire",
+          "score": 50
+        }
+      ],
+      "resultShape": "unknown"
+    },
+    {
+      "apiId": "mold.reviseMaintenanceRequest",
+      "file": "src/mold/reviseMaintenanceRequest/mold.reviseMaintenanceRequest.handler.ts",
+      "entry": "reviseMaintenanceRequest",
+      "kind": "direct",
+      "confidence": "high",
+      "candidates": [
+        {
+          "name": "reviseMaintenanceRequest",
+          "score": 125
+        },
+        {
+          "name": "createMoldStore",
+          "score": 90
+        },
+        {
+          "name": "defaultMoldStore",
+          "score": 50
+        },
+        {
+          "name": "seedMoldStore",
+          "score": 50
+        }
+      ],
+      "resultShape": "unknown"
+    },
+    {
+      "apiId": "mold.startMaintenance",
+      "file": "src/mold/startMaintenance/mold.startMaintenance.handler.ts",
+      "entry": "startMaintenance",
+      "kind": "direct",
+      "confidence": "high",
+      "candidates": [
+        {
+          "name": "startMaintenance",
+          "score": 125
+        },
+        {
+          "name": "createStartMaintenanceHandler",
+          "score": 60
+        }
+      ],
+      "resultShape": "result-union"
+    },
+    {
+      "apiId": "order.createDraft",
+      "file": "src/order/createDraft/order.createDraft.handler.ts",
+      "entry": "handleOrderCreateDraft",
+      "kind": "direct",
+      "confidence": "high",
+      "candidates": [
+        {
+          "name": "handleOrderCreateDraft",
+          "score": 130
+        },
+        {
+          "name": "createOrderCreateDraftHandler",
+          "score": 60
+        },
+        {
+          "name": "canonicalStringify",
+          "score": 50
+        },
+        {
+          "name": "buildOrderCreateDraftResponse",
+          "score": 50
+        }
+      ],
+      "resultShape": "result-union"
+    },
+    {
+      "apiId": "production.order.createDraft",
+      "file": "src/production/order/production.order.createDraft.handler.ts",
+      "entry": "handleCreateDraft",
+      "kind": "direct",
+      "confidence": "high",
+      "candidates": [
+        {
+          "name": "handleCreateDraft",
+          "score": 130
+        }
+      ],
+      "resultShape": "unknown"
+    },
+    {
+      "apiId": "production.releaseOrder",
+      "file": "src/production/releaseOrder/production.releaseOrder.handler.ts",
+      "entry": "handleReleaseOrder",
+      "kind": "direct",
+      "confidence": "high",
+      "candidates": [
+        {
+          "name": "handleReleaseOrder",
+          "score": 130
+        }
+      ],
+      "resultShape": "unknown"
+    },
+    {
+      "apiId": "production.report.createDraft",
+      "file": "src/production/report/production.report.createDraft.handler.ts",
+      "entry": "createDraftHandler",
+      "kind": "direct",
+      "confidence": "high",
+      "candidates": [
+        {
+          "name": "createCreateDraftHandler",
+          "score": 60
+        },
+        {
+          "name": "createDraftHandler",
+          "score": 60
+        },
+        {
+          "name": "defaultRepository",
+          "score": 50
+        }
+      ],
+      "resultShape": "unknown",
+      "note": "人工裁定（M2 实装期）"
+    },
+    {
+      "apiId": "purchase.adoptSupplierQuotation",
+      "file": "src/purchase/adoptSupplierQuotation/purchase.adoptSupplierQuotation.handler.ts",
+      "entry": "adoptSupplierQuotation",
+      "kind": "direct",
+      "confidence": "high",
+      "candidates": [
+        {
+          "name": "adoptSupplierQuotation",
+          "score": 125
+        },
+        {
+          "name": "createSystemAdoptionDeps",
+          "score": 90
+        },
+        {
+          "name": "createAdoptSupplierQuotationHandler",
+          "score": 60
+        }
+      ],
+      "resultShape": "result-union"
+    },
+    {
+      "apiId": "purchase.order.createDraft",
+      "file": "src/purchase/order/purchase.order.createDraft.handler.ts",
+      "entry": "createPurchaseOrderCreateDraftHandler",
+      "kind": "factory",
+      "confidence": "medium",
+      "candidates": [
+        {
+          "name": "createPurchaseOrderCreateDraftHandler",
+          "score": 60
+        }
+      ],
+      "resultShape": "unknown"
+    },
+    {
+      "apiId": "purchase.request.createDraft",
+      "file": "src/purchase/request/purchase.request.createDraft.handler.ts",
+      "entry": "createDraft",
+      "kind": "direct",
+      "confidence": "high",
+      "candidates": [
+        {
+          "name": "createDraft",
+          "score": 125
+        },
+        {
+          "name": "createDraftHandler",
+          "score": 60
+        },
+        {
+          "name": "executeCreateDraft",
+          "score": 50
+        },
+        {
+          "name": "handler",
+          "score": 50
+        }
+      ],
+      "resultShape": "unknown"
+    },
+    {
+      "apiId": "quality.approveDisposition",
+      "file": "src/quality/approveDisposition/quality.approveDisposition.handler.ts",
+      "entry": "handleApproveDisposition",
+      "kind": "direct",
+      "confidence": "high",
+      "candidates": [
+        {
+          "name": "handleApproveDisposition",
+          "score": 130
+        },
+        {
+          "name": "approveDisposition",
+          "score": 125
+        },
+        {
+          "name": "approveDispositionHandler",
+          "score": 100
+        },
+        {
+          "name": "createApproveDispositionHandler",
+          "score": 60
+        }
+      ],
+      "resultShape": "unknown"
+    },
+    {
+      "apiId": "quality.case.createDraft",
+      "file": "src/quality/case/quality.case.createDraft.handler.ts",
+      "entry": "createDraft",
+      "kind": "direct",
+      "confidence": "high",
+      "candidates": [
+        {
+          "name": "createDraft",
+          "score": 125
+        },
+        {
+          "name": "createCreateDraftHandler",
+          "score": 60
+        },
+        {
+          "name": "toOutcome",
+          "score": 50
+        }
+      ],
+      "resultShape": "ok-result"
+    },
+    {
+      "apiId": "quality.consumerSelection.get",
+      "file": "src/quality/consumerSelection/quality.consumerSelection.get.handler.ts",
+      "entry": "createConsumerSelectionGetHandler",
+      "kind": "factory",
+      "confidence": "medium",
+      "candidates": [
+        {
+          "name": "createConsumerSelectionGetHandler",
+          "score": 60
+        },
+        {
+          "name": "toMicrosecondIso",
+          "score": 50
+        },
+        {
+          "name": "projectDraft",
+          "score": 50
+        },
+        {
+          "name": "buildDraftRecord",
+          "score": 50
+        }
+      ],
+      "resultShape": "unknown"
+    },
+    {
+      "apiId": "quality.exemptionBasis.createDraft",
+      "file": "src/quality/exemptionBasis/quality.exemptionBasis.createDraft.handler.ts",
+      "entry": "handleCreateDraft",
+      "kind": "direct",
+      "confidence": "high",
+      "candidates": [
+        {
+          "name": "handleCreateDraft",
+          "score": 130
+        },
+        {
+          "name": "createCreateDraftHandler",
+          "score": 60
+        },
+        {
+          "name": "checkBusinessRules",
+          "score": 50
+        },
+        {
+          "name": "executeCreateDraft",
+          "score": 50
+        }
+      ],
+      "resultShape": "unknown"
+    },
+    {
+      "apiId": "quality.exemptionBasis.detail",
+      "file": "src/quality/exemptionBasis/quality.exemptionBasis.detail.handler.ts",
+      "entry": "handler",
+      "kind": "direct",
+      "confidence": "high",
+      "candidates": [
+        {
+          "name": "putExemptionBasis",
+          "score": 50
+        },
+        {
+          "name": "findExemptionBasisById",
+          "score": 50
+        },
+        {
+          "name": "handler",
+          "score": 50
+        }
+      ],
+      "resultShape": "unknown",
+      "note": "人工裁定（M2 实装期）"
+    },
+    {
+      "apiId": "quality.exemptionBasis.list",
+      "file": "src/quality/exemptionBasis/quality.exemptionBasis.list.handler.ts",
+      "entry": "handler",
+      "kind": "direct",
+      "confidence": "high",
+      "candidates": [
+        {
+          "name": "handler",
+          "score": 50
+        }
+      ],
+      "resultShape": "unknown",
+      "note": "人工裁定（M2 实装期）"
+    },
+    {
+      "apiId": "quality.grantPieceRelease",
+      "file": "src/quality/grantPieceRelease/quality.grantPieceRelease.handler.ts",
+      "entry": "handleGrantPieceRelease",
+      "kind": "direct",
+      "confidence": "high",
+      "candidates": [
+        {
+          "name": "handleGrantPieceRelease",
+          "score": 130
+        },
+        {
+          "name": "grantPieceReleaseHandler",
+          "score": 100
+        },
+        {
+          "name": "grantPieceReleaseRepoSize",
+          "score": 50
+        }
+      ],
+      "resultShape": "unknown"
+    },
+    {
+      "apiId": "quality.inspection.createDraft",
+      "file": "src/quality/inspection/quality.inspection.createDraft.handler.ts",
+      "entry": "createCreateDraftHandler",
+      "kind": "factory",
+      "confidence": "needsReview",
+      "candidates": [
+        {
+          "name": "createCreateDraftHandler",
+          "score": 60
+        },
+        {
+          "name": "createDraftHandler",
+          "score": 60
+        },
+        {
+          "name": "handler",
+          "score": 50
+        }
+      ],
+      "resultShape": "unknown"
+    },
+    {
+      "apiId": "quality.measurementAttempt.cancelBeforeStart",
+      "file": "src/quality/measurementAttempt/quality.measurementAttempt.cancelBeforeStart.handler.ts",
+      "entry": "handleCancelBeforeStart",
+      "kind": "direct",
+      "confidence": "high",
+      "candidates": [
+        {
+          "name": "handleCancelBeforeStart",
+          "score": 130
+        },
+        {
+          "name": "cancelBeforeStart",
+          "score": 125
+        }
+      ],
+      "resultShape": "unknown"
+    },
+    {
+      "apiId": "quality.measurementAttempt.reconcileUnknown",
+      "file": "src/quality/measurementAttempt/quality.measurementAttempt.reconcileUnknown.handler.ts",
+      "entry": "createReconcileUnknownHandler",
+      "kind": "factory",
+      "confidence": "medium",
+      "candidates": [
+        {
+          "name": "createReconcileUnknownHandler",
+          "score": 60
+        }
+      ],
+      "resultShape": "unknown"
+    },
+    {
+      "apiId": "quality.measurementAttempt.recordOutcome",
+      "file": "src/quality/measurementAttempt/quality.measurementAttempt.recordOutcome.handler.ts",
+      "entry": "recordOutcome",
+      "kind": "direct",
+      "confidence": "high",
+      "candidates": [
+        {
+          "name": "recordOutcome",
+          "score": 125
+        },
+        {
+          "name": "createRecordOutcomeHandler",
+          "score": 60
+        }
+      ],
+      "resultShape": "unknown"
+    },
+    {
+      "apiId": "quality.measurementAttempt.recordStarted",
+      "file": "src/quality/measurementAttempt/quality.measurementAttempt.recordStarted.handler.ts",
+      "entry": "recordStarted",
+      "kind": "direct",
+      "confidence": "high",
+      "candidates": [
+        {
+          "name": "recordStarted",
+          "score": 125
+        },
+        {
+          "name": "createRecordStartedHandler",
+          "score": 60
+        }
+      ],
+      "resultShape": "unknown"
+    },
+    {
+      "apiId": "quality.measurementAttempt.reserve",
+      "file": "src/quality/measurementAttempt/quality.measurementAttempt.reserve.handler.ts",
+      "entry": "reserve",
+      "kind": "direct",
+      "confidence": "high",
+      "candidates": [
+        {
+          "name": "reserve",
+          "score": 125
+        },
+        {
+          "name": "commandHandler",
+          "score": 100
+        },
+        {
+          "name": "handler",
+          "score": 50
+        },
+        {
+          "name": "handle",
+          "score": 50
+        }
+      ],
+      "resultShape": "unknown"
+    },
+    {
+      "apiId": "quality.nonconformance.createDraft",
+      "file": "src/quality/nonconformance/quality.nonconformance.createDraft.handler.ts",
+      "entry": "handleCreateDraft",
+      "kind": "direct",
+      "confidence": "high",
+      "candidates": [
+        {
+          "name": "handleCreateDraft",
+          "score": 130
+        },
+        {
+          "name": "createDraftHandler",
+          "score": 60
+        }
+      ],
+      "resultShape": "unknown"
+    },
+    {
+      "apiId": "quality.openInspection",
+      "file": "src/quality/openInspection/quality.openInspection.handler.ts",
+      "entry": "openInspection",
+      "kind": "direct",
+      "confidence": "high",
+      "candidates": [
+        {
+          "name": "openInspection",
+          "score": 125
+        },
+        {
+          "name": "createOpenInspectionHandler",
+          "score": 60
+        },
+        {
+          "name": "sha256",
+          "score": 50
+        },
+        {
+          "name": "encodeLineCursor",
+          "score": 50
+        }
+      ],
+      "resultShape": "unknown"
+    },
+    {
+      "apiId": "quality.plan.createDraft",
+      "file": "src/quality/plan/quality.plan.createDraft.handler.ts",
+      "entry": "createDraft",
+      "kind": "direct",
+      "confidence": "high",
+      "candidates": [
+        {
+          "name": "createDraft",
+          "score": 125
+        },
+        {
+          "name": "qualityPlanCreateDraftHandler",
+          "score": 100
+        },
+        {
+          "name": "createDraftService",
+          "score": 90
+        },
+        {
+          "name": "createQualityPlanCreateDraftHandler",
+          "score": 60
+        }
+      ],
+      "resultShape": "unknown"
+    },
+    {
+      "apiId": "quality.prepareConsumerSelection",
+      "file": "src/quality/prepareConsumerSelection/quality.prepareConsumerSelection.handler.ts",
+      "entry": "prepareConsumerSelection",
+      "kind": "direct",
+      "confidence": "high",
+      "candidates": [
+        {
+          "name": "prepareConsumerSelection",
+          "score": 125
+        },
+        {
+          "name": "createPrepareConsumerSelectionHandler",
+          "score": 60
+        }
+      ],
+      "resultShape": "result-union"
+    },
+    {
+      "apiId": "quality.publishDraftPlan",
+      "file": "src/quality/publishDraftPlan/quality.publishDraftPlan.handler.ts",
+      "entry": "handlePublishDraftPlan",
+      "kind": "direct",
+      "confidence": "high",
+      "candidates": [
+        {
+          "name": "handlePublishDraftPlan",
+          "score": 130
+        },
+        {
+          "name": "commandCode",
+          "score": 50
+        }
+      ],
+      "resultShape": "result-union"
+    },
+    {
+      "apiId": "quality.registerNonconformance",
+      "file": "src/quality/registerNonconformance/quality.registerNonconformance.handler.ts",
+      "entry": "registerNonconformance",
+      "kind": "direct",
+      "confidence": "high",
+      "candidates": [
+        {
+          "name": "registerNonconformance",
+          "score": 125
+        },
+        {
+          "name": "requestFingerprint",
+          "score": 50
+        }
+      ],
+      "resultShape": "unknown"
+    },
+    {
+      "apiId": "quality.releaseExemptQuantity",
+      "file": "src/quality/releaseExemptQuantity/quality.releaseExemptQuantity.handler.ts",
+      "entry": "handleReleaseExemptQuantity",
+      "kind": "direct",
+      "confidence": "high",
+      "candidates": [
+        {
+          "name": "handleReleaseExemptQuantity",
+          "score": 130
+        },
+        {
+          "name": "handler",
+          "score": 50
+        }
+      ],
+      "resultShape": "unknown"
+    },
+    {
+      "apiId": "quality.releaseQuantity",
+      "file": "src/quality/releaseQuantity/quality.releaseQuantity.handler.ts",
+      "entry": "handleReleaseQuantity",
+      "kind": "direct",
+      "confidence": "high",
+      "candidates": [
+        {
+          "name": "handleReleaseQuantity",
+          "score": 130
+        },
+        {
+          "name": "createReleaseQuantityHandler",
+          "score": 60
+        },
+        {
+          "name": "releaseQuantityRepo",
+          "score": 50
+        }
+      ],
+      "resultShape": "result-union"
+    },
+    {
+      "apiId": "quality.restrictPieceRelease",
+      "file": "src/quality/restrictPieceRelease/quality.restrictPieceRelease.handler.ts",
+      "entry": "handleRestrictPieceRelease",
+      "kind": "direct",
+      "confidence": "high",
+      "candidates": [
+        {
+          "name": "handleRestrictPieceRelease",
+          "score": 130
+        },
+        {
+          "name": "defaultStore",
+          "score": 50
+        },
+        {
+          "name": "defaultDeps",
+          "score": 50
+        }
+      ],
+      "resultShape": "unknown"
+    },
+    {
+      "apiId": "quality.reverseExemptQuantity",
+      "file": "src/quality/reverseExemptQuantity/quality.reverseExemptQuantity.handler.ts",
+      "entry": "handleReverseExemptQuantity",
+      "kind": "direct",
+      "confidence": "high",
+      "candidates": [
+        {
+          "name": "handleReverseExemptQuantity",
+          "score": 130
+        },
+        {
+          "name": "reverseExemptQuantity",
+          "score": 125
+        },
+        {
+          "name": "createReverseExemptQuantityHandler",
+          "score": 60
+        },
+        {
+          "name": "toMicroUnits",
+          "score": 50
+        }
+      ],
+      "resultShape": "unknown"
+    },
+    {
+      "apiId": "quality.samplePiece.dispose",
+      "file": "src/quality/samplePiece/quality.samplePiece.dispose.handler.ts",
+      "entry": "createDisposeHandler",
+      "kind": "factory",
+      "confidence": "medium",
+      "candidates": [
+        {
+          "name": "createDisposeHandler",
+          "score": 60
+        }
+      ],
+      "resultShape": "unknown"
+    },
+    {
+      "apiId": "quality.samplePiece.extendRetention",
+      "file": "src/quality/samplePiece/quality.samplePiece.extendRetention.handler.ts",
+      "entry": "extendRetention",
+      "kind": "direct",
+      "confidence": "high",
+      "candidates": [
+        {
+          "name": "extendRetention",
+          "score": 125
+        },
+        {
+          "name": "createExtendRetentionHandler",
+          "score": 60
+        }
+      ],
+      "resultShape": "unknown"
+    },
+    {
+      "apiId": "quality.samplePiece.transferCustody",
+      "file": "src/quality/samplePiece/quality.samplePiece.transferCustody.handler.ts",
+      "entry": "transferCustodyHandler",
+      "kind": "direct",
+      "confidence": "high",
+      "candidates": [
+        {
+          "name": "transferCustodyHandler",
+          "score": 100
+        },
+        {
+          "name": "createTransferCustodyHandler",
+          "score": 60
+        }
+      ],
+      "resultShape": "unknown"
+    },
+    {
+      "apiId": "quality.samplingCollection.appendAmendment",
+      "file": "src/quality/samplingCollection/quality.samplingCollection.appendAmendment.handler.ts",
+      "entry": "createAppendAmendmentHandler",
+      "kind": "factory",
+      "confidence": "medium",
+      "candidates": [
+        {
+          "name": "createAppendAmendmentHandler",
+          "score": 60
+        },
+        {
+          "name": "sha256Hex",
+          "score": 50
+        }
+      ],
+      "resultShape": "unknown"
+    },
+    {
+      "apiId": "quality.samplingCollection.record",
+      "file": "src/quality/samplingCollection/quality.samplingCollection.record.handler.ts",
+      "entry": "handleSamplingCollectionRecord",
+      "kind": "direct",
+      "confidence": "high",
+      "candidates": [
+        {
+          "name": "handleSamplingCollectionRecord",
+          "score": 130
+        },
+        {
+          "name": "createRecordHandler",
+          "score": 60
+        }
+      ],
+      "resultShape": "unknown"
+    },
+    {
+      "apiId": "quality.samplingMethod.createDraft",
+      "file": "src/quality/samplingMethod/quality.samplingMethod.createDraft.handler.ts",
+      "entry": "createCreateDraftHandler",
+      "kind": "factory",
+      "confidence": "medium",
+      "candidates": [
+        {
+          "name": "createCreateDraftHandler",
+          "score": 60
+        }
+      ],
+      "resultShape": "unknown"
+    },
+    {
+      "apiId": "quality.samplingMethodAvailability.createDraft",
+      "file": "src/quality/samplingMethodAvailability/quality.samplingMethodAvailability.createDraft.handler.ts",
+      "entry": "createDraft",
+      "kind": "direct",
+      "confidence": "high",
+      "candidates": [
+        {
+          "name": "createDraft",
+          "score": 125
+        },
+        {
+          "name": "createDraftHandler",
+          "score": 60
+        },
+        {
+          "name": "handler",
+          "score": 50
+        }
+      ],
+      "resultShape": "unknown"
+    },
+    {
+      "apiId": "rule.approvalDelegation.createDraft",
+      "file": "src/rule/approvalDelegation/rule.approvalDelegation.createDraft.handler.ts",
+      "entry": "handleRuleApprovalDelegationCreateDraft",
+      "kind": "direct",
+      "confidence": "high",
+      "candidates": [
+        {
+          "name": "handleRuleApprovalDelegationCreateDraft",
+          "score": 130
+        }
+      ],
+      "resultShape": "unknown"
+    },
+    {
+      "apiId": "rule.approveDraft",
+      "file": "src/rule/approveDraft/rule.approveDraft.handler.ts",
+      "entry": "handleRuleApproveDraft",
+      "kind": "direct",
+      "confidence": "high",
+      "candidates": [
+        {
+          "name": "handleRuleApproveDraft",
+          "score": 130
+        },
+        {
+          "name": "executeRuleApproveDraft",
+          "score": 50
+        }
+      ],
+      "resultShape": "unknown"
+    },
+    {
+      "apiId": "rule.cancelDraft",
+      "file": "src/rule/cancelDraft/rule.cancelDraft.handler.ts",
+      "entry": "createCancelDraftHandler",
+      "kind": "direct",
+      "confidence": "medium",
+      "candidates": [
+        {
+          "name": "createCancelDraftHandler",
+          "score": 60
+        }
+      ],
+      "resultShape": "ok-result"
+    },
+    {
+      "apiId": "rule.costAllocation.createDraft",
+      "file": "src/rule/costAllocation/rule.costAllocation.createDraft.handler.ts",
+      "entry": "handleCostAllocationCreateDraft",
+      "kind": "direct",
+      "confidence": "high",
+      "candidates": [
+        {
+          "name": "handleCostAllocationCreateDraft",
+          "score": 130
+        },
+        {
+          "name": "createCostAllocationCreateDraftHandler",
+          "score": 60
+        }
+      ],
+      "resultShape": "unknown"
+    },
+    {
+      "apiId": "rule.countVariance.createDraft",
+      "file": "src/rule/countVariance/rule.countVariance.createDraft.handler.ts",
+      "entry": "createCountVarianceDraft",
+      "kind": "direct",
+      "confidence": "medium",
+      "candidates": [
+        {
+          "name": "createCountVarianceDraft",
+          "score": 90
+        }
+      ],
+      "resultShape": "unknown"
+    },
+    {
+      "apiId": "rule.credit.createDraft",
+      "file": "src/rule/credit/rule.credit.createDraft.handler.ts",
+      "entry": "createRuleCreditCreateDraftHandler",
+      "kind": "factory",
+      "confidence": "medium",
+      "candidates": [
+        {
+          "name": "createRuleCreditCreateDraftHandler",
+          "score": 60
+        }
+      ],
+      "resultShape": "unknown"
+    },
+    {
+      "apiId": "rule.cutting.createDraft",
+      "file": "src/rule/cutting/rule.cutting.createDraft.handler.ts",
+      "entry": "createDraftCuttingRule",
+      "kind": "direct",
+      "confidence": "medium",
+      "candidates": [
+        {
+          "name": "createDraftCuttingRule",
+          "score": 90
+        },
+        {
+          "name": "toCommandFailure",
+          "score": 50
+        }
+      ],
+      "resultShape": "unknown"
+    },
+    {
+      "apiId": "rule.demand.createDraft",
+      "file": "src/rule/demand/rule.demand.createDraft.handler.ts",
+      "entry": "handleCreateDemandDraft",
+      "kind": "direct",
+      "confidence": "high",
+      "candidates": [
+        {
+          "name": "handleCreateDemandDraft",
+          "score": 130
+        }
+      ],
+      "resultShape": "unknown"
+    },
+    {
+      "apiId": "rule.energyMeter.createDraft",
+      "file": "src/rule/energyMeter/rule.energyMeter.createDraft.handler.ts",
+      "entry": "createDraftEnergyMeterRule",
+      "kind": "direct",
+      "confidence": "medium",
+      "candidates": [
+        {
+          "name": "createDraftEnergyMeterRule",
+          "score": 90
+        }
+      ],
+      "resultShape": "unknown"
+    },
+    {
+      "apiId": "rule.engineeringSpec.createDraft",
+      "file": "src/rule/engineeringSpec/rule.engineeringSpec.createDraft.handler.ts",
+      "entry": "handleCreateDraft",
+      "kind": "direct",
+      "confidence": "high",
+      "candidates": [
+        {
+          "name": "handleCreateDraft",
+          "score": 130
+        },
+        {
+          "name": "createCreateDraftHandler",
+          "score": 60
+        }
+      ],
+      "resultShape": "unknown"
+    },
+    {
+      "apiId": "rule.equivalence.createDraft",
+      "file": "src/rule/equivalence/rule.equivalence.createDraft.handler.ts",
+      "entry": "handleCreateDraft",
+      "kind": "direct",
+      "confidence": "high",
+      "candidates": [
+        {
+          "name": "handleCreateDraft",
+          "score": 130
+        },
+        {
+          "name": "createDraft",
+          "score": 125
+        },
+        {
+          "name": "createDraftHandler",
+          "score": 60
+        },
+        {
+          "name": "uuidV4Like",
+          "score": 50
+        }
+      ],
+      "resultShape": "unknown"
+    },
+    {
+      "apiId": "rule.exposureRisk.createDraft",
+      "file": "src/rule/exposureRisk/rule.exposureRisk.createDraft.handler.ts",
+      "entry": "createExposureRiskCreateDraftHandler",
+      "kind": "factory",
+      "confidence": "medium",
+      "candidates": [
+        {
+          "name": "createExposureRiskCreateDraftHandler",
+          "score": 60
+        }
+      ],
+      "resultShape": "unknown"
+    },
+    {
+      "apiId": "rule.interestCommission.createDraft",
+      "file": "src/rule/interestCommission/rule.interestCommission.createDraft.handler.ts",
+      "entry": "createInterestCommissionDraftHandler",
+      "kind": "factory",
+      "confidence": "medium",
+      "candidates": [
+        {
+          "name": "createInterestCommissionDraftHandler",
+          "score": 60
+        }
+      ],
+      "resultShape": "unknown"
+    },
+    {
+      "apiId": "rule.knowledgeAI.createDraft",
+      "file": "src/rule/knowledgeAI/rule.knowledgeAI.createDraft.handler.ts",
+      "entry": "createDraftKnowledgeAIRule",
+      "kind": "direct",
+      "confidence": "medium",
+      "candidates": [
+        {
+          "name": "createDraftKnowledgeAIRule",
+          "score": 90
+        }
+      ],
+      "resultShape": "unknown"
+    },
+    {
+      "apiId": "rule.moldLife.createDraft",
+      "file": "src/rule/moldLife/rule.moldLife.createDraft.handler.ts",
+      "entry": "createDraft",
+      "kind": "direct",
+      "confidence": "high",
+      "candidates": [
+        {
+          "name": "createDraft",
+          "score": 125
+        },
+        {
+          "name": "createDraftHandler",
+          "score": 60
+        },
+        {
+          "name": "handler",
+          "score": 50
+        }
+      ],
+      "resultShape": "unknown"
+    },
+    {
+      "apiId": "rule.partitionCapacity.createDraft",
+      "file": "src/rule/partitionCapacity/rule.partitionCapacity.createDraft.handler.ts",
+      "entry": "createDraftService",
+      "kind": "direct",
+      "confidence": "medium",
+      "candidates": [
+        {
+          "name": "createDraftService",
+          "score": 90
+        },
+        {
+          "name": "createDraftHandler",
+          "score": 60
+        }
+      ],
+      "resultShape": "unknown"
+    },
+    {
+      "apiId": "rule.productionTolerance.createDraft",
+      "file": "src/rule/productionTolerance/rule.productionTolerance.createDraft.handler.ts",
+      "entry": "handleProductionToleranceCreateDraft",
+      "kind": "direct",
+      "confidence": "high",
+      "candidates": [
+        {
+          "name": "handleProductionToleranceCreateDraft",
+          "score": 130
+        },
+        {
+          "name": "createProductionToleranceCreateDraftHandler",
+          "score": 60
+        },
+        {
+          "name": "incrementPositiveIntString",
+          "score": 50
+        }
+      ],
+      "resultShape": "unknown"
+    },
+    {
+      "apiId": "rule.profileAdoption.createDraft",
+      "file": "src/rule/profileAdoption/rule.profileAdoption.createDraft.handler.ts",
+      "entry": "createProfileAdoptionCreateDraftHandler",
+      "kind": "factory",
+      "confidence": "needsReview",
+      "candidates": [
+        {
+          "name": "createProfileAdoptionCreateDraftHandler",
+          "score": 60
+        },
+        {
+          "name": "createCreateDraftHandler",
+          "score": 60
+        },
+        {
+          "name": "advanceVersion",
+          "score": 50
+        }
+      ],
+      "resultShape": "unknown"
+    },
+    {
+      "apiId": "rule.qualityConcession.createDraft",
+      "file": "src/rule/qualityConcession/rule.qualityConcession.createDraft.handler.ts",
+      "entry": "handleCreateDraft",
+      "kind": "direct",
+      "confidence": "high",
+      "candidates": [
+        {
+          "name": "handleCreateDraft",
+          "score": 130
+        },
+        {
+          "name": "createDraftHandler",
+          "score": 60
+        }
+      ],
+      "resultShape": "result-union"
+    },
+    {
+      "apiId": "rule.qualityExemptionScope.createDraft",
+      "file": "src/rule/qualityExemptionScope/rule.qualityExemptionScope.createDraft.handler.ts",
+      "entry": "handleCreateDraft",
+      "kind": "direct",
+      "confidence": "high",
+      "candidates": [
+        {
+          "name": "handleCreateDraft",
+          "score": 130
+        },
+        {
+          "name": "createCreateDraftHandler",
+          "score": 60
+        }
+      ],
+      "resultShape": "unknown"
+    },
+    {
+      "apiId": "rule.qualityObligation.createDraft",
+      "file": "src/rule/qualityObligation/rule.qualityObligation.createDraft.handler.ts",
+      "entry": "ruleQualityObligationCreateDraftHandler",
+      "kind": "direct",
+      "confidence": "high",
+      "candidates": [
+        {
+          "name": "ruleQualityObligationCreateDraftHandler",
+          "score": 100
+        },
+        {
+          "name": "createQualityObligationCreateDraftHandler",
+          "score": 60
+        },
+        {
+          "name": "sha256Hex",
+          "score": 50
+        }
+      ],
+      "resultShape": "unknown"
+    },
+    {
+      "apiId": "rule.quality_applicability.createDraft",
+      "file": "src/rule/quality_applicability/rule.quality_applicability.createDraft.handler.ts",
+      "entry": "handleCreateDraft",
+      "kind": "direct",
+      "confidence": "high",
+      "candidates": [
+        {
+          "name": "handleCreateDraft",
+          "score": 130
+        },
+        {
+          "name": "createCreateDraftHandler",
+          "score": 60
+        },
+        {
+          "name": "compareDecimal",
+          "score": 50
+        },
+        {
+          "name": "incrementDecimal",
+          "score": 50
+        }
+      ],
+      "resultShape": "result-union"
+    },
+    {
+      "apiId": "rule.quality_resolver.createDraft",
+      "file": "src/rule/quality_resolver/rule.quality_resolver.createDraft.handler.ts",
+      "entry": "handleCreateDraft",
+      "kind": "direct",
+      "confidence": "high",
+      "candidates": [
+        {
+          "name": "handleCreateDraft",
+          "score": 130
+        },
+        {
+          "name": "createDraft",
+          "score": 125
+        },
+        {
+          "name": "handler",
+          "score": 50
+        }
+      ],
+      "resultShape": "unknown"
+    },
+    {
+      "apiId": "rule.retireFuture",
+      "file": "src/rule/retireFuture/rule.retireFuture.handler.ts",
+      "entry": "createRetireFutureHandler",
+      "kind": "factory",
+      "confidence": "medium",
+      "candidates": [
+        {
+          "name": "createRetireFutureHandler",
+          "score": 60
+        }
+      ],
+      "resultShape": "result-union"
+    },
+    {
+      "apiId": "rule.route_required.createDraft",
+      "file": "src/rule/route_required/rule.route_required.createDraft.handler.ts",
+      "entry": "createCreateDraftHandler",
+      "kind": "factory",
+      "confidence": "medium",
+      "candidates": [
+        {
+          "name": "createCreateDraftHandler",
+          "score": 60
+        }
+      ],
+      "resultShape": "unknown"
+    },
+    {
+      "apiId": "rule.sampling_sharing.createDraft",
+      "file": "src/rule/sampling_sharing/rule.sampling_sharing.createDraft.handler.ts",
+      "entry": "createDraftHandler",
+      "kind": "factory",
+      "confidence": "medium",
+      "candidates": [
+        {
+          "name": "createDraftHandler",
+          "score": 60
+        }
+      ],
+      "resultShape": "unknown"
+    },
+    {
+      "apiId": "rule.scenarioSuite.createDraft",
+      "file": "src/rule/scenarioSuite/rule.scenarioSuite.createDraft.handler.ts",
+      "entry": "createDraftHandler",
+      "kind": "factory",
+      "confidence": "medium",
+      "candidates": [
+        {
+          "name": "createDraftHandler",
+          "score": 60
+        },
+        {
+          "name": "executeCreateDraft",
+          "score": 50
+        },
+        {
+          "name": "runCreateDraft",
+          "score": 50
+        }
+      ],
+      "resultShape": "result-union"
+    },
+    {
+      "apiId": "rule.sharedAllocation.createDraft",
+      "file": "src/rule/sharedAllocation/rule.sharedAllocation.createDraft.handler.ts",
+      "entry": "handleCreateSharedAllocationDraft",
+      "kind": "direct",
+      "confidence": "high",
+      "candidates": [
+        {
+          "name": "handleCreateSharedAllocationDraft",
+          "score": 130
+        },
+        {
+          "name": "createHandlerContext",
+          "score": 90
+        },
+        {
+          "name": "incrementDecimal",
+          "score": 50
+        },
+        {
+          "name": "applyCreateDraft",
+          "score": 50
+        }
+      ],
+      "resultShape": "unknown"
+    },
+    {
+      "apiId": "rule.shipmentPolicy.createDraft",
+      "file": "src/rule/shipmentPolicy/rule.shipmentPolicy.createDraft.handler.ts",
+      "entry": "handleCreateDraft",
+      "kind": "direct",
+      "confidence": "high",
+      "candidates": [
+        {
+          "name": "handleCreateDraft",
+          "score": 130
+        },
+        {
+          "name": "createCreateDraftHandler",
+          "score": 60
+        }
+      ],
+      "resultShape": "unknown"
+    },
+    {
+      "apiId": "rule.simulateDraft",
+      "file": "src/rule/simulateDraft/rule.simulateDraft.handler.ts",
+      "entry": "handleRuleSimulateDraft",
+      "kind": "direct",
+      "confidence": "high",
+      "candidates": [
+        {
+          "name": "handleRuleSimulateDraft",
+          "score": 130
+        }
+      ],
+      "resultShape": "unknown"
+    },
+    {
+      "apiId": "rule.subcontractLoss.createDraft",
+      "file": "src/rule/subcontractLoss/rule.subcontractLoss.createDraft.handler.ts",
+      "entry": "handleSubcontractLossCreateDraft",
+      "kind": "direct",
+      "confidence": "high",
+      "candidates": [
+        {
+          "name": "handleSubcontractLossCreateDraft",
+          "score": 130
+        },
+        {
+          "name": "createRuleStore",
+          "score": 90
+        },
+        {
+          "name": "createSubcontractLossCreateDraftHandler",
+          "score": 60
+        },
+        {
+          "name": "toErrorBody",
+          "score": 50
+        }
+      ],
+      "resultShape": "unknown"
+    },
+    {
+      "apiId": "rule.submitDraft",
+      "file": "src/rule/submitDraft/rule.submitDraft.handler.ts",
+      "entry": "submitDraft",
+      "kind": "direct",
+      "confidence": "high",
+      "candidates": [
+        {
+          "name": "submitDraft",
+          "score": 125
+        },
+        {
+          "name": "createSubmitDraftHandler",
+          "score": 60
+        }
+      ],
+      "resultShape": "unknown"
+    },
+    {
+      "apiId": "rule.trustGovernance.createDraft",
+      "file": "src/rule/trustGovernance/rule.trustGovernance.createDraft.handler.ts",
+      "entry": "handleCreateDraft",
+      "kind": "direct",
+      "confidence": "high",
+      "candidates": [
+        {
+          "name": "handleCreateDraft",
+          "score": 130
+        },
+        {
+          "name": "createCreateDraftHandler",
+          "score": 60
+        }
+      ],
+      "resultShape": "unknown"
+    },
+    {
+      "apiId": "rule.validateDraft",
+      "file": "src/rule/validateDraft/rule.validateDraft.handler.ts",
+      "entry": "handleValidateDraft",
+      "kind": "direct",
+      "confidence": "high",
+      "candidates": [
+        {
+          "name": "handleValidateDraft",
+          "score": 130
+        },
+        {
+          "name": "incrementDecimalVersion",
+          "score": 50
+        },
+        {
+          "name": "executeValidateDraft",
+          "score": 50
+        }
+      ],
+      "resultShape": "unknown"
+    },
+    {
+      "apiId": "rule.wageSharing.createDraft",
+      "file": "src/rule/wageSharing/rule.wageSharing.createDraft.handler.ts",
+      "entry": "handleCreateDraft",
+      "kind": "direct",
+      "confidence": "high",
+      "candidates": [
+        {
+          "name": "handleCreateDraft",
+          "score": 130
+        }
+      ],
+      "resultShape": "unknown"
+    },
+    {
+      "apiId": "simulation.profileAdoption.createDraft",
+      "file": "src/simulation/profileAdoption/simulation.profileAdoption.createDraft.handler.ts",
+      "entry": "handleCreateDraft",
+      "kind": "direct",
+      "confidence": "high",
+      "candidates": [
+        {
+          "name": "handleCreateDraft",
+          "score": 130
+        },
+        {
+          "name": "createProfileAdoptionCreateDraftHandler",
+          "score": 60
+        },
+        {
+          "name": "handler",
+          "score": 50
+        }
+      ],
+      "resultShape": "unknown"
+    },
+    {
+      "apiId": "simulation.profileRegistration.createDraft",
+      "file": "src/simulation/profileRegistration/simulation.profileRegistration.createDraft.handler.ts",
+      "entry": "createDraft",
+      "kind": "direct",
+      "confidence": "high",
+      "candidates": [
+        {
+          "name": "createDraft",
+          "score": 125
+        },
+        {
+          "name": "createDraftHandler",
+          "score": 60
+        },
+        {
+          "name": "incrementVersion",
+          "score": 50
+        }
+      ],
+      "resultShape": "unknown"
+    },
+    {
+      "apiId": "simulation.profileRevocation.createDraft",
+      "file": "src/simulation/profileRevocation/simulation.profileRevocation.createDraft.handler.ts",
+      "entry": "handleCreateDraftRequest",
+      "kind": "direct",
+      "confidence": "high",
+      "candidates": [
+        {
+          "name": "handleCreateDraftRequest",
+          "score": 130
+        },
+        {
+          "name": "createProfileRevocationDraft",
+          "score": 90
+        },
+        {
+          "name": "createDraftHandler",
+          "score": 60
+        }
+      ],
+      "resultShape": "unknown"
+    },
+    {
+      "apiId": "subcontract.order.createDraft",
+      "file": "src/subcontract/order/subcontract.order.createDraft.handler.ts",
+      "entry": "handleCreateDraft",
+      "kind": "direct",
+      "confidence": "high",
+      "candidates": [
+        {
+          "name": "handleCreateDraft",
+          "score": 130
+        },
+        {
+          "name": "createDraft",
+          "score": 125
+        }
+      ],
+      "resultShape": "result-union"
+    },
+    {
+      "apiId": "supplier.agreement.createDraft",
+      "file": "src/supplier/agreement/supplier.agreement.createDraft.handler.ts",
+      "entry": "handleCreateDraft",
+      "kind": "direct",
+      "confidence": "high",
+      "candidates": [
+        {
+          "name": "handleCreateDraft",
+          "score": 130
+        }
+      ],
+      "resultShape": "result-union"
+    },
+    {
+      "apiId": "transport.event.record",
+      "file": "src/transport/event/transport.event.record.handler.ts",
+      "entry": "createTransportEventRecordHandler",
+      "kind": "direct",
+      "confidence": "medium",
+      "candidates": [
+        {
+          "name": "createTransportEventRecordHandler",
+          "score": 60
+        }
+      ],
+      "resultShape": "unknown"
+    },
+    {
+      "apiId": "transport.freight.createDraft",
+      "file": "src/transport/freight/transport.freight.createDraft.handler.ts",
+      "entry": "handleCreateDraft",
+      "kind": "direct",
+      "confidence": "high",
+      "candidates": [
+        {
+          "name": "handleCreateDraft",
+          "score": 130
+        },
+        {
+          "name": "createDraft",
+          "score": 125
+        },
+        {
+          "name": "createDraftSafe",
+          "score": 90
+        },
+        {
+          "name": "createDraftHandler",
+          "score": 60
+        }
+      ],
+      "resultShape": "ok-result"
+    },
+    {
+      "apiId": "transport.route.createDraft",
+      "file": "src/transport/route/transport.route.createDraft.handler.ts",
+      "entry": "createTransportRouteCreateDraftHandler",
+      "kind": "direct",
+      "confidence": "medium",
+      "candidates": [
+        {
+          "name": "createTransportRouteCreateDraftHandler",
+          "score": 60
+        },
+        {
+          "name": "handler",
+          "score": 50
+        }
+      ],
+      "resultShape": "unknown"
+    }
+  ]
+}
