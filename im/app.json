@@ -1,0 +1,37 @@
+{
+  "$schema": "./app.schema.md",
+  "note": "T-Q1-im-app 产物：一租户一 IM 应用（SDKAppID）映射与 0 元体验版边界。SecretKey 不在此文件，见 cloud/im/.env（不入库）。",
+  "dataCenter": "中国",
+  "edition": {
+    "name": "体验版",
+    "price": "0 元/月",
+    "limits": {
+      "maxUsersPerApp": 100,
+      "maxMembersPerGroup": 20,
+      "messageRoamingDays": 7
+    },
+    "notes": [
+      "100 用户上限按应用（SDKAppID）计算，各租户独立",
+      "单群 20 人为硬上限，超出须升专业版（1499 元/月）",
+      "漫游 7 天不可延长；7 天后只能依赖内网存档库（见 T-Q4-archive-*）"
+    ]
+  },
+  "apps": [
+    {
+      "tenantId": "xude",
+      "tenantName": "旭德铝制品",
+      "sdkAppId": 1600175729,
+      "dataCenter": "中国",
+      "edition": "体验版",
+      "adminIdentifier": "administrator",
+      "createdAt": "2026-11-27",
+      "evidence": "03-接入前资源准备清单.md §一；01-腾讯云IM集成详细设计.md §1.2"
+    }
+  ],
+  "rules": {
+    "oneTenantOneApp": true,
+    "reason": "SDKAppID 是 IM 的隔离单位，跨租户共住一个应用会串消息、串群、抢 100 用户额度",
+    "sdkAppIdIsPublic": true,
+    "secretKeyLocation": "cloud/im/.env（或 cloud/im/tenants/.env.<tenantId>），只进服务端内存"
+  }
+}

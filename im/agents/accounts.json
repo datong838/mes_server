@@ -1,0 +1,36 @@
+{
+  "note": "T-Q1-agent-account 产物：智能体 IM 账号清单（一岗一号，禁止共用/冒用；离岗冻结）。账号格式见 cloud/im/auth/usersig.ts 的 IDENTIFIER_RULES。",
+  "prefix": "agent_",
+  "rules": {
+    "oneAgentOneAccount": true,
+    "noSharedAccount": "禁止多岗位共用一个 agent 账号（审计无法归因，且离职后无法单独冻结）",
+    "noImpersonation": "智能体只能以自己的账号发言；不得代员工发言、不得冒用 m_ 账号",
+    "freezeOnLeave": "岗位撤销/人员离岗 → status=disabled + 调 kick 下线，不删除账号（保留审计链）"
+  },
+  "accounts": [
+    {
+      "identifier": "agent_qa_assistant",
+      "displayName": "质量助手",
+      "ownerDept": "quality",
+      "capabilities": ["quality.case.query", "quality.measure.draft"],
+      "status": "enabled",
+      "boundAt": "2026-11-27"
+    },
+    {
+      "identifier": "agent_delivery_tracker",
+      "displayName": "交付跟进助手",
+      "ownerDept": "delivery",
+      "capabilities": ["delivery.notice.query", "delivery.risk.draft"],
+      "status": "enabled",
+      "boundAt": "2026-11-27"
+    },
+    {
+      "identifier": "agent_purchase_assistant",
+      "displayName": "采购助手",
+      "ownerDept": "purchase",
+      "capabilities": ["purchase.request.query", "purchase.quote.compare"],
+      "status": "enabled",
+      "boundAt": "2026-11-27"
+    }
+  ]
+}
