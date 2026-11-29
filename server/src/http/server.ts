@@ -206,6 +206,28 @@ function describeShape(v: unknown): string {
   return keys.length === 0 ? 'object{}' : `object{${keys.slice(0, 4).join(',')}}`;
 }
 
+/**
+ * 把 handler 抛出的异常压平成响应体。
+ *
+ * 为什么单独成函数：catch 里若只取 code/message，`PgRepoError` 之类带的 details
+ * 会被丢掉，前端只能看到一句 message——分不清是「版本冲突（附 expected/actual）」
+ * 还是「真的炸了」。这里保留 details/issues/field。
+ */
+export function errorResponseOf(e: unknown, apiId: string): Record<string, unknown> {
+  const err = (e ?? {}) as {
+    code?: unknown; message?: unknown; details?: unknown; issues?: unknown; field?: unknown;
+  };
+  const out: Record<string, unknown> = {
+    code: typeof err.code === 'string' && err.code.length > 0 ? err.code : 'INTERNAL_ERROR',
+    message: typeof err.message === 'string' && err.message.length > 0 ? err.message : 'unhandled error',
+    apiId,
+  };
+  if (err.details !== undefined) out.details = err.details;
+  if (err.issues !== undefined) out.issues = err.issues;
+  if (err.field !== undefined) out.field = err.field;
+  return out;
+}
+
 export interface NormalizedResponse {
   status: number;
   body: unknown;
@@ -391,12 +413,8 @@ export function createApiServer(opts: ServerOptions): ApiServer {
     } catch (e) {
       // 自审用：把真实栈打出来（生产可降级为日志级别控制）
       if (process.env.M2_DEBUG === '1') console.error('[handler-throw]', (e as Error).stack);
-      const err = e as { code?: string; message?: string };
-      record(res, route.apiId, statusForCode(err?.code) || 500, {
-        code: err?.code ?? 'INTERNAL_ERROR',
-        message: err?.message ?? 'unhandled error',
-        apiId: route.apiId,
-      }, startedAt, req);
+      const body = errorResponseOf(e, route.apiId);
+      record(res, route.apiId, statusForCode(body['code'] as string | undefined) || 500, body, startedAt, req);
     }
   }
 

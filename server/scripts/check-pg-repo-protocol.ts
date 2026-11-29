@@ -61,8 +61,32 @@ function main(): void {
     produced += 1;
     const src = readFileSync(paths.ts, 'utf8');
     const expect = pgRepoExportName(d.apiId);
+    const problems: string[] = [];
+
+    // ②-1 约定导出名（registry 按它查找）
     if (!new RegExp(`export\\s+(?:const|function)\\s+${expect}\\b`).test(src)) {
-      console.log(`  ✗ ${d.apiId} 缺少约定导出 ${expect}`);
+      problems.push(`缺少约定导出 ${expect}`);
+    }
+
+    // ②-2 必须经协议类型约束（definePgRepo / PgRepoFactory），否则「实现是否满足
+    //       handler 的 repo 接口」只能等运行时才发现
+    if (!/definePgRepo\s*<|PgRepoFactory\s*</.test(src)) {
+      problems.push('未使用 definePgRepo<T>() / PgRepoFactory<T> 做类型约束');
+    }
+
+    // ②-3 不得自建连接池：pool 必须由 deps 传入（分片路由决定连哪个库）
+    if (/new\s+Pool\s*\(/.test(src)) {
+      problems.push('自建了 Pool（必须用 deps.pool，否则绕过分片路由）');
+    }
+
+    // ②-4 聚合提交必须用 withTx：出现多写却无事务，会留下半成功状态
+    if (/\b(commit|apply)/i.test(d.apiId) && !/withTx\s*\(/.test(src)) {
+      // 仅提示，不判失败：是否多写要看实现；由卡级验收把关
+      console.log(`  ~ ${d.apiId} 建议用 withTx 包事务（多写场景）`);
+    }
+
+    if (problems.length > 0) {
+      console.log(`  ✗ ${d.apiId}: ${problems.join('；')}`);
       bad += 1;
     } else {
       console.log(`  ✓ ${d.apiId} → ${expect}`);
