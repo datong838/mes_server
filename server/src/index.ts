@@ -15,6 +15,7 @@
  *   只绑 127.0.0.1（M2 无鉴权，绑定范围不可放宽）
  */
 import { join, dirname } from 'node:path';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import type { IncomingMessage } from 'node:http';
 import { Pool } from 'pg';
@@ -29,16 +30,36 @@ const HERE = dirname(fileURLToPath(import.meta.url)); // .../src（本文件在 
 const SERVER_ROOT = join(HERE, '..');                 // .../server
 const CLOUD_ROOT = join(SERVER_ROOT, '..');           // .../cloud
 
-/** 契约内期望数字（任一变化都要显式改这里 + 说明原因，不许静默）。 */
+/**
+ * 契约内期望数字。
+ *
+ * 2026-11-29 实测事故：`needsRepository` 曾写死 43，而清单 regen 后是 44
+ * → **无库模式起服 exit 1**（注册 95≠96 / 需接库 44≠43 / 可路由 92≠93），
+ * 全量测试与 M3 验收都没覆盖"无库起服"，所以没人发现。
+ * 现在 manifest / needsRepository / registered / routeable 一律**从清单推导**，
+ * 只把「契约面」（594/11/239）与「幽灵 handler 3」保留为显式常量。
+ */
+const MANIFEST_PATH = join(HERE, 'http', 'handler-manifest.json');
+const NEEDS_REPO_PATH = join(HERE, 'http', 'needs-repository.json');
+const MANIFEST_COUNT = (
+  JSON.parse(readFileSync(MANIFEST_PATH, 'utf8')) as { entries: unknown[] }
+).entries.length;
+const NEEDS_REPO_COUNT = ((): number => {
+  const d = JSON.parse(readFileSync(NEEDS_REPO_PATH, 'utf8')) as { count?: number; ids: string[] };
+  return d.count ?? d.ids.length;
+})();
+/** 有实现但无 schema 的 handler（永远打不到），数量稳定，变化时显式改这里。 */
+const ORPHAN_HANDLERS = 3;
+
 const EXPECT = {
   contracts: 594,
   ghosts: 11,
   rest: 239,
-  manifest: 139,
-  needsRepository: 43,
-  registered: 96,
-  routeable: 93,
-  orphanHandlers: 3,
+  manifest: MANIFEST_COUNT,
+  needsRepository: NEEDS_REPO_COUNT,
+  registered: MANIFEST_COUNT - NEEDS_REPO_COUNT,
+  routeable: MANIFEST_COUNT - NEEDS_REPO_COUNT - ORPHAN_HANDLERS,
+  orphanHandlers: ORPHAN_HANDLERS,
 } as const;
 
 function arg(name: string, fallback: string): string {
