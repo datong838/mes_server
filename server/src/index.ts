@@ -16,9 +16,13 @@
  */
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import type { IncomingMessage } from 'node:http';
+import { Pool } from 'pg';
 import { loadRouteTable } from './http/router.js';
 import { createApiServer } from './http/server.js';
 import { createRegistry } from './http/registry.js';
+import { AuthService } from './auth/service.js';
+import { createAuthRoutes } from './auth/routes.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url)); // .../src（本文件在 src/ 根）
 const SERVER_ROOT = join(HERE, '..');                 // .../server
@@ -41,6 +45,14 @@ function arg(name: string, fallback: string): string {
   return i >= 0 && process.argv[i + 1] ? process.argv[i + 1] : fallback;
 }
 
+/** 从未授权请求里取 Bearer token。 */
+function bearerOf(req: IncomingMessage): string | null {
+  const h = req.headers['authorization'];
+  if (typeof h !== 'string') return null;
+  const m = /^Bearer\s+(.+)$/i.exec(h.trim());
+  return m ? m[1] : null;
+}
+
 async function main(): Promise<void> {
   const port = Number(arg('--port', '8080'));
   const contractsDir = join(CLOUD_ROOT, 'contracts', 'schemas');
@@ -57,8 +69,33 @@ async function main(): Promise<void> {
   const routeable = registeredIds.length - orphans.length;
   const needsRepo = registry.needsRepositoryIds();
 
+  // ── 数据库与鉴权（M3-1a）──────────────────────────────────
+  // 未配置库 → 内存模式（保留 M2 行为，测试不依赖库）
+  // 配置了库却连不上 / 表缺失 → 起服失败，不静默降级
+  const dbUrl = process.env.MES_DATABASE_URL ?? process.env.DATABASE_URL;
+  let pool: Pool | undefined;
+  let authService: AuthService | undefined;
+  let authRoutes: ReturnType<typeof createAuthRoutes> | undefined;
+  let authProblem: string | null = null;
+
+  if (dbUrl) {
+    pool = new Pool({ connectionString: dbUrl, max: 10, connectionTimeoutMillis: 3000 });
+    try {
+      const t = await pool.query(`select to_regclass('auth.tenant') is not null as ok`);
+      if (!t.rows[0]?.ok) {
+        authProblem = 'auth 表缺失 —— 先跑 scripts/seed.ts';
+      } else {
+        authService = new AuthService({ pool });
+        authRoutes = createAuthRoutes(authService);
+      }
+    } catch (e) {
+      authProblem = `连库失败：${(e as Error).message}`;
+    }
+  }
+
   // ── 启动自检 ────────────────────────────────────────────────
   const problems: string[] = [];
+  if (authProblem) problems.push(authProblem);
   if (table.stats.contract !== EXPECT.contracts) problems.push(`契约路由 ${table.stats.contract} ≠ ${EXPECT.contracts}`);
   if (table.ghostApiIds.length !== EXPECT.ghosts) problems.push(`幽灵 api ${table.ghostApiIds.length} ≠ ${EXPECT.ghosts}`);
   if (table.stats.rest !== EXPECT.rest) problems.push(`REST 登记 ${table.stats.rest} ≠ ${EXPECT.rest}`);
@@ -82,11 +119,39 @@ async function main(): Promise<void> {
     return;
   }
 
-  const api = createApiServer({ table, handlers: registry, contractsDir, port });
+  // AUTH_MODE=on 才拦业务路由；默认 off（M3 联调前保持 M2 行为）
+  const authMode = (process.env.AUTH_MODE ?? 'off').toLowerCase();
+  const authorize = authMode === 'on' && authService
+    ? async (req: IncomingMessage) => {
+        const token = bearerOf(req);
+        const r = await authService!.verifyAccess(token ?? '');
+        if (!r.ok) {
+          return { ok: false as const, status: 401, code: r.error.code, message: r.error.message };
+        }
+        return { ok: true as const, principal: r.value };
+      }
+    : undefined;
+
+  const api = createApiServer({
+    table, handlers: registry, contractsDir, port,
+    beforeRoute: authRoutes ? (req, res, path) => authRoutes!.handle(req, res, path) : undefined,
+    authorize,
+  });
   const actual = await api.listen(port);
-  console.log(`\n✓ 监听 http://127.0.0.1:${actual}（只绑本地；M2 无鉴权）`);
+  console.log(`\n✓ 监听 http://127.0.0.1:${actual}（只绑本地）`);
   console.log(`  契约入口：POST/GET /api/cmd/<api_id>（594 条；${routeable} 条可打 + ${needsRepo.length} 条 501 NEEDS_REPOSITORY + ${table.stats.contract - routeable - needsRepo.length} 条 501 NOT_IMPLEMENTED）`);
   console.log(`  REST 入口：/api/tnet/*（239 条全部四态错误，M4 映射后翻绿）`);
+  if (authService) {
+    console.log(`  鉴权：/api/auth/{login,refresh,logout,whoami}（业务路由校验：${authMode === 'on' ? '开' : '关'}）`);
+  } else {
+    console.log('  鉴权：未启用（无 MES_DATABASE_URL）—— 内存模式，保留 M2 行为');
+  }
+
+  const shutdown = (): void => {
+    void api.close().finally(() => { void pool?.end(); });
+  };
+  process.once('SIGTERM', shutdown);
+  process.once('SIGINT', shutdown);
 }
 
 void main();

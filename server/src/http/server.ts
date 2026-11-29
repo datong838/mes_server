@@ -30,6 +30,12 @@ export interface HandlerResolver {
   unavailable?(apiId: string): string | undefined;
 }
 
+export interface PrincipalLike {
+  credentialId: string;
+  tenantId: string;
+  sessionGroup?: string;
+}
+
 export interface ServerOptions {
   table: RouteTable;
   handlers: HandlerResolver;
@@ -38,6 +44,12 @@ export interface ServerOptions {
   port?: number;
   /** 测试注入用：不真正 listen。 */
   now?: () => string;
+  /** 前置路由（如 /api/auth/*）：返回 true 表示已处理，不再走契约/REST 路由。 */
+  beforeRoute?: (req: IncomingMessage, res: ServerResponse, path: string) => Promise<boolean>;
+  /** 业务路由鉴权：未配置 = 不鉴权（AUTH_MODE=off / 测试）。 */
+  authorize?: (req: IncomingMessage) => Promise<
+    { ok: true; principal: PrincipalLike } | { ok: false; status: number; code: string; message: string }
+  >;
 }
 
 export interface ReceiptLedger {
@@ -263,6 +275,13 @@ export function createApiServer(opts: ServerOptions): ApiServer {
   async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
     const startedAt = now();
     const rawPath = req.url ?? '/';
+
+    // ── 前置路由：鉴权端点（不进契约路由表）────────────────────
+    if (opts.beforeRoute) {
+      const handled = await opts.beforeRoute(req, res, rawPath.split('?')[0]);
+      if (handled) return;
+    }
+
     const m = match(opts.table, rawPath);
 
     // ── 四态错误（无需读 body 的分支先判，尽早返回） ──────────────
@@ -288,6 +307,16 @@ export function createApiServer(opts: ServerOptions): ApiServer {
         message: `${route.apiId} expects ${route.method}`,
       }, startedAt, req);
       return;
+    }
+
+    // ── 业务路由鉴权（未配置则跳过，见 AUTH_MODE）────────────────
+    if (opts.authorize) {
+      const a = await opts.authorize(req);
+      if (!a.ok) {
+        record(res, route.apiId, a.status, { code: a.code, message: a.message }, startedAt, req);
+        return;
+      }
+      (req as IncomingMessage & { principal?: PrincipalLike }).principal = a.principal;
     }
 
     // ── body 防御 ────────────────────────────────────────────────
