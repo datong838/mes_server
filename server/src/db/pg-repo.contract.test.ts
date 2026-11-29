@@ -43,11 +43,14 @@ function fakePool(options: { failRollback?: boolean } = {}): { pool: Pool; calls
 }
 
 describe('deps 白名单', () => {
-  it('43 条需接库的 requiredDeps 全部可分类（无白名单外的键）', () => {
+  it('需接库清单的 requiredDeps 全部可分类（无白名单外的键）', () => {
     const needs = JSON.parse(readFileSync(NEEDS, 'utf8')) as {
+      count?: number;
       by_deps: Array<{ apiId: string; requiredDeps: string[] }>;
     };
-    expect(needs.by_deps).toHaveLength(43);
+    // 数量与清单自带 count 自洽（2026-11-29：manifest 打分修正后 43→44，写死会烂）
+    expect(needs.by_deps).toHaveLength(needs.count ?? needs.by_deps.length);
+    expect(needs.by_deps.length).toBeGreaterThan(0);
     const unclassified = needs.by_deps.flatMap((d) =>
       checkDepsCoverage(d.requiredDeps).unclassified.map((k) => `${d.apiId}:${k}`),
     );

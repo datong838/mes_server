@@ -166,8 +166,12 @@ function candidatesOf(src: string, apiId: string): Candidate[] {
     let score = 0;
     if (/^handle[A-Z]/.test(name)) score = 130;                 // 执行入口
     else if (name === actionCamel) score = 125;                 // 与 api 动作同名
-    else if (/^create[A-Z].*Handler$/.test(name)) score = 60;   // 工厂，降权
+    // 2026-11-29 实测事故：createXxxHandler（校验+编排的**真正入口**）曾被降权到 60，
+    // 输给同文件的 createXxxService（内部服务，收已校验请求，90 分）→ 接线后 500。
+    // Handler 应高于一般 create*；内部 Service 降权（它假定入参已校验）。
+    else if (/^create[A-Z].*Handler$/.test(name)) score = 120;
     else if (/Handler$/.test(name)) score = 100;
+    else if (/Service$/.test(name)) score = 40;
     else if (/^create[A-Z]/.test(name)) score = 90;
     else if (/^[a-z][A-Za-z0-9]*$/.test(name)) score = 50;
     if (score > 0) out.push({ name, score });

@@ -1,7 +1,7 @@
 {
   "note": "由 scripts/gen-handler-manifest.ts 依据「非 direct 形态 + deps 类型含必填属性」生成。M2 无持久化库，这些 handler 不注册，HTTP 层返 501 NEEDS_REPOSITORY。M3 接 pg 时按 depsType/requiredDeps 注入真 repo 即翻绿。",
   "generated_from": "handler-manifest.json",
-  "count": 43,
+  "count": 44,
   "ids": [
     "delegation.grantLimited",
     "master.department.createDraft",
@@ -9,6 +9,7 @@
     "master.legalEntity.createDraft",
     "master.team.createDraft",
     "master.uom.createDraft",
+    "materialConversion.recordLoss",
     "mold.approveMaintenanceRequest",
     "mold.completeMaintenance",
     "mold.correctCustodyRecord",
@@ -22,20 +23,20 @@
     "purchase.adoptSupplierQuotation",
     "purchase.order.createDraft",
     "quality.consumerSelection.get",
-    "quality.grantPieceRelease",
     "quality.measurementAttempt.reconcileUnknown",
     "quality.openInspection",
     "quality.publishDraftPlan",
     "quality.reverseExemptQuantity",
     "quality.samplePiece.dispose",
     "quality.samplePiece.extendRetention",
+    "quality.samplePiece.transferCustody",
     "quality.samplingCollection.appendAmendment",
     "rule.countVariance.createDraft",
     "rule.credit.createDraft",
     "rule.energyMeter.createDraft",
     "rule.interestCommission.createDraft",
-    "rule.partitionCapacity.createDraft",
     "rule.profileAdoption.createDraft",
+    "rule.qualityObligation.createDraft",
     "rule.retireFuture",
     "rule.sampling_sharing.createDraft",
     "rule.scenarioSuite.createDraft",
@@ -102,6 +103,15 @@
         "evidenceRepository",
         "policyRepository",
         "idempotencyStore"
+      ]
+    },
+    {
+      "apiId": "materialConversion.recordLoss",
+      "invoke": "factory",
+      "depsType": "RecordLossDeps",
+      "requiredDeps": [
+        "repo",
+        "idempotency"
       ]
     },
     {
@@ -212,12 +222,6 @@
       ]
     },
     {
-      "apiId": "quality.grantPieceRelease",
-      "invoke": "factory-object",
-      "depsType": "unknown",
-      "requiredDeps": []
-    },
-    {
       "apiId": "quality.measurementAttempt.reconcileUnknown",
       "invoke": "factory",
       "depsType": "ReconcileUnknownHandlerDeps",
@@ -266,6 +270,12 @@
       ]
     },
     {
+      "apiId": "quality.samplePiece.transferCustody",
+      "invoke": "factory-object",
+      "depsType": "TransferCustodyDeps",
+      "requiredDeps": []
+    },
+    {
       "apiId": "quality.samplingCollection.appendAmendment",
       "invoke": "factory-object",
       "depsType": "AppendAmendmentHandlerDeps",
@@ -307,19 +317,17 @@
       ]
     },
     {
-      "apiId": "rule.partitionCapacity.createDraft",
-      "invoke": "with-deps",
-      "depsType": "CreateDraftDeps",
-      "requiredDeps": [
-        "repo",
-        "clock",
-        "newId"
-      ]
-    },
-    {
       "apiId": "rule.profileAdoption.createDraft",
       "invoke": "factory",
       "depsType": "CreateDraftHandlerDeps",
+      "requiredDeps": [
+        "repo"
+      ]
+    },
+    {
+      "apiId": "rule.qualityObligation.createDraft",
+      "invoke": "factory",
+      "depsType": "QualityObligationCreateDraftDeps",
       "requiredDeps": [
         "repo"
       ]

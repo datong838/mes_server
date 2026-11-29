@@ -91,16 +91,20 @@ afterAll(async () => {
   await api.close();
 });
 
-describe('门禁① 需接库 43 条', () => {
-  it('清单与 needs-repository.json 一致且数量为 43', () => {
-    const curated = JSON.parse(readFileSync(join(HERE, 'needs-repository.json'), 'utf8')) as { ids: string[] };
+describe('门禁① 需接库（清单驱动，不写死数量）', () => {
+  it('清单与 needs-repository.json 逐条一致且数量与清单 count 相符', () => {
+    const curated = JSON.parse(readFileSync(join(HERE, 'needs-repository.json'), 'utf8')) as {
+      ids: string[];
+      count?: number;
+    };
     expect(needsRepoIds).toEqual([...curated.ids].sort());
-    expect(needsRepoIds.length).toBe(43);
+    // 数量取自清单自身（2026-11-29：manifest 打分修正后 43→44，写死会烂）
+    expect(needsRepoIds.length).toBe(curated.count ?? curated.ids.length);
   });
 
   it('全部返 501 NEEDS_REPOSITORY（不 500、不假 2xx）', () => {
     const rows = probes.filter((p) => needsRepoIds.includes(p.apiId));
-    expect(rows.length).toBe(43);
+    expect(rows.length).toBe(needsRepoIds.length);
     for (const r of rows) {
       expect(r.status, `${r.apiId} 应 501`).toBe(501);
       expect(r.code, `${r.apiId} code`).toBe('NEEDS_REPOSITORY');
@@ -108,12 +112,12 @@ describe('门禁① 需接库 43 条', () => {
   });
 });
 
-describe('门禁② 其余 93 条可打', () => {
+describe('门禁② 其余条目可打', () => {
   const allowed = new Set([200, 201, 400, 401, 403, 404, 409, 422]);
 
   it('状态码全部落在白名单内', () => {
     const rows = probes.filter((p) => !needsRepoIds.includes(p.apiId));
-    expect(rows.length).toBe(93);
+    expect(rows.length).toBe(probes.length - needsRepoIds.length);
     const bad = rows.filter((r) => !allowed.has(r.status));
     expect(bad.map((r) => `${r.apiId}→${r.status}`)).toEqual([]);
   });

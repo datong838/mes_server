@@ -2,18 +2,18 @@
   "generated_by": "scripts/gen-handler-manifest.ts",
   "total": 139,
   "by_confidence": {
-    "high": 105,
-    "medium": 30,
-    "needsReview": 4
+    "high": 131,
+    "medium": 7,
+    "needsReview": 1
   },
   "by_invoke": {
-    "with-deps": 56,
-    "direct": 58,
-    "factory": 16,
+    "with-deps": 57,
+    "direct": 51,
+    "factory": 22,
     "factory-instance": 6,
     "factory-object": 3
   },
-  "needs_repository": 43,
+  "needs_repository": 44,
   "entries": [
     {
       "apiId": "access.emergency.approve",
@@ -58,7 +58,7 @@
         },
         {
           "name": "createReviewUsesHandler",
-          "score": 60
+          "score": 120
         }
       ],
       "resultShape": "ok-result"
@@ -82,7 +82,7 @@
         },
         {
           "name": "createDraftHandler",
-          "score": 60
+          "score": 120
         },
         {
           "name": "sha256Hex",
@@ -90,7 +90,7 @@
         },
         {
           "name": "defaultCreateDraftService",
-          "score": 50
+          "score": 40
         }
       ],
       "resultShape": "http-envelope"
@@ -114,7 +114,7 @@
         },
         {
           "name": "createCreateDraftHandler",
-          "score": 60
+          "score": 120
         },
         {
           "name": "canonicalJsonStringify",
@@ -158,11 +158,11 @@
       "depsType": null,
       "requiredDeps": [],
       "arity": 2,
-      "confidence": "medium",
+      "confidence": "high",
       "candidates": [
         {
           "name": "createDraftHandler",
-          "score": 60
+          "score": 120
         },
         {
           "name": "idempotencyKey",
@@ -224,7 +224,7 @@
         },
         {
           "name": "createCreateDraftHandler",
-          "score": 60
+          "score": 120
         },
         {
           "name": "ok",
@@ -256,7 +256,7 @@
         },
         {
           "name": "createDraftHandler",
-          "score": 60
+          "score": 120
         },
         {
           "name": "executeCreateDraft",
@@ -284,11 +284,11 @@
         },
         {
           "name": "createCreateDraftHandler",
-          "score": 60
+          "score": 120
         },
         {
           "name": "createDraftHandler",
-          "score": 60
+          "score": 120
         }
       ],
       "resultShape": "unknown"
@@ -336,7 +336,7 @@
         },
         {
           "name": "createQualityCharacteristicCreateDraftHandler",
-          "score": 60
+          "score": 120
         }
       ],
       "resultShape": "unknown"
@@ -392,7 +392,7 @@
         },
         {
           "name": "createBomCreateDraftHandler",
-          "score": 60
+          "score": 120
         },
         {
           "name": "canonicalize",
@@ -424,7 +424,7 @@
         },
         {
           "name": "createCreateDraftHandler",
-          "score": 60
+          "score": 120
         },
         {
           "name": "executeCreateDraft",
@@ -507,16 +507,16 @@
           "score": 125
         },
         {
+          "name": "createReplaceApprovedHandler",
+          "score": 120
+        },
+        {
           "name": "expenseReplaceApprovedHandler",
           "score": 100
         },
         {
           "name": "createReplaceApprovedRepository",
           "score": 90
-        },
-        {
-          "name": "createReplaceApprovedHandler",
-          "score": 60
         }
       ],
       "resultShape": "unknown"
@@ -568,7 +568,7 @@
         },
         {
           "name": "createReverseApprovedHandler",
-          "score": 60
+          "score": 120
         }
       ],
       "resultShape": "unknown"
@@ -587,11 +587,11 @@
         "ports"
       ],
       "arity": 1,
-      "confidence": "medium",
+      "confidence": "high",
       "candidates": [
         {
           "name": "createDepartmentCreateDraftHandler",
-          "score": 60
+          "score": 120
         }
       ],
       "resultShape": "ok-result"
@@ -615,7 +615,7 @@
         },
         {
           "name": "createCreateDraftHandler",
-          "score": 60
+          "score": 120
         }
       ],
       "resultShape": "unknown"
@@ -633,11 +633,11 @@
         "repository"
       ],
       "arity": 1,
-      "confidence": "medium",
+      "confidence": "high",
       "candidates": [
         {
           "name": "createEquipmentDraftHandler",
-          "score": 60
+          "score": 120
         }
       ],
       "resultShape": "result-union"
@@ -661,7 +661,7 @@
         },
         {
           "name": "createCreateDraftItemHandler",
-          "score": 60
+          "score": 120
         }
       ],
       "resultShape": "unknown"
@@ -717,7 +717,7 @@
         },
         {
           "name": "createMasterLocationCreateDraftHandler",
-          "score": 60
+          "score": 120
         }
       ],
       "resultShape": "unknown"
@@ -769,7 +769,7 @@
         },
         {
           "name": "createPartnerCreateDraftHandler",
-          "score": 60
+          "score": 120
         },
         {
           "name": "handler",
@@ -796,12 +796,12 @@
           "score": 130
         },
         {
-          "name": "createDraftStore",
-          "score": 90
+          "name": "createProductSpecCreateDraftHandler",
+          "score": 120
         },
         {
-          "name": "createProductSpecCreateDraftHandler",
-          "score": 60
+          "name": "createDraftStore",
+          "score": 90
         }
       ],
       "resultShape": "unknown"
@@ -809,23 +809,23 @@
     {
       "apiId": "master.site.createDraft",
       "file": "src/master/site/master.site.createDraft.handler.ts",
-      "entry": "masterSiteCreateDraftHandler",
-      "kind": "direct",
-      "invoke": "direct",
+      "entry": "createMasterSiteCreateDraftHandler",
+      "kind": "factory",
+      "invoke": "factory",
       "depsLooksRequired": false,
       "needsRepository": false,
       "depsType": null,
       "requiredDeps": [],
-      "arity": 0,
+      "arity": 1,
       "confidence": "high",
       "candidates": [
         {
-          "name": "masterSiteCreateDraftHandler",
-          "score": 100
+          "name": "createMasterSiteCreateDraftHandler",
+          "score": 120
         },
         {
-          "name": "createMasterSiteCreateDraftHandler",
-          "score": 60
+          "name": "masterSiteCreateDraftHandler",
+          "score": 100
         }
       ],
       "resultShape": "unknown"
@@ -845,11 +845,11 @@
         "ids"
       ],
       "arity": 1,
-      "confidence": "medium",
+      "confidence": "high",
       "candidates": [
         {
           "name": "createMasterTeamCreateDraftHandler",
-          "score": 60
+          "score": 120
         }
       ],
       "resultShape": "unknown"
@@ -870,11 +870,11 @@
         "idempotencyStore"
       ],
       "arity": 1,
-      "confidence": "medium",
+      "confidence": "high",
       "candidates": [
         {
           "name": "createMasterUomCreateDraftHandler",
-          "score": 60
+          "score": 120
         }
       ],
       "resultShape": "result-union"
@@ -922,7 +922,7 @@
         },
         {
           "name": "createAdjustFactsHandler",
-          "score": 60
+          "score": 120
         }
       ],
       "resultShape": "unknown"
@@ -969,12 +969,12 @@
           "score": 125
         },
         {
-          "name": "receiveOutputHandler",
-          "score": 100
+          "name": "createReceiveOutputHandler",
+          "score": 120
         },
         {
-          "name": "createReceiveOutputHandler",
-          "score": 60
+          "name": "receiveOutputHandler",
+          "score": 100
         },
         {
           "name": "deterministicUuid",
@@ -1006,23 +1006,26 @@
     {
       "apiId": "materialConversion.recordLoss",
       "file": "src/materialConversion/recordLoss/materialConversion.recordLoss.handler.ts",
-      "entry": "recordLossHandler",
-      "kind": "direct",
-      "invoke": "direct",
-      "depsLooksRequired": false,
-      "needsRepository": false,
-      "depsType": null,
-      "requiredDeps": [],
-      "arity": 0,
+      "entry": "createRecordLossHandler",
+      "kind": "factory",
+      "invoke": "factory",
+      "depsLooksRequired": true,
+      "needsRepository": true,
+      "depsType": "RecordLossDeps",
+      "requiredDeps": [
+        "repo",
+        "idempotency"
+      ],
+      "arity": 1,
       "confidence": "high",
       "candidates": [
         {
-          "name": "recordLossHandler",
-          "score": 100
+          "name": "createRecordLossHandler",
+          "score": 120
         },
         {
-          "name": "createRecordLossHandler",
-          "score": 60
+          "name": "recordLossHandler",
+          "score": 100
         }
       ],
       "resultShape": "unknown"
@@ -1030,27 +1033,27 @@
     {
       "apiId": "materialConversion.releaseOrder",
       "file": "src/materialConversion/releaseOrder/materialConversion.releaseOrder.handler.ts",
-      "entry": "releaseOrderHandler",
-      "kind": "direct",
-      "invoke": "direct",
+      "entry": "createReleaseOrderHandler",
+      "kind": "factory",
+      "invoke": "factory",
       "depsLooksRequired": false,
       "needsRepository": false,
       "depsType": null,
       "requiredDeps": [],
-      "arity": 0,
+      "arity": 1,
       "confidence": "high",
       "candidates": [
+        {
+          "name": "createReleaseOrderHandler",
+          "score": 120
+        },
         {
           "name": "releaseOrderHandler",
           "score": 100
         },
         {
-          "name": "createReleaseOrderHandler",
-          "score": 60
-        },
-        {
           "name": "releaseOrderService",
-          "score": 50
+          "score": 40
         }
       ],
       "resultShape": "unknown"
@@ -1094,7 +1097,7 @@
         },
         {
           "name": "createMoldAcceptHandler",
-          "score": 60
+          "score": 120
         },
         {
           "name": "acceptMold",
@@ -1114,11 +1117,11 @@
       "depsType": "ApproveMaintenanceRequestDeps",
       "requiredDeps": [],
       "arity": 1,
-      "confidence": "medium",
+      "confidence": "high",
       "candidates": [
         {
           "name": "createApproveMaintenanceRequestHandler",
-          "score": 60
+          "score": 120
         }
       ],
       "resultShape": "unknown"
@@ -1276,7 +1279,7 @@
         },
         {
           "name": "createDispatchCustodyTransferHandler",
-          "score": 60
+          "score": 120
         }
       ],
       "resultShape": "unknown"
@@ -1300,7 +1303,7 @@
         },
         {
           "name": "createPrepareCustodyTransferHandler",
-          "score": 60
+          "score": 120
         }
       ],
       "resultShape": "unknown"
@@ -1386,23 +1389,23 @@
     {
       "apiId": "mold.recordUse",
       "file": "src/mold/recordUse/mold.recordUse.handler.ts",
-      "entry": "moldRecordUseHandler",
-      "kind": "direct",
-      "invoke": "direct",
+      "entry": "createMoldRecordUseHandler",
+      "kind": "factory",
+      "invoke": "factory",
       "depsLooksRequired": false,
       "needsRepository": false,
-      "depsType": null,
+      "depsType": "MoldRecordUseHandlerDependencies",
       "requiredDeps": [],
-      "arity": 0,
+      "arity": 1,
       "confidence": "high",
       "candidates": [
         {
-          "name": "moldRecordUseHandler",
-          "score": 100
+          "name": "createMoldRecordUseHandler",
+          "score": 120
         },
         {
-          "name": "createMoldRecordUseHandler",
-          "score": 60
+          "name": "moldRecordUseHandler",
+          "score": 100
         },
         {
           "name": "handler",
@@ -1414,23 +1417,23 @@
     {
       "apiId": "mold.reinstateRetired",
       "file": "src/mold/reinstateRetired/mold.reinstateRetired.handler.ts",
-      "entry": "reinstateRetiredHandler",
-      "kind": "direct",
-      "invoke": "direct",
+      "entry": "createReinstateRetiredHandler",
+      "kind": "factory",
+      "invoke": "factory",
       "depsLooksRequired": false,
       "needsRepository": false,
-      "depsType": null,
+      "depsType": "ReinstateRetiredDeps",
       "requiredDeps": [],
-      "arity": 0,
+      "arity": 1,
       "confidence": "high",
       "candidates": [
         {
-          "name": "reinstateRetiredHandler",
-          "score": 100
+          "name": "createReinstateRetiredHandler",
+          "score": 120
         },
         {
-          "name": "createReinstateRetiredHandler",
-          "score": 60
+          "name": "reinstateRetiredHandler",
+          "score": 100
         }
       ],
       "resultShape": "unknown"
@@ -1532,7 +1535,7 @@
         },
         {
           "name": "createStartMaintenanceHandler",
-          "score": 60
+          "score": 120
         }
       ],
       "resultShape": "result-union"
@@ -1556,7 +1559,7 @@
         },
         {
           "name": "createOrderCreateDraftHandler",
-          "score": 60
+          "score": 120
         },
         {
           "name": "canonicalStringify",
@@ -1625,15 +1628,15 @@
         "repo"
       ],
       "arity": 1,
-      "confidence": "needsReview",
+      "confidence": "high",
       "candidates": [
         {
           "name": "createCreateDraftHandler",
-          "score": 60
+          "score": 120
         },
         {
           "name": "createDraftHandler",
-          "score": 60
+          "score": 120
         },
         {
           "name": "defaultRepository",
@@ -1664,12 +1667,12 @@
           "score": 125
         },
         {
-          "name": "createSystemAdoptionDeps",
-          "score": 90
+          "name": "createAdoptSupplierQuotationHandler",
+          "score": 120
         },
         {
-          "name": "createAdoptSupplierQuotationHandler",
-          "score": 60
+          "name": "createSystemAdoptionDeps",
+          "score": 90
         }
       ],
       "resultShape": "result-union"
@@ -1685,11 +1688,11 @@
       "depsType": "HandlerDependencies",
       "requiredDeps": [],
       "arity": 1,
-      "confidence": "medium",
+      "confidence": "high",
       "candidates": [
         {
           "name": "createPurchaseOrderCreateDraftHandler",
-          "score": 60
+          "score": 120
         }
       ],
       "resultShape": "unknown"
@@ -1713,7 +1716,7 @@
         },
         {
           "name": "createDraftHandler",
-          "score": 60
+          "score": 120
         },
         {
           "name": "executeCreateDraft",
@@ -1748,12 +1751,12 @@
           "score": 125
         },
         {
-          "name": "approveDispositionHandler",
-          "score": 100
+          "name": "createApproveDispositionHandler",
+          "score": 120
         },
         {
-          "name": "createApproveDispositionHandler",
-          "score": 60
+          "name": "approveDispositionHandler",
+          "score": 100
         }
       ],
       "resultShape": "unknown"
@@ -1777,7 +1780,7 @@
         },
         {
           "name": "createCreateDraftHandler",
-          "score": 60
+          "score": 120
         },
         {
           "name": "toOutcome",
@@ -1799,11 +1802,11 @@
         "repo"
       ],
       "arity": 1,
-      "confidence": "medium",
+      "confidence": "high",
       "candidates": [
         {
           "name": "createConsumerSelectionGetHandler",
-          "score": 60
+          "score": 120
         },
         {
           "name": "toMicrosecondIso",
@@ -1839,7 +1842,7 @@
         },
         {
           "name": "createCreateDraftHandler",
-          "score": 60
+          "score": 120
         },
         {
           "name": "checkBusinessRules",
@@ -1920,13 +1923,13 @@
       "apiId": "quality.grantPieceRelease",
       "file": "src/quality/grantPieceRelease/quality.grantPieceRelease.handler.ts",
       "entry": "handleGrantPieceRelease",
-      "kind": "instance",
-      "invoke": "factory-object",
+      "kind": "factory",
+      "invoke": "with-deps",
       "depsLooksRequired": false,
-      "needsRepository": true,
-      "depsType": "unknown",
+      "needsRepository": false,
+      "depsType": "GrantPieceReleaseDeps",
       "requiredDeps": [],
-      "arity": 1,
+      "arity": 2,
       "confidence": "high",
       "candidates": [
         {
@@ -1955,15 +1958,15 @@
       "depsType": null,
       "requiredDeps": [],
       "arity": 1,
-      "confidence": "needsReview",
+      "confidence": "high",
       "candidates": [
         {
           "name": "createCreateDraftHandler",
-          "score": 60
+          "score": 120
         },
         {
           "name": "createDraftHandler",
-          "score": 60
+          "score": 120
         },
         {
           "name": "handler",
@@ -2009,11 +2012,11 @@
         "store"
       ],
       "arity": 1,
-      "confidence": "medium",
+      "confidence": "high",
       "candidates": [
         {
           "name": "createReconcileUnknownHandler",
-          "score": 60
+          "score": 120
         }
       ],
       "resultShape": "unknown"
@@ -2037,7 +2040,7 @@
         },
         {
           "name": "createRecordOutcomeHandler",
-          "score": 60
+          "score": 120
         }
       ],
       "resultShape": "unknown"
@@ -2061,7 +2064,7 @@
         },
         {
           "name": "createRecordStartedHandler",
-          "score": 60
+          "score": 120
         }
       ],
       "resultShape": "unknown"
@@ -2117,7 +2120,7 @@
         },
         {
           "name": "createDraftHandler",
-          "score": 60
+          "score": 120
         }
       ],
       "resultShape": "unknown"
@@ -2143,7 +2146,7 @@
         },
         {
           "name": "createOpenInspectionHandler",
-          "score": 60
+          "score": 120
         },
         {
           "name": "sha256",
@@ -2174,16 +2177,16 @@
           "score": 125
         },
         {
+          "name": "createQualityPlanCreateDraftHandler",
+          "score": 120
+        },
+        {
+          "name": "createDraftHandler",
+          "score": 120
+        },
+        {
           "name": "qualityPlanCreateDraftHandler",
           "score": 100
-        },
-        {
-          "name": "createDraftService",
-          "score": 90
-        },
-        {
-          "name": "createQualityPlanCreateDraftHandler",
-          "score": 60
         }
       ],
       "resultShape": "unknown"
@@ -2207,7 +2210,7 @@
         },
         {
           "name": "createPrepareConsumerSelectionHandler",
-          "score": 60
+          "score": 120
         }
       ],
       "resultShape": "result-union"
@@ -2305,7 +2308,7 @@
         },
         {
           "name": "createReleaseQuantityHandler",
-          "score": 60
+          "score": 120
         },
         {
           "name": "releaseQuantityRepo",
@@ -2367,7 +2370,7 @@
         },
         {
           "name": "createReverseExemptQuantityHandler",
-          "score": 60
+          "score": 120
         },
         {
           "name": "toMicroUnits",
@@ -2389,11 +2392,11 @@
         "store"
       ],
       "arity": 1,
-      "confidence": "medium",
+      "confidence": "high",
       "candidates": [
         {
           "name": "createDisposeHandler",
-          "score": 60
+          "score": 120
         }
       ],
       "resultShape": "unknown"
@@ -2419,7 +2422,11 @@
         },
         {
           "name": "createExtendRetentionHandler",
-          "score": 60
+          "score": 120
+        },
+        {
+          "name": "incrementDecimal",
+          "score": 50
         }
       ],
       "resultShape": "unknown"
@@ -2427,23 +2434,23 @@
     {
       "apiId": "quality.samplePiece.transferCustody",
       "file": "src/quality/samplePiece/quality.samplePiece.transferCustody.handler.ts",
-      "entry": "transferCustodyHandler",
-      "kind": "direct",
-      "invoke": "direct",
+      "entry": "createTransferCustodyHandler",
+      "kind": "instance",
+      "invoke": "factory-object",
       "depsLooksRequired": false,
-      "needsRepository": false,
-      "depsType": null,
+      "needsRepository": true,
+      "depsType": "TransferCustodyDeps",
       "requiredDeps": [],
-      "arity": 0,
+      "arity": 1,
       "confidence": "high",
       "candidates": [
         {
-          "name": "transferCustodyHandler",
-          "score": 100
+          "name": "createTransferCustodyHandler",
+          "score": 120
         },
         {
-          "name": "createTransferCustodyHandler",
-          "score": 60
+          "name": "transferCustodyHandler",
+          "score": 100
         }
       ],
       "resultShape": "unknown"
@@ -2462,11 +2469,11 @@
         "idempotency"
       ],
       "arity": 1,
-      "confidence": "medium",
+      "confidence": "high",
       "candidates": [
         {
           "name": "createAppendAmendmentHandler",
-          "score": 60
+          "score": 120
         },
         {
           "name": "sha256Hex",
@@ -2494,7 +2501,7 @@
         },
         {
           "name": "createRecordHandler",
-          "score": 60
+          "score": 120
         }
       ],
       "resultShape": "unknown"
@@ -2510,11 +2517,11 @@
       "depsType": "HandlerDeps",
       "requiredDeps": [],
       "arity": 1,
-      "confidence": "medium",
+      "confidence": "high",
       "candidates": [
         {
           "name": "createCreateDraftHandler",
-          "score": 60
+          "score": 120
         }
       ],
       "resultShape": "unknown"
@@ -2538,7 +2545,7 @@
         },
         {
           "name": "createDraftHandler",
-          "score": 60
+          "score": 120
         },
         {
           "name": "handler",
@@ -2602,11 +2609,11 @@
       "depsType": "CancelDraftDeps",
       "requiredDeps": [],
       "arity": 2,
-      "confidence": "medium",
+      "confidence": "high",
       "candidates": [
         {
           "name": "createCancelDraftHandler",
-          "score": 60
+          "score": 120
         }
       ],
       "resultShape": "ok-result"
@@ -2630,7 +2637,7 @@
         },
         {
           "name": "createCostAllocationCreateDraftHandler",
-          "score": 60
+          "score": 120
         }
       ],
       "resultShape": "unknown"
@@ -2670,11 +2677,11 @@
         "repository"
       ],
       "arity": 1,
-      "confidence": "medium",
+      "confidence": "high",
       "candidates": [
         {
           "name": "createRuleCreditCreateDraftHandler",
-          "score": 60
+          "score": 120
         }
       ],
       "resultShape": "unknown"
@@ -2764,7 +2771,7 @@
         },
         {
           "name": "createCreateDraftHandler",
-          "score": 60
+          "score": 120
         }
       ],
       "resultShape": "unknown"
@@ -2792,7 +2799,7 @@
         },
         {
           "name": "createDraftHandler",
-          "score": 60
+          "score": 120
         },
         {
           "name": "uuidV4Like",
@@ -2812,11 +2819,11 @@
       "depsType": "HandlerDependencies",
       "requiredDeps": [],
       "arity": 1,
-      "confidence": "medium",
+      "confidence": "high",
       "candidates": [
         {
           "name": "createExposureRiskCreateDraftHandler",
-          "score": 60
+          "score": 120
         }
       ],
       "resultShape": "unknown"
@@ -2834,11 +2841,11 @@
         "repo"
       ],
       "arity": 1,
-      "confidence": "medium",
+      "confidence": "high",
       "candidates": [
         {
           "name": "createInterestCommissionDraftHandler",
-          "score": 60
+          "score": 120
         }
       ],
       "resultShape": "unknown"
@@ -2882,7 +2889,7 @@
         },
         {
           "name": "createDraftHandler",
-          "score": 60
+          "score": 120
         },
         {
           "name": "handler",
@@ -2894,27 +2901,23 @@
     {
       "apiId": "rule.partitionCapacity.createDraft",
       "file": "src/rule/partitionCapacity/rule.partitionCapacity.createDraft.handler.ts",
-      "entry": "createDraftService",
+      "entry": "createDraftHandler",
       "kind": "factory",
       "invoke": "with-deps",
-      "depsLooksRequired": true,
-      "needsRepository": true,
-      "depsType": "CreateDraftDeps",
-      "requiredDeps": [
-        "repo",
-        "clock",
-        "newId"
-      ],
+      "depsLooksRequired": false,
+      "needsRepository": false,
+      "depsType": null,
+      "requiredDeps": [],
       "arity": 2,
-      "confidence": "medium",
+      "confidence": "high",
       "candidates": [
         {
-          "name": "createDraftService",
-          "score": 90
+          "name": "createDraftHandler",
+          "score": 120
         },
         {
-          "name": "createDraftHandler",
-          "score": 60
+          "name": "createDraftService",
+          "score": 40
         }
       ],
       "resultShape": "unknown"
@@ -2938,7 +2941,7 @@
         },
         {
           "name": "createProductionToleranceCreateDraftHandler",
-          "score": 60
+          "score": 120
         },
         {
           "name": "incrementPositiveIntString",
@@ -2960,15 +2963,15 @@
         "repo"
       ],
       "arity": 1,
-      "confidence": "needsReview",
+      "confidence": "high",
       "candidates": [
         {
           "name": "createProfileAdoptionCreateDraftHandler",
-          "score": 60
+          "score": 120
         },
         {
           "name": "createCreateDraftHandler",
-          "score": 60
+          "score": 120
         },
         {
           "name": "advanceVersion",
@@ -2996,7 +2999,7 @@
         },
         {
           "name": "createDraftHandler",
-          "score": 60
+          "score": 120
         }
       ],
       "resultShape": "result-union"
@@ -3020,7 +3023,7 @@
         },
         {
           "name": "createCreateDraftHandler",
-          "score": 60
+          "score": 120
         }
       ],
       "resultShape": "unknown"
@@ -3028,23 +3031,25 @@
     {
       "apiId": "rule.qualityObligation.createDraft",
       "file": "src/rule/qualityObligation/rule.qualityObligation.createDraft.handler.ts",
-      "entry": "ruleQualityObligationCreateDraftHandler",
-      "kind": "direct",
-      "invoke": "direct",
-      "depsLooksRequired": false,
-      "needsRepository": false,
-      "depsType": null,
-      "requiredDeps": [],
-      "arity": 0,
+      "entry": "createQualityObligationCreateDraftHandler",
+      "kind": "factory",
+      "invoke": "factory",
+      "depsLooksRequired": true,
+      "needsRepository": true,
+      "depsType": "QualityObligationCreateDraftDeps",
+      "requiredDeps": [
+        "repo"
+      ],
+      "arity": 1,
       "confidence": "high",
       "candidates": [
         {
-          "name": "ruleQualityObligationCreateDraftHandler",
-          "score": 100
+          "name": "createQualityObligationCreateDraftHandler",
+          "score": 120
         },
         {
-          "name": "createQualityObligationCreateDraftHandler",
-          "score": 60
+          "name": "ruleQualityObligationCreateDraftHandler",
+          "score": 100
         },
         {
           "name": "sha256Hex",
@@ -3072,7 +3077,7 @@
         },
         {
           "name": "createCreateDraftHandler",
-          "score": 60
+          "score": 120
         },
         {
           "name": "compareDecimal",
@@ -3126,11 +3131,11 @@
         "repo"
       ],
       "arity": 1,
-      "confidence": "medium",
+      "confidence": "high",
       "candidates": [
         {
           "name": "createRetireFutureHandler",
-          "score": 60
+          "score": 120
         }
       ],
       "resultShape": "result-union"
@@ -3146,11 +3151,11 @@
       "depsType": "CreateDraftHandlerOptions",
       "requiredDeps": [],
       "arity": 1,
-      "confidence": "medium",
+      "confidence": "high",
       "candidates": [
         {
           "name": "createCreateDraftHandler",
-          "score": 60
+          "score": 120
         }
       ],
       "resultShape": "unknown"
@@ -3168,11 +3173,11 @@
         "repo"
       ],
       "arity": 1,
-      "confidence": "medium",
+      "confidence": "high",
       "candidates": [
         {
           "name": "createDraftHandler",
-          "score": 60
+          "score": 120
         }
       ],
       "resultShape": "unknown"
@@ -3194,11 +3199,11 @@
         "digest"
       ],
       "arity": 1,
-      "confidence": "medium",
+      "confidence": "high",
       "candidates": [
         {
           "name": "createDraftHandler",
-          "score": 60
+          "score": 120
         },
         {
           "name": "executeCreateDraft",
@@ -3264,7 +3269,7 @@
         },
         {
           "name": "createCreateDraftHandler",
-          "score": 60
+          "score": 120
         }
       ],
       "resultShape": "unknown"
@@ -3312,12 +3317,12 @@
           "score": 130
         },
         {
-          "name": "createRuleStore",
-          "score": 90
+          "name": "createSubcontractLossCreateDraftHandler",
+          "score": 120
         },
         {
-          "name": "createSubcontractLossCreateDraftHandler",
-          "score": 60
+          "name": "createRuleStore",
+          "score": 90
         },
         {
           "name": "toErrorBody",
@@ -3347,7 +3352,7 @@
         },
         {
           "name": "createSubmitDraftHandler",
-          "score": 60
+          "score": 120
         }
       ],
       "resultShape": "unknown"
@@ -3371,7 +3376,7 @@
         },
         {
           "name": "createCreateDraftHandler",
-          "score": 60
+          "score": 120
         }
       ],
       "resultShape": "unknown"
@@ -3443,7 +3448,7 @@
         },
         {
           "name": "createProfileAdoptionCreateDraftHandler",
-          "score": 60
+          "score": 120
         },
         {
           "name": "handler",
@@ -3473,7 +3478,7 @@
         },
         {
           "name": "createDraftHandler",
-          "score": 60
+          "score": 120
         },
         {
           "name": "incrementVersion",
@@ -3500,12 +3505,12 @@
           "score": 130
         },
         {
-          "name": "createProfileRevocationDraft",
-          "score": 90
+          "name": "createDraftHandler",
+          "score": 120
         },
         {
-          "name": "createDraftHandler",
-          "score": 60
+          "name": "createProfileRevocationDraft",
+          "score": 90
         }
       ],
       "resultShape": "unknown"
@@ -3567,11 +3572,11 @@
       "depsType": "TransportEventRecordOverrides",
       "requiredDeps": [],
       "arity": 1,
-      "confidence": "medium",
+      "confidence": "high",
       "candidates": [
         {
           "name": "createTransportEventRecordHandler",
-          "score": 60
+          "score": 120
         }
       ],
       "resultShape": "unknown"
@@ -3598,12 +3603,12 @@
           "score": 125
         },
         {
-          "name": "createDraftSafe",
-          "score": 90
+          "name": "createDraftHandler",
+          "score": 120
         },
         {
-          "name": "createDraftHandler",
-          "score": 60
+          "name": "createDraftSafe",
+          "score": 90
         }
       ],
       "resultShape": "ok-result"
@@ -3619,11 +3624,11 @@
       "depsType": "CreateDraftRepository",
       "requiredDeps": [],
       "arity": 1,
-      "confidence": "medium",
+      "confidence": "high",
       "candidates": [
         {
           "name": "createTransportRouteCreateDraftHandler",
-          "score": 60
+          "score": 120
         },
         {
           "name": "handler",
