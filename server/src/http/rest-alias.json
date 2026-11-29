@@ -1,0 +1,43 @@
+{
+  "note": "M4-1 REST 语义别名（gen-rest-alias.ts 生成，勿手改）。命中后按契约路由分发；hasHandler=false 的会在调用时返回 501（后端尚无实现），属预期。",
+  "generated_by": "scripts/gen-rest-alias.ts",
+  "total": 6,
+  "aliases": {
+    "bank-account/activate-verified": {
+      "apiId": "bankAccount.activateVerified",
+      "confidence": "high",
+      "evidence": "AST 端点 POST /api/tnet/bank-account/activate-verified；路径逐段同构 → bankAccount.activateVerified；契约 kind=command",
+      "hasHandler": false
+    },
+    "cost/calculateDraft": {
+      "apiId": "cost.calculateDraft",
+      "confidence": "high",
+      "evidence": "AST 端点 GET /api/tnet/cost/calculateDraft?projectCode={}；路径逐段同构 → cost.calculateDraft；契约 kind=command；注意：盘点到调用方法 GET，契约应为 POST（该调用点会 405，属前端待修）",
+      "hasHandler": false
+    },
+    "demand/authorizeDraft": {
+      "apiId": "demand.authorizeDraft",
+      "confidence": "high",
+      "evidence": "AST 端点 POST /api/tnet/demand/authorizeDraft；路径逐段同构 → demand.authorizeDraft；契约 kind=command",
+      "hasHandler": false
+    },
+    "engineering/bomRevision/get": {
+      "apiId": "engineering.bomRevision.get",
+      "confidence": "high",
+      "evidence": "AST 端点 GET /api/tnet/engineering/bomRevision/get；路径逐段同构 → engineering.bomRevision.get；契约 kind=query",
+      "hasHandler": false
+    },
+    "output/createJob": {
+      "apiId": "output.createJob",
+      "confidence": "high",
+      "evidence": "AST 端点 POST /api/tnet/output/createJob；路径逐段同构 → output.createJob；契约 kind=command",
+      "hasHandler": false
+    },
+    "purchase/adoptSupplierQuotation": {
+      "apiId": "purchase.adoptSupplierQuotation",
+      "confidence": "high",
+      "evidence": "AST 端点 GET /api/tnet/purchase/adoptSupplierQuotation；路径逐段同构 → purchase.adoptSupplierQuotation；契约 kind=command；注意：盘点到调用方法 GET，契约应为 POST（该调用点会 405，属前端待修）",
+      "hasHandler": true
+    }
+  }
+}

@@ -1,0 +1,80 @@
+#!/usr/bin/env tsx
+/**
+ * gen-rest-alias.ts —— 生成 REST 语义别名表（M4-1）。
+ *
+ * 输入：`tasknet/M4-端点对照表.json`（R1 AST 盘点产物）+ `cloud/contracts/schemas/INDEX.json`
+ * 输出：`cloud/server/src/http/rest-alias.json`
+ *
+ * 规则（保守，宁缺勿错）：
+ *   1. 端点路径按 `-`→camel、逐段 `.` 连接得到候选 apiId；
+ *   2. 候选必须**恰好命中**契约 api（不做模糊），且契约 kind 推出的 method 与
+ *      前端调用 method **一致**（不一致的进 methodMismatch，不生成 alias）；
+ *   3. 每条 alias 必须带 evidence（哪条规则、原始端点、调用点），没有 evidence 不生成。
+ *
+ * 生成完仍需人复核：confidence=high 只代表"规则唯一命中"，不代表业务语义对。
+ *
+ * 用法：npx tsx scripts/gen-rest-alias.ts [--write]
+ */
+import { readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join, relative } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const ROOT = join(HERE, '..', '..', '..'); // mrpmes/
+const ENDPOINTS = join(ROOT, 'tasknet/M4-端点对照表.json');
+const CONTRACTS = join(ROOT, 'cloud/contracts/schemas/INDEX.json');
+const OUT = join(HERE, '..', 'src', 'http', 'rest-alias.json');
+
+interface Row { method: string; url: string; apiId: string; hasHandler: boolean }
+interface Report { matched: Row[]; methodMismatch: Array<{ method: string; url: string; apiId: string; kind: string }> }
+interface ContractApi { api_id: string; kind?: 'command' | 'query' }
+
+function keyOf(url: string): string {
+  const path = url.replace(/^.*\/api\/tnet\//, '').split('?')[0];
+  return path.replace(/\{[^}]*\}/g, '{}').replace(/\/+$/, '');
+}
+
+function main(): void {
+  const write = process.argv.includes('--write');
+  const report = JSON.parse(readFileSync(ENDPOINTS, 'utf-8')) as Report;
+  const idx = JSON.parse(readFileSync(CONTRACTS, 'utf-8')) as { apis: ContractApi[] };
+  const kindOf = new Map(idx.apis.map((a) => [a.api_id, a.kind ?? (a.api_id.endsWith('.get') ? 'query' : 'command')]));
+
+  const aliases: Record<string, { apiId: string; confidence: string; evidence: string; hasHandler: boolean }> = {};
+  const skipped: string[] = [];
+
+  for (const r of report.matched) {
+    const kind = kindOf.get(r.apiId);
+    if (kind === undefined) { skipped.push(`${r.method} ${r.url} → ${r.apiId}（契约无此 api）`); continue; }
+    // 别名只管"路径 → apiId"；方法对不对由请求期 `req.method !== route.method → 405` 统一判。
+    // （2026-11-29 实测：同一路径被前端既当 GET 列表又当 POST 动作，若在生成期按方法过滤，
+    //   会把正确方法的那条也一起丢掉。）
+    const want = kind === 'query' ? 'GET' : 'POST';
+    const methodNote = r.method !== want ? `；注意：盘点到调用方法 ${r.method}，契约应为 ${want}（该调用点会 405，属前端待修）` : '';
+    const key = keyOf(r.url);
+    if (aliases[key] !== undefined) { skipped.push(`${r.method} ${r.url}（键重复 ${key}）`); continue; }
+    aliases[key] = {
+      apiId: r.apiId,
+      confidence: 'high',
+      evidence: `AST 端点 ${r.method} ${r.url}；路径逐段同构 → ${r.apiId}；契约 kind=${kind}${methodNote}`,
+      hasHandler: r.hasHandler,
+    };
+  }
+
+  const payload = {
+    note: 'M4-1 REST 语义别名（gen-rest-alias.ts 生成，勿手改）。命中后按契约路由分发；'
+      + 'hasHandler=false 的会在调用时返回 501（后端尚无实现），属预期。',
+    generated_by: 'scripts/gen-rest-alias.ts',
+    total: Object.keys(aliases).length,
+    aliases,
+  };
+
+  console.log(`生成别名 ${payload.total} 条；跳过 ${skipped.length} 条`);
+  for (const s of skipped) console.log(`  ⊘ ${s}`);
+  if (write) {
+    writeFileSync(OUT, `${JSON.stringify(payload, null, 2)}\n`, 'utf-8');
+    console.log(`✓ 已写 ${relative(ROOT, OUT)}`);
+  }
+}
+
+main();

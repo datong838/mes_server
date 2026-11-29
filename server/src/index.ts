@@ -82,7 +82,9 @@ async function main(): Promise<void> {
   const restMap = join(HERE, 'http', 'rest-map.json');
   const manifest = join(HERE, 'http', 'handler-manifest.json');
 
-  const table = loadRouteTable(contractsDir, restMap, designIndex);
+  // M4-1：REST 语义别名（/api/tnet/* 与 /api/<domain>/* → 契约 apiId）
+  const restAlias = join(HERE, 'http', 'rest-alias.json');
+  const table = loadRouteTable(contractsDir, restMap, designIndex, restAlias);
 
   // ── 数据库与鉴权（M3-1a）──────────────────────────────────
   // 未配置库 → 内存模式（保留 M2 行为，测试不依赖库）

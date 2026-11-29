@@ -38,9 +38,26 @@ export interface RestMap {
   entries: RestEntry[];
 }
 
+/**
+ * REST 语义映射（M4-1）：`/api/tnet/<path>` → 契约 apiId。
+ *
+ * 与 `RestEntry` 的区别：RestEntry 是 M2 的**前端扫描登记**（不指向任何 handler），
+ * RestAlias 是**人工/规则确认过的映射**，命中后直接走契约路由（鉴权 / ALS / 方法校验 /
+ * 结果归一 全部复用），这是 M4 让前端真能打通后端的唯一通道。
+ */
+export interface RestAlias {
+  apiId: string;
+  /** high=规则唯一命中；medium=规则命中但需复核；manual=人工裁定 */
+  confidence: 'high' | 'medium' | 'manual';
+  /** 为什么这样映射（规则说明或人工理由），必填——防"为了过验收乱映射" */
+  evidence: string;
+}
+
 export interface RouteTable {
   contract: Map<string, ContractRoute>;
   rest: Map<string, RestEntry>;
+  /** key = tnet 路径（`{}` 表示路径参数），M4-1 新增。 */
+  alias: Map<string, RestAlias>;
   /** 幽灵 api（设计库有、schema 无）——不注册，只留档。 */
   ghostApiIds: string[];
   stats: {
@@ -50,17 +67,21 @@ export interface RouteTable {
     rest: number;
     restNoContract: number;
     restNotMapped: number;
+    alias: number;
   };
 }
 
 const CMD_PREFIX = '/api/cmd/';
 const TNET_PREFIX = '/api/tnet/';
+/** 前端还有第二种前缀形态：`/api/<domain>/<action>`（无 tnet 段），M4-1 一并按别名解析。 */
+const API_PREFIX = '/api/';
 
 /** 从 contracts 目录加载契约路由表。restMapPath 显式传入（不猜目录关系）。 */
 export function loadRouteTable(
   contractsDir: string,
   restMapPath: string,
   designIndexPath?: string,
+  aliasPath?: string,
 ): RouteTable {
   const index = JSON.parse(readFileSync(join(contractsDir, 'INDEX.json'), 'utf8')) as {
     count: number;
@@ -83,6 +104,19 @@ export function loadRouteTable(
   const rest = new Map<string, RestEntry>();
   for (const e of restRaw.entries) rest.set(e.tnetPath, e);
 
+  // M4-1：REST 语义别名（可选文件；不存在 = 全部按 M2 四态错误处理，保持旧行为）
+  const alias = new Map<string, RestAlias>();
+  if (aliasPath !== undefined) {
+    try {
+      const raw = JSON.parse(readFileSync(aliasPath, 'utf8')) as {
+        aliases?: Record<string, RestAlias>;
+      };
+      for (const [k, v] of Object.entries(raw.aliases ?? {})) alias.set(k, v);
+    } catch {
+      // 文件缺失/坏：保持空表（不静默"映射成功"，只是没有别名）
+    }
+  }
+
   const diskSet = new Set(contract.keys());
   const ghostApiIds = designIndexPath
     ? (JSON.parse(readFileSync(designIndexPath, 'utf8')) as { apis: Array<{ api_id: string }> })
@@ -92,6 +126,7 @@ export function loadRouteTable(
   return {
     contract,
     rest,
+    alias,
     ghostApiIds,
     stats: {
       contract: contract.size,
@@ -100,6 +135,7 @@ export function loadRouteTable(
       rest: rest.size,
       restNoContract: restRaw.by_status.NO_CONTRACT,
       restNotMapped: restRaw.by_status.NOT_MAPPED_REST,
+      alias: alias.size,
     },
   };
 }
@@ -123,6 +159,33 @@ export interface MatchResult {
 }
 
 /**
+ * 在 alias 表里解析 tnet 路径 → apiId。
+ *
+ * 匹配顺序：① 精确键；② 含 `{}` 的模式键（最长优先）。
+ * 只做**路径**匹配：方法是否一致由上层 `req.method !== route.method → 405` 统一判定，
+ * 避免两处各自判方法造成不一致。
+ */
+function resolveAlias(table: RouteTable, tnet: string): string | undefined {
+  const exact = table.alias.get(tnet);
+  if (exact !== undefined) return exact.apiId;
+
+  let bestKey = '';
+  let bestApi: string | undefined;
+  for (const [key, a] of table.alias) {
+    if (!key.includes('{}')) continue;
+    if (key.length <= bestKey.length) continue;
+    const pattern = new RegExp(
+      `^${key.split('{}').map((s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('[^/]+')}$`,
+    );
+    if (pattern.test(tnet)) {
+      bestKey = key;
+      bestApi = a.apiId;
+    }
+  }
+  return bestApi;
+}
+
+/**
  * 匹配一条请求路径。
  * - `/api/cmd/<api_id>`：契约路由（594 条之一）或 unknown
  * - `/api/tnet/<path>`：REST 登记命中（返四态之一）或 unknown
@@ -136,6 +199,14 @@ export function match(table: RouteTable, rawPath: string): MatchResult {
   }
   if (path.startsWith(TNET_PREFIX)) {
     const tnet = path.slice(TNET_PREFIX.length);
+
+    // ── M4-1：先查语义别名（命中即按契约路由分发，鉴权/ALS/方法校验/结果归一闪全复用）
+    const viaAlias = resolveAlias(table, tnet);
+    if (viaAlias !== undefined) {
+      const route = table.contract.get(viaAlias);
+      if (route !== undefined) return { type: 'contract', route };
+    }
+
     const direct = table.rest.get(tnet);
     if (direct) return { type: 'rest', rest: direct };
     // 前端路径会带层级（如 admin/task-routes/r1），登记表取**最长前缀**命中。
@@ -150,6 +221,16 @@ export function match(table: RouteTable, rawPath: string): MatchResult {
       }
     }
     return hit ? { type: 'rest', rest: hit } : { type: 'unknown' };
+  }
+
+  // 兼容前端第二种前缀 `/api/<domain>/<action>`（无 tnet 段）：同样按别名解析
+  if (path.startsWith(API_PREFIX)) {
+    const rest = path.slice(API_PREFIX.length);
+    const apiId = resolveAlias(table, rest);
+    if (apiId !== undefined) {
+      const route = table.contract.get(apiId);
+      if (route !== undefined) return { type: 'contract', route };
+    }
   }
   return { type: 'unknown' };
 }
