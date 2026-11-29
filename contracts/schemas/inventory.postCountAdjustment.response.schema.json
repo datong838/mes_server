@@ -1,1 +1,3525 @@
-{"$schema": "https://json-schema.org/draft/2020-12/schema", "$id": "urn:mrpmes:u21:inventory.postCountAdjustment:response:group-versions", "oneOf": [{"type": "object", "additionalProperties": false, "properties": {"status": {"const": "completed"}, "receipt": {"type": "object", "additionalProperties": false, "properties": {"receiptId": {"type": "string", "format": "uuid", "description": "全时间稳定命令回执ID"}, "commandCode": {"const": "inventory.postCountAdjustment"}, "idempotencyKey": {"type": "string", "minLength": 1, "maxLength": 2000, "description": "原始命令键"}, "resultKind": {"const": "posted"}, "completedAt": {"type": "string", "format": "date-time", "pattern": "(?:Z|[+-][0-9]{2}:[0-9]{2})$", "description": "服务端完成时间"}, "replayed": {"type": "boolean"}, "affectedObjects": {"type": "array", "minItems": 1, "maxItems": 500, "items": {"type": "object", "additionalProperties": false, "properties": {"objectType": {"type": "string", "minLength": 1, "maxLength": 2000, "description": "注册对象类型"}, "objectId": {"type": "string", "format": "uuid", "description": "对象ID"}, "version": {"type": "integer", "minimum": 1, "description": "提交后的版本"}}, "required": ["objectType", "objectId", "version"]}, "description": "只返回有权读取的对象摘要"}}, "required": ["receiptId", "commandCode", "idempotencyKey", "resultKind", "completedAt", "replayed", "affectedObjects"]}, "result": {"type": "object", "additionalProperties": false, "properties": {"stockCountId": {"type": "string", "format": "uuid", "description": "本次生成或批准的稳定对象身份"}, "inventoryTxnId": {"type": "string", "format": "uuid", "description": "本次生成或批准的稳定对象身份"}}, "required": ["stockCountId", "inventoryTxnId"]}}, "required": ["status", "receipt", "result"], "$schema": "https://json-schema.org/draft/2020-12/schema", "$id": "urn:mrpmes:u21:inventory.postCountAdjustment:response", "title": "批准盘点差异过账成功响应"}, {"type": "object", "additionalProperties": false, "properties": {"status": {"const": "completed"}, "receipt": {"type": "object", "additionalProperties": false, "properties": {"receiptId": {"type": "string", "format": "uuid", "description": "全时间稳定命令回执ID"}, "commandCode": {"const": "inventory.postCountAdjustment"}, "idempotencyKey": {"type": "string", "minLength": 1, "maxLength": 2000, "description": "原始命令键"}, "resultKind": {"const": "posted"}, "completedAt": {"type": "string", "format": "date-time", "pattern": "(?:Z|[+-][0-9]{2}:[0-9]{2})$", "description": "服务端完成时间"}, "replayed": {"type": "boolean"}, "affectedObjects": {"type": "array", "maxItems": 500, "items": {"type": "object", "additionalProperties": false, "properties": {"objectType": {"enum": ["inventory_balance", "inventory_dimension_balance", "inventory_dimension_availability_state", "inventory_reservation", "inventory_dimension_reservation", "stock_count", "stock_count_line", "material_lot", "inspection", "nonconformance"]}, "id": {"type": "string", "format": "uuid"}, "version": {"type": "string", "minLength": 1, "maxLength": 19, "pattern": "^(?:[1-9][0-9]{0,17}|9223372036854775807|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6])$", "description": "实际正BIGINT业务CAS的十进制字符串，不JS number"}}, "required": ["objectType", "id", "version"]}, "description": "只已有实际CAS改变；创建在createdObjects，按ID去重/数学服务核"}}, "required": ["receiptId", "commandCode", "idempotencyKey", "resultKind", "completedAt", "replayed", "affectedObjects"]}, "result": {"type": "object", "additionalProperties": false, "properties": {"createdObjects": {"type": "array", "maxItems": 500, "items": {"type": "object", "additionalProperties": false, "properties": {"objectType": {"enum": ["inventory_balance", "inventory_dimension_balance", "inventory_dimension_availability_state", "inventory_reservation", "inventory_dimension_reservation"]}, "id": {"type": "string", "format": "uuid"}, "version": {"const": "1"}}, "required": ["objectType", "id", "version"]}}, "availabilityRoots": {"type": "array", "maxItems": 500, "items": {"type": "object", "additionalProperties": false, "properties": {"id": {"type": "string", "format": "uuid"}, "availabilityStateId": {"type": "string", "format": "uuid"}, "version": {"type": "string", "minLength": 1, "maxLength": 19, "pattern": "^(?:[1-9][0-9]{0,17}|9223372036854775807|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6])$", "description": "实际正BIGINT业务CAS的十进制字符串，不JS number"}, "operation": {"enum": ["hold_change", "reconcile", "composite"]}, "sourceSetDigest": {"type": "string", "pattern": "^[0-9a-f]{64}$"}, "memberResolutionIds": {"type": "array", "maxItems": 10000, "uniqueItems": true, "items": {"type": "string", "format": "uuid"}}}, "required": ["id", "availabilityStateId", "version", "operation", "sourceSetDigest", "memberResolutionIds"], "allOf": [{"if": {"properties": {"operation": {"const": "reconcile"}}}, "then": {"properties": {"memberResolutionIds": {"maxItems": 0}}}}, {"if": {"properties": {"operation": {"enum": ["hold_change", "composite"]}}}, "then": {"properties": {"memberResolutionIds": {"minItems": 1}}}}]}}, "stockCountId": {"type": "string", "format": "uuid"}, "lines": {"type": "array", "minItems": 1, "maxItems": 100, "items": {"type": "object", "additionalProperties": false, "properties": {"clientLineKey": {"type": "string", "minLength": 1, "maxLength": 128}, "stockCountAdjustmentId": {"type": "string", "format": "uuid"}, "dimensionEffectKind": {"enum": ["native_and_piece", "piece_only", "no_change"]}, "inventoryTxn": {"anyOf": [{"type": "object", "additionalProperties": false, "properties": {"id": {"type": "string", "format": "uuid"}, "createdAt": {"type": "string", "format": "date-time", "pattern": "(?:Z|[+-][0-9]{2}:[0-9]{2})$"}}, "required": ["id", "createdAt"]}, {"type": "null"}]}, "groupAdjustmentIds": {"type": "array", "maxItems": 10000, "uniqueItems": true, "items": {"type": "string", "format": "uuid"}}, "actualAllocationIds": {"type": "array", "maxItems": 10000, "uniqueItems": true, "items": {"type": "string", "format": "uuid"}}}, "required": ["clientLineKey", "stockCountAdjustmentId", "dimensionEffectKind", "inventoryTxn", "groupAdjustmentIds", "actualAllocationIds"], "allOf": [{"if": {"properties": {"dimensionEffectKind": {"const": "no_change"}}}, "then": {"properties": {"inventoryTxn": {"type": "null"}, "actualAllocationIds": {"maxItems": 0}}}}, {"if": {"properties": {"dimensionEffectKind": {"enum": ["native_and_piece", "piece_only"]}}}, "then": {"properties": {"inventoryTxn": {"type": "object", "additionalProperties": false, "properties": {"id": {"type": "string", "format": "uuid"}, "createdAt": {"type": "string", "format": "date-time", "pattern": "(?:Z|[+-][0-9]{2}:[0-9]{2})$"}}, "required": ["id", "createdAt"]}}}}, {"if": {"properties": {"dimensionEffectKind": {"const": "piece_only"}}}, "then": {"properties": {"groupAdjustmentIds": {"minItems": 1}, "actualAllocationIds": {"minItems": 1}}}}]}}}, "required": ["createdObjects", "availabilityRoots", "stockCountId", "lines"]}, "schemaVersion": {"const": "u21-dimension-stock-flow.1"}}, "required": ["status", "receipt", "result", "schemaVersion"], "$schema": "https://json-schema.org/draft/2020-12/schema", "$id": "urn:mrpmes:u21:inventory.postCountAdjustment:response:group1", "title": "inventory.postCountAdjustment 群组 response", "description": "175精确group分支；目标/来源/period质量与成员/root归并服务核，非runtime"}, {"type": "object", "additionalProperties": false, "properties": {"status": {"const": "completed"}, "receipt": {"type": "object", "additionalProperties": false, "properties": {"receiptId": {"type": "string", "format": "uuid", "description": "全时间稳定命令回执ID"}, "commandCode": {"const": "inventory.postCountAdjustment"}, "idempotencyKey": {"type": "string", "minLength": 1, "maxLength": 2000, "description": "原始命令键"}, "resultKind": {"const": "posted"}, "completedAt": {"type": "string", "format": "date-time", "pattern": "(?:Z|[+-][0-9]{2}:[0-9]{2})$", "description": "服务端完成时间"}, "replayed": {"type": "boolean"}, "affectedObjects": {"type": "array", "maxItems": 500, "items": {"type": "object", "additionalProperties": false, "properties": {"objectType": {"enum": ["inventory_balance", "inventory_dimension_balance", "inventory_dimension_availability_state", "inventory_reservation", "inventory_dimension_reservation", "stock_count", "stock_count_line", "material_lot", "inspection", "nonconformance"]}, "id": {"type": "string", "format": "uuid"}, "version": {"type": "string", "minLength": 1, "maxLength": 19, "pattern": "^(?:[1-9][0-9]{0,17}|9223372036854775807|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6])$", "description": "实际正BIGINT业务CAS的十进制字符串，不JS number"}}, "required": ["objectType", "id", "version"]}, "description": "只已有实际CAS改变；创建在createdObjects，按ID去重/数学服务核"}}, "required": ["receiptId", "commandCode", "idempotencyKey", "resultKind", "completedAt", "replayed", "affectedObjects"]}, "result": {"type": "object", "additionalProperties": false, "properties": {"createdObjects": {"type": "array", "maxItems": 500, "items": {"type": "object", "additionalProperties": false, "properties": {"objectType": {"enum": ["inventory_balance", "inventory_dimension_balance", "inventory_dimension_availability_state", "inventory_reservation", "inventory_dimension_reservation"]}, "id": {"type": "string", "format": "uuid"}, "version": {"const": "1"}}, "required": ["objectType", "id", "version"]}}, "availabilityRoots": {"type": "array", "maxItems": 500, "items": {"type": "object", "additionalProperties": false, "properties": {"id": {"type": "string", "format": "uuid"}, "availabilityStateId": {"type": "string", "format": "uuid"}, "version": {"type": "string", "minLength": 1, "maxLength": 19, "pattern": "^(?:[1-9][0-9]{0,17}|9223372036854775807|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6])$", "description": "实际正BIGINT业务CAS的十进制字符串，不JS number"}, "operation": {"enum": ["hold_change", "reconcile", "composite"]}, "sourceSetDigest": {"type": "string", "pattern": "^[0-9a-f]{64}$"}, "memberResolutionIds": {"type": "array", "maxItems": 10000, "uniqueItems": true, "items": {"type": "string", "format": "uuid"}}}, "required": ["id", "availabilityStateId", "version", "operation", "sourceSetDigest", "memberResolutionIds"], "allOf": [{"if": {"properties": {"operation": {"const": "reconcile"}}}, "then": {"properties": {"memberResolutionIds": {"maxItems": 0}}}}, {"if": {"properties": {"operation": {"enum": ["hold_change", "composite"]}}}, "then": {"properties": {"memberResolutionIds": {"minItems": 1}}}}]}}, "stockCountId": {"type": "string", "format": "uuid"}, "lines": {"type": "array", "minItems": 1, "maxItems": 100, "items": {"oneOf": [{"type": "object", "additionalProperties": false, "properties": {"clientLineKey": {"type": "string", "minLength": 1, "maxLength": 128}, "stockCountAdjustmentId": {"type": "string", "format": "uuid"}, "dimensionEffectKind": {"enum": ["native_and_piece", "piece_only", "no_change"]}, "inventoryTxn": {"anyOf": [{"type": "object", "additionalProperties": false, "properties": {"id": {"type": "string", "format": "uuid"}, "createdAt": {"type": "string", "format": "date-time", "pattern": "(?:Z|[+-][0-9]{2}:[0-9]{2})$"}}, "required": ["id", "createdAt"]}, {"type": "null"}]}, "groupAdjustmentIds": {"type": "array", "maxItems": 10000, "uniqueItems": true, "items": {"type": "string", "format": "uuid"}}, "actualAllocationIds": {"type": "array", "maxItems": 10000, "uniqueItems": true, "items": {"type": "string", "format": "uuid"}}}, "required": ["clientLineKey", "stockCountAdjustmentId", "dimensionEffectKind", "inventoryTxn", "groupAdjustmentIds", "actualAllocationIds"], "allOf": [{"if": {"properties": {"dimensionEffectKind": {"const": "no_change"}}}, "then": {"properties": {"inventoryTxn": {"type": "null"}, "actualAllocationIds": {"maxItems": 0}}}}, {"if": {"properties": {"dimensionEffectKind": {"enum": ["native_and_piece", "piece_only"]}}}, "then": {"properties": {"inventoryTxn": {"type": "object", "additionalProperties": false, "properties": {"id": {"type": "string", "format": "uuid"}, "createdAt": {"type": "string", "format": "date-time", "pattern": "(?:Z|[+-][0-9]{2}:[0-9]{2})$"}}, "required": ["id", "createdAt"]}}}}, {"if": {"properties": {"dimensionEffectKind": {"const": "piece_only"}}}, "then": {"properties": {"groupAdjustmentIds": {"minItems": 1}, "actualAllocationIds": {"minItems": 1}}}}]}, {"type": "object", "additionalProperties": false, "properties": {"clientLineKey": {"type": "string", "minLength": 1, "maxLength": 128}, "stockCountAdjustmentId": {"type": "string", "format": "uuid"}, "dimensionEffectKind": {"enum": ["native_and_piece", "piece_only", "no_change"]}, "inventoryTxn": {"anyOf": [{"type": "object", "additionalProperties": false, "properties": {"id": {"type": "string", "format": "uuid"}, "createdAt": {"type": "string", "format": "date-time", "pattern": "(?:Z|[+-][0-9]{2}:[0-9]{2})$"}}, "required": ["id", "createdAt"]}, {"type": "null"}]}, "groupAdjustmentIds": {"type": "array", "maxItems": 10000, "uniqueItems": true, "items": {"type": "string", "format": "uuid"}}, "actualAllocationIds": {"type": "array", "maxItems": 10000, "uniqueItems": true, "items": {"type": "string", "format": "uuid"}}, "lineKind": {"const": "discovered_bucket"}, "countLineId": {"type": "string", "format": "uuid"}, "observationId": {"type": "string", "format": "uuid"}, "reviewId": {"type": "string", "format": "uuid"}, "actualParentBalanceId": {"anyOf": [{"type": "string", "format": "uuid"}, {"type": "null"}]}, "groupTargets": {"type": "array", "maxItems": 100, "items": {"type": "object", "additionalProperties": false, "properties": {"dimensionObservationId": {"type": "string", "format": "uuid"}, "dimensionGroupId": {"type": "string", "format": "uuid"}, "actualDimensionBalanceId": {"type": "string", "format": "uuid"}, "groupAdjustmentId": {"type": "string", "format": "uuid"}, "allocationId": {"anyOf": [{"type": "string", "format": "uuid"}, {"type": "null"}]}}, "required": ["dimensionObservationId", "dimensionGroupId", "actualDimensionBalanceId", "groupAdjustmentId", "allocationId"]}}}, "required": ["clientLineKey", "stockCountAdjustmentId", "dimensionEffectKind", "inventoryTxn", "groupAdjustmentIds", "actualAllocationIds", "lineKind", "countLineId", "observationId", "reviewId", "actualParentBalanceId", "groupTargets"], "allOf": [{"if": {"properties": {"dimensionEffectKind": {"const": "no_change"}}}, "then": {"properties": {"inventoryTxn": {"type": "null"}, "actualAllocationIds": {"maxItems": 0}}}}, {"if": {"properties": {"dimensionEffectKind": {"enum": ["native_and_piece", "piece_only"]}}}, "then": {"properties": {"inventoryTxn": {"type": "object", "additionalProperties": false, "properties": {"id": {"type": "string", "format": "uuid"}, "createdAt": {"type": "string", "format": "date-time", "pattern": "(?:Z|[+-][0-9]{2}:[0-9]{2})$"}}, "required": ["id", "createdAt"]}}}}, {"if": {"properties": {"dimensionEffectKind": {"const": "piece_only"}}}, "then": {"properties": {"groupAdjustmentIds": {"minItems": 1}, "actualAllocationIds": {"minItems": 1}}}}, {"if": {"properties": {"dimensionEffectKind": {"const": "no_change"}}}, "then": {"properties": {"actualParentBalanceId": {"type": "null"}, "groupTargets": {"maxItems": 0}}}, "else": {"properties": {"actualParentBalanceId": {"type": "string", "format": "uuid"}, "groupTargets": {"minItems": 1}, "actualAllocationIds": {"minItems": 1}}}}]}]}}, "countRevisionId": {"type": "string", "format": "uuid"}, "dimensionCutoffDigest": {"type": "string", "pattern": "^[0-9a-f]{64}$"}, "dimensionObservationDigest": {"type": "string", "pattern": "^[0-9a-f]{64}$"}}, "required": ["createdObjects", "availabilityRoots", "stockCountId", "lines", "countRevisionId", "dimensionCutoffDigest", "dimensionObservationDigest"]}, "schemaVersion": {"const": "u21-dimension-stock-flow.2"}}, "required": ["status", "receipt", "result", "schemaVersion"], "$schema": "https://json-schema.org/draft/2020-12/schema", "$id": "urn:mrpmes:u21:inventory.postCountAdjustment:response:group2", "title": "inventory.postCountAdjustment 群组 response", "description": "175精确group分支；目标/来源/period质量与成员/root归并服务核，非runtime"}, {"type": "object", "additionalProperties": false, "properties": {"status": {"const": "completed"}, "receipt": {"type": "object", "additionalProperties": false, "properties": {"receiptId": {"type": "string", "format": "uuid", "description": "全时间稳定命令回执ID"}, "commandCode": {"const": "inventory.postCountAdjustment"}, "idempotencyKey": {"type": "string", "minLength": 1, "maxLength": 2000, "description": "原始命令键"}, "resultKind": {"const": "posted"}, "completedAt": {"type": "string", "format": "date-time", "pattern": "(?:Z|[+-][0-9]{2}:[0-9]{2})$", "description": "服务端完成时间"}, "replayed": {"type": "boolean"}, "affectedObjects": {"type": "array", "maxItems": 500, "items": {"type": "object", "additionalProperties": false, "properties": {"objectType": {"enum": ["inventory_balance", "inventory_dimension_balance", "inventory_dimension_availability_state", "inventory_reservation", "inventory_dimension_reservation", "stock_count", "stock_count_line", "material_lot", "inspection", "nonconformance"]}, "id": {"type": "string", "format": "uuid"}, "version": {"type": "string", "minLength": 1, "maxLength": 19, "pattern": "^(?:[1-9][0-9]{0,17}|9223372036854775807|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6])$", "description": "实际正BIGINT业务CAS的十进制字符串，不JS number"}}, "required": ["objectType", "id", "version"]}, "description": "只已有实际CAS改变；创建在createdObjects，按ID去重/数学服务核"}}, "required": ["receiptId", "commandCode", "idempotencyKey", "resultKind", "completedAt", "replayed", "affectedObjects"]}, "result": {"type": "object", "additionalProperties": false, "properties": {"createdObjects": {"type": "array", "maxItems": 500, "items": {"type": "object", "additionalProperties": false, "properties": {"objectType": {"enum": ["inventory_balance", "inventory_dimension_balance", "inventory_dimension_availability_state", "inventory_reservation", "inventory_dimension_reservation"]}, "id": {"type": "string", "format": "uuid"}, "version": {"const": "1"}}, "required": ["objectType", "id", "version"]}}, "availabilityRoots": {"type": "array", "maxItems": 500, "items": {"type": "object", "additionalProperties": false, "properties": {"id": {"type": "string", "format": "uuid"}, "availabilityStateId": {"type": "string", "format": "uuid"}, "version": {"type": "string", "minLength": 1, "maxLength": 19, "pattern": "^(?:[1-9][0-9]{0,17}|9223372036854775807|[1-8][0
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:mrpmes:u21:inventory.postCountAdjustment:event:group-versions",
+  "oneOf": [
+    {
+      "type": "object",
+      "properties": {
+        "eventId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "eventType": {
+          "const": "inventory.count.adjusted"
+        },
+        "schemaVersion": {
+          "const": "u21-core.1"
+        },
+        "receiptId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "sequence": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "occurredAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "result": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "stockCountId": {
+              "type": "string",
+              "format": "uuid",
+              "description": "本次生成或批准的稳定对象身份"
+            },
+            "inventoryTxnId": {
+              "type": "string",
+              "format": "uuid",
+              "description": "本次生成或批准的稳定对象身份"
+            }
+          },
+          "required": [
+            "stockCountId",
+            "inventoryTxnId"
+          ]
+        }
+      },
+      "required": [
+        "eventId",
+        "eventType",
+        "schemaVersion",
+        "receiptId",
+        "sequence",
+        "occurredAt",
+        "result"
+      ],
+      "additionalProperties": false,
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "title": "inventory.postCountAdjustment提交事件"
+    },
+    {
+      "type": "object",
+      "properties": {
+        "eventId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "eventType": {
+          "const": "inventory.count.adjusted"
+        },
+        "schemaVersion": {
+          "const": "u21-dimension-stock-flow.1"
+        },
+        "receiptId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "sequence": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "occurredAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "result": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "createdObjects": {
+              "type": "array",
+              "maxItems": 500,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "objectType": {
+                    "enum": [
+                      "inventory_balance",
+                      "inventory_dimension_balance",
+                      "inventory_dimension_availability_state",
+                      "inventory_reservation",
+                      "inventory_dimension_reservation"
+                    ]
+                  },
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "version": {
+                    "const": "1"
+                  }
+                },
+                "required": [
+                  "objectType",
+                  "id",
+                  "version"
+                ]
+              }
+            },
+            "availabilityRoots": {
+              "type": "array",
+              "maxItems": 500,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "availabilityStateId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "version": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 19,
+                    "pattern": "^(?:[1-9][0-9]{0,17}|9223372036854775807|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6])$",
+                    "description": "实际正BIGINT业务CAS的十进制字符串，不JS number"
+                  },
+                  "operation": {
+                    "enum": [
+                      "hold_change",
+                      "reconcile",
+                      "composite"
+                    ]
+                  },
+                  "sourceSetDigest": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$"
+                  },
+                  "memberResolutionIds": {
+                    "type": "array",
+                    "maxItems": 10000,
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                },
+                "required": [
+                  "id",
+                  "availabilityStateId",
+                  "version",
+                  "operation",
+                  "sourceSetDigest",
+                  "memberResolutionIds"
+                ],
+                "allOf": [
+                  {
+                    "if": {
+                      "properties": {
+                        "operation": {
+                          "const": "reconcile"
+                        }
+                      }
+                    },
+                    "then": {
+                      "properties": {
+                        "memberResolutionIds": {
+                          "maxItems": 0
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "if": {
+                      "properties": {
+                        "operation": {
+                          "enum": [
+                            "hold_change",
+                            "composite"
+                          ]
+                        }
+                      }
+                    },
+                    "then": {
+                      "properties": {
+                        "memberResolutionIds": {
+                          "minItems": 1
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            "stockCountId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "lines": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 100,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "clientLineKey": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  },
+                  "stockCountAdjustmentId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "dimensionEffectKind": {
+                    "enum": [
+                      "native_and_piece",
+                      "piece_only",
+                      "no_change"
+                    ]
+                  },
+                  "inventoryTxn": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "createdAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "(?:Z|[+-][0-9]{2}:[0-9]{2})$"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "createdAt"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "groupAdjustmentIds": {
+                    "type": "array",
+                    "maxItems": 10000,
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  "actualAllocationIds": {
+                    "type": "array",
+                    "maxItems": 10000,
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                },
+                "required": [
+                  "clientLineKey",
+                  "stockCountAdjustmentId",
+                  "dimensionEffectKind",
+                  "inventoryTxn",
+                  "groupAdjustmentIds",
+                  "actualAllocationIds"
+                ],
+                "allOf": [
+                  {
+                    "if": {
+                      "properties": {
+                        "dimensionEffectKind": {
+                          "const": "no_change"
+                        }
+                      }
+                    },
+                    "then": {
+                      "properties": {
+                        "inventoryTxn": {
+                          "type": "null"
+                        },
+                        "actualAllocationIds": {
+                          "maxItems": 0
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "if": {
+                      "properties": {
+                        "dimensionEffectKind": {
+                          "enum": [
+                            "native_and_piece",
+                            "piece_only"
+                          ]
+                        }
+                      }
+                    },
+                    "then": {
+                      "properties": {
+                        "inventoryTxn": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "createdAt": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "(?:Z|[+-][0-9]{2}:[0-9]{2})$"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "createdAt"
+                          ]
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "if": {
+                      "properties": {
+                        "dimensionEffectKind": {
+                          "const": "piece_only"
+                        }
+                      }
+                    },
+                    "then": {
+                      "properties": {
+                        "groupAdjustmentIds": {
+                          "minItems": 1
+                        },
+                        "actualAllocationIds": {
+                          "minItems": 1
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          "required": [
+            "createdObjects",
+            "availabilityRoots",
+            "stockCountId",
+            "lines"
+          ]
+        }
+      },
+      "required": [
+        "eventId",
+        "eventType",
+        "schemaVersion",
+        "receiptId",
+        "sequence",
+        "occurredAt",
+        "result"
+      ],
+      "additionalProperties": false,
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "title": "inventory.postCountAdjustment 群组 event",
+      "$id": "urn:mrpmes:u21:inventory.postCountAdjustment:event:group1",
+      "description": "175精确group分支；目标/来源/period质量与成员/root归并服务核，非runtime"
+    },
+    {
+      "type": "object",
+      "properties": {
+        "eventId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "eventType": {
+          "const": "inventory.count.adjusted"
+        },
+        "schemaVersion": {
+          "const": "u21-dimension-stock-flow.2"
+        },
+        "receiptId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "sequence": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "occurredAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "result": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "createdObjects": {
+              "type": "array",
+              "maxItems": 500,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "objectType": {
+                    "enum": [
+                      "inventory_balance",
+                      "inventory_dimension_balance",
+                      "inventory_dimension_availability_state",
+                      "inventory_reservation",
+                      "inventory_dimension_reservation"
+                    ]
+                  },
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "version": {
+                    "const": "1"
+                  }
+                },
+                "required": [
+                  "objectType",
+                  "id",
+                  "version"
+                ]
+              }
+            },
+            "availabilityRoots": {
+              "type": "array",
+              "maxItems": 500,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "availabilityStateId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "version": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 19,
+                    "pattern": "^(?:[1-9][0-9]{0,17}|9223372036854775807|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6])$",
+                    "description": "实际正BIGINT业务CAS的十进制字符串，不JS number"
+                  },
+                  "operation": {
+                    "enum": [
+                      "hold_change",
+                      "reconcile",
+                      "composite"
+                    ]
+                  },
+                  "sourceSetDigest": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$"
+                  },
+                  "memberResolutionIds": {
+                    "type": "array",
+                    "maxItems": 10000,
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                },
+                "required": [
+                  "id",
+                  "availabilityStateId",
+                  "version",
+                  "operation",
+                  "sourceSetDigest",
+                  "memberResolutionIds"
+                ],
+                "allOf": [
+                  {
+                    "if": {
+                      "properties": {
+                        "operation": {
+                          "const": "reconcile"
+                        }
+                      }
+                    },
+                    "then": {
+                      "properties": {
+                        "memberResolutionIds": {
+                          "maxItems": 0
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "if": {
+                      "properties": {
+                        "operation": {
+                          "enum": [
+                            "hold_change",
+                            "composite"
+                          ]
+                        }
+                      }
+                    },
+                    "then": {
+                      "properties": {
+                        "memberResolutionIds": {
+                          "minItems": 1
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            "stockCountId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "lines": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 100,
+              "items": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "clientLineKey": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 128
+                      },
+                      "stockCountAdjustmentId": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "dimensionEffectKind": {
+                        "enum": [
+                          "native_and_piece",
+                          "piece_only",
+                          "no_change"
+                        ]
+                      },
+                      "inventoryTxn": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "createdAt": {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "(?:Z|[+-][0-9]{2}:[0-9]{2})$"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "createdAt"
+                            ]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "groupAdjustmentIds": {
+                        "type": "array",
+                        "maxItems": 10000,
+                        "uniqueItems": true,
+                        "items": {
+                          "type": "string",
+                          "format": "uuid"
+                        }
+                      },
+                      "actualAllocationIds": {
+                        "type": "array",
+                        "maxItems": 10000,
+                        "uniqueItems": true,
+                        "items": {
+                          "type": "string",
+                          "format": "uuid"
+                        }
+                      }
+                    },
+                    "required": [
+                      "clientLineKey",
+                      "stockCountAdjustmentId",
+                      "dimensionEffectKind",
+                      "inventoryTxn",
+                      "groupAdjustmentIds",
+                      "actualAllocationIds"
+                    ],
+                    "allOf": [
+                      {
+                        "if": {
+                          "properties": {
+                            "dimensionEffectKind": {
+                              "const": "no_change"
+                            }
+                          }
+                        },
+                        "then": {
+                          "properties": {
+                            "inventoryTxn": {
+                              "type": "null"
+                            },
+                            "actualAllocationIds": {
+                              "maxItems": 0
+                            }
+                          }
+                        }
+                      },
+                      {
+                        "if": {
+                          "properties": {
+                            "dimensionEffectKind": {
+                              "enum": [
+                                "native_and_piece",
+                                "piece_only"
+                              ]
+                            }
+                          }
+                        },
+                        "then": {
+                          "properties": {
+                            "inventoryTxn": {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                },
+                                "createdAt": {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "pattern": "(?:Z|[+-][0-9]{2}:[0-9]{2})$"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "createdAt"
+                              ]
+                            }
+                          }
+                        }
+                      },
+                      {
+                        "if": {
+                          "properties": {
+                            "dimensionEffectKind": {
+                              "const": "piece_only"
+                            }
+                          }
+                        },
+                        "then": {
+                          "properties": {
+                            "groupAdjustmentIds": {
+                              "minItems": 1
+                            },
+                            "actualAllocationIds": {
+                              "minItems": 1
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "clientLineKey": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 128
+                      },
+                      "stockCountAdjustmentId": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "dimensionEffectKind": {
+                        "enum": [
+                          "native_and_piece",
+                          "piece_only",
+                          "no_change"
+                        ]
+                      },
+                      "inventoryTxn": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "createdAt": {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "(?:Z|[+-][0-9]{2}:[0-9]{2})$"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "createdAt"
+                            ]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "groupAdjustmentIds": {
+                        "type": "array",
+                        "maxItems": 10000,
+                        "uniqueItems": true,
+                        "items": {
+                          "type": "string",
+                          "format": "uuid"
+                        }
+                      },
+                      "actualAllocationIds": {
+                        "type": "array",
+                        "maxItems": 10000,
+                        "uniqueItems": true,
+                        "items": {
+                          "type": "string",
+                          "format": "uuid"
+                        }
+                      },
+                      "lineKind": {
+                        "const": "discovered_bucket"
+                      },
+                      "countLineId": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "observationId": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "reviewId": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "actualParentBalanceId": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "groupTargets": {
+                        "type": "array",
+                        "maxItems": 100,
+                        "items": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "properties": {
+                            "dimensionObservationId": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "dimensionGroupId": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "actualDimensionBalanceId": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "groupAdjustmentId": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "allocationId": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "format": "uuid"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "dimensionObservationId",
+                            "dimensionGroupId",
+                            "actualDimensionBalanceId",
+                            "groupAdjustmentId",
+                            "allocationId"
+                          ]
+                        }
+                      }
+                    },
+                    "required": [
+                      "clientLineKey",
+                      "stockCountAdjustmentId",
+                      "dimensionEffectKind",
+                      "inventoryTxn",
+                      "groupAdjustmentIds",
+                      "actualAllocationIds",
+                      "lineKind",
+                      "countLineId",
+                      "observationId",
+                      "reviewId",
+                      "actualParentBalanceId",
+                      "groupTargets"
+                    ],
+                    "allOf": [
+                      {
+                        "if": {
+                          "properties": {
+                            "dimensionEffectKind": {
+                              "const": "no_change"
+                            }
+                          }
+                        },
+                        "then": {
+                          "properties": {
+                            "inventoryTxn": {
+                              "type": "null"
+                            },
+                            "actualAllocationIds": {
+                              "maxItems": 0
+                            }
+                          }
+                        }
+                      },
+                      {
+                        "if": {
+                          "properties": {
+                            "dimensionEffectKind": {
+                              "enum": [
+                                "native_and_piece",
+                                "piece_only"
+                              ]
+                            }
+                          }
+                        },
+                        "then": {
+                          "properties": {
+                            "inventoryTxn": {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                },
+                                "createdAt": {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "pattern": "(?:Z|[+-][0-9]{2}:[0-9]{2})$"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "createdAt"
+                              ]
+                            }
+                          }
+                        }
+                      },
+                      {
+                        "if": {
+                          "properties": {
+                            "dimensionEffectKind": {
+                              "const": "piece_only"
+                            }
+                          }
+                        },
+                        "then": {
+                          "properties": {
+                            "groupAdjustmentIds": {
+                              "minItems": 1
+                            },
+                            "actualAllocationIds": {
+                              "minItems": 1
+                            }
+                          }
+                        }
+                      },
+                      {
+                        "if": {
+                          "properties": {
+                            "dimensionEffectKind": {
+                              "const": "no_change"
+                            }
+                          }
+                        },
+                        "then": {
+                          "properties": {
+                            "actualParentBalanceId": {
+                              "type": "null"
+                            },
+                            "groupTargets": {
+                              "maxItems": 0
+                            }
+                          }
+                        },
+                        "else": {
+                          "properties": {
+                            "actualParentBalanceId": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "groupTargets": {
+                              "minItems": 1
+                            },
+                            "actualAllocationIds": {
+                              "minItems": 1
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            },
+            "countRevisionId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "dimensionCutoffDigest": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "dimensionObservationDigest": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            }
+          },
+          "required": [
+            "createdObjects",
+            "availabilityRoots",
+            "stockCountId",
+            "lines",
+            "countRevisionId",
+            "dimensionCutoffDigest",
+            "dimensionObservationDigest"
+          ]
+        }
+      },
+      "required": [
+        "eventId",
+        "eventType",
+        "schemaVersion",
+        "receiptId",
+        "sequence",
+        "occurredAt",
+        "result"
+      ],
+      "additionalProperties": false,
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "title": "inventory.postCountAdjustment 群组 event",
+      "$id": "urn:mrpmes:u21:inventory.postCountAdjustment:event:group2",
+      "description": "175精确group分支；目标/来源/period质量与成员/root归并服务核，非runtime"
+    },
+    {
+      "type": "object",
+      "properties": {
+        "eventId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "eventType": {
+          "const": "inventory.count.adjusted"
+        },
+        "schemaVersion": {
+          "const": "u21-count-capture.1"
+        },
+        "receiptId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "sequence": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "occurredAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "result": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "createdObjects": {
+              "type": "array",
+              "maxItems": 500,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "objectType": {
+                    "enum": [
+                      "inventory_balance",
+                      "inventory_dimension_balance",
+                      "inventory_dimension_availability_state",
+                      "inventory_reservation",
+                      "inventory_dimension_reservation"
+                    ]
+                  },
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "version": {
+                    "const": "1"
+                  }
+                },
+                "required": [
+                  "objectType",
+                  "id",
+                  "version"
+                ]
+              }
+            },
+            "availabilityRoots": {
+              "type": "array",
+              "maxItems": 500,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "availabilityStateId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "version": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 19,
+                    "pattern": "^(?:[1-9][0-9]{0,17}|9223372036854775807|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6])$",
+                    "description": "实际正BIGINT业务CAS的十进制字符串，不JS number"
+                  },
+                  "operation": {
+                    "enum": [
+                      "hold_change",
+                      "reconcile",
+                      "composite"
+                    ]
+                  },
+                  "sourceSetDigest": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$"
+                  },
+                  "memberResolutionIds": {
+                    "type": "array",
+                    "maxItems": 10000,
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                },
+                "required": [
+                  "id",
+                  "availabilityStateId",
+                  "version",
+                  "operation",
+                  "sourceSetDigest",
+                  "memberResolutionIds"
+                ],
+                "allOf": [
+                  {
+                    "if": {
+                      "properties": {
+                        "operation": {
+                          "const": "reconcile"
+                        }
+                      }
+                    },
+                    "then": {
+                      "properties": {
+                        "memberResolutionIds": {
+                          "maxItems": 0
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "if": {
+                      "properties": {
+                        "operation": {
+                          "enum": [
+                            "hold_change",
+                            "composite"
+                          ]
+                        }
+                      }
+                    },
+                    "then": {
+                      "properties": {
+                        "memberResolutionIds": {
+                          "minItems": 1
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            "stockCountId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "lines": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 100,
+              "items": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "clientLineKey": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 128
+                      },
+                      "stockCountAdjustmentId": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "dimensionEffectKind": {
+                        "enum": [
+                          "native_and_piece",
+                          "piece_only",
+                          "no_change"
+                        ]
+                      },
+                      "inventoryTxn": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "createdAt": {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "(?:Z|[+-][0-9]{2}:[0-9]{2})$"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "createdAt"
+                            ]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "groupAdjustmentIds": {
+                        "type": "array",
+                        "maxItems": 10000,
+                        "uniqueItems": true,
+                        "items": {
+                          "type": "string",
+                          "format": "uuid"
+                        }
+                      },
+                      "actualAllocationIds": {
+                        "type": "array",
+                        "maxItems": 10000,
+                        "uniqueItems": true,
+                        "items": {
+                          "type": "string",
+                          "format": "uuid"
+                        }
+                      }
+                    },
+                    "required": [
+                      "clientLineKey",
+                      "stockCountAdjustmentId",
+                      "dimensionEffectKind",
+                      "inventoryTxn",
+                      "groupAdjustmentIds",
+                      "actualAllocationIds"
+                    ],
+                    "allOf": [
+                      {
+                        "if": {
+                          "properties": {
+                            "dimensionEffectKind": {
+                              "const": "no_change"
+                            }
+                          }
+                        },
+                        "then": {
+                          "properties": {
+                            "inventoryTxn": {
+                              "type": "null"
+                            },
+                            "actualAllocationIds": {
+                              "maxItems": 0
+                            }
+                          }
+                        }
+                      },
+                      {
+                        "if": {
+                          "properties": {
+                            "dimensionEffectKind": {
+                              "enum": [
+                                "native_and_piece",
+                                "piece_only"
+                              ]
+                            }
+                          }
+                        },
+                        "then": {
+                          "properties": {
+                            "inventoryTxn": {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                },
+                                "createdAt": {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "pattern": "(?:Z|[+-][0-9]{2}:[0-9]{2})$"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "createdAt"
+                              ]
+                            }
+                          }
+                        }
+                      },
+                      {
+                        "if": {
+                          "properties": {
+                            "dimensionEffectKind": {
+                              "const": "piece_only"
+                            }
+                          }
+                        },
+                        "then": {
+                          "properties": {
+                            "groupAdjustmentIds": {
+                              "minItems": 1
+                            },
+                            "actualAllocationIds": {
+                              "minItems": 1
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "clientLineKey": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 128
+                      },
+                      "stockCountAdjustmentId": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "dimensionEffectKind": {
+                        "enum": [
+                          "native_and_piece",
+                          "piece_only",
+                          "no_change"
+                        ]
+                      },
+                      "inventoryTxn": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "createdAt": {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "(?:Z|[+-][0-9]{2}:[0-9]{2})$"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "createdAt"
+                            ]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "groupAdjustmentIds": {
+                        "type": "array",
+                        "maxItems": 10000,
+                        "uniqueItems": true,
+                        "items": {
+                          "type": "string",
+                          "format": "uuid"
+                        }
+                      },
+                      "actualAllocationIds": {
+                        "type": "array",
+                        "maxItems": 10000,
+                        "uniqueItems": true,
+                        "items": {
+                          "type": "string",
+                          "format": "uuid"
+                        }
+                      },
+                      "lineKind": {
+                        "const": "discovered_bucket"
+                      },
+                      "countLineId": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "observationId": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "reviewId": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "actualParentBalanceId": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "groupTargets": {
+                        "type": "array",
+                        "maxItems": 100,
+                        "items": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "properties": {
+                            "dimensionObservationId": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "dimensionGroupId": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "actualDimensionBalanceId": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "groupAdjustmentId": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "allocationId": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "format": "uuid"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "dimensionObservationId",
+                            "dimensionGroupId",
+                            "actualDimensionBalanceId",
+                            "groupAdjustmentId",
+                            "allocationId"
+                          ]
+                        }
+                      }
+                    },
+                    "required": [
+                      "clientLineKey",
+                      "stockCountAdjustmentId",
+                      "dimensionEffectKind",
+                      "inventoryTxn",
+                      "groupAdjustmentIds",
+                      "actualAllocationIds",
+                      "lineKind",
+                      "countLineId",
+                      "observationId",
+                      "reviewId",
+                      "actualParentBalanceId",
+                      "groupTargets"
+                    ],
+                    "allOf": [
+                      {
+                        "if": {
+                          "properties": {
+                            "dimensionEffectKind": {
+                              "const": "no_change"
+                            }
+                          }
+                        },
+                        "then": {
+                          "properties": {
+                            "inventoryTxn": {
+                              "type": "null"
+                            },
+                            "actualAllocationIds": {
+                              "maxItems": 0
+                            }
+                          }
+                        }
+                      },
+                      {
+                        "if": {
+                          "properties": {
+                            "dimensionEffectKind": {
+                              "enum": [
+                                "native_and_piece",
+                                "piece_only"
+                              ]
+                            }
+                          }
+                        },
+                        "then": {
+                          "properties": {
+                            "inventoryTxn": {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                },
+                                "createdAt": {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "pattern": "(?:Z|[+-][0-9]{2}:[0-9]{2})$"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "createdAt"
+                              ]
+                            }
+                          }
+                        }
+                      },
+                      {
+                        "if": {
+                          "properties": {
+                            "dimensionEffectKind": {
+                              "const": "piece_only"
+                            }
+                          }
+                        },
+                        "then": {
+                          "properties": {
+                            "groupAdjustmentIds": {
+                              "minItems": 1
+                            },
+                            "actualAllocationIds": {
+                              "minItems": 1
+                            }
+                          }
+                        }
+                      },
+                      {
+                        "if": {
+                          "properties": {
+                            "dimensionEffectKind": {
+                              "const": "no_change"
+                            }
+                          }
+                        },
+                        "then": {
+                          "properties": {
+                            "actualParentBalanceId": {
+                              "type": "null"
+                            },
+                            "groupTargets": {
+                              "maxItems": 0
+                            }
+                          }
+                        },
+                        "else": {
+                          "properties": {
+                            "actualParentBalanceId": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "groupTargets": {
+                              "minItems": 1
+                            },
+                            "actualAllocationIds": {
+                              "minItems": 1
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            },
+            "countRevisionId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "dimensionCutoffDigest": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "dimensionObservationDigest": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "cutoffCapture": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "captureKind": {
+                  "const": "cutoff"
+                },
+                "sourceDigest": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                },
+                "schemaCode": {
+                  "const": "count-source-capture.body.1"
+                },
+                "schemaDigest": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                }
+              },
+              "required": [
+                "id",
+                "captureKind",
+                "sourceDigest",
+                "schemaCode",
+                "schemaDigest"
+              ]
+            },
+            "cutoffMovementVector": {
+              "type": "array",
+              "maxItems": 500,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "periodId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "scopeStateId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "scopeCode": {
+                    "enum": [
+                      "inventory",
+                      "receivable",
+                      "payable",
+                      "payroll",
+                      "cost",
+                      "general_ledger"
+                    ]
+                  },
+                  "sourceWatermark": {
+                    "anyOf": [
+                      {
+                        "const": "0"
+                      },
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 19,
+                        "pattern": "^(?:[1-9][0-9]{0,17}|9223372036854775807|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6])$",
+                        "description": "实际正BIGINT业务CAS的十进制字符串，不JS number"
+                      }
+                    ]
+                  },
+                  "fenceVersion": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 19,
+                    "pattern": "^(?:[1-9][0-9]{0,17}|9223372036854775807|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6])$",
+                    "description": "实际正BIGINT业务CAS的十进制字符串，不JS number"
+                  }
+                },
+                "required": [
+                  "periodId",
+                  "scopeStateId",
+                  "scopeCode",
+                  "sourceWatermark",
+                  "fenceVersion"
+                ]
+              },
+              "minItems": 1
+            },
+            "reviewCapture": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "captureKind": {
+                  "const": "review"
+                },
+                "sourceDigest": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                },
+                "schemaCode": {
+                  "const": "count-source-capture.body.1"
+                },
+                "schemaDigest": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                }
+              },
+              "required": [
+                "id",
+                "captureKind",
+                "sourceDigest",
+                "schemaCode",
+                "schemaDigest"
+              ]
+            },
+            "postPrecheckCapture": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "captureKind": {
+                  "const": "post_precheck"
+                },
+                "sourceDigest": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                },
+                "schemaCode": {
+                  "const": "count-source-capture.body.1"
+                },
+                "schemaDigest": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                }
+              },
+              "required": [
+                "id",
+                "captureKind",
+                "sourceDigest",
+                "schemaCode",
+                "schemaDigest"
+              ]
+            },
+            "captureMovementVector": {
+              "type": "array",
+              "maxItems": 500,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "periodId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "scopeStateId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "scopeCode": {
+                    "enum": [
+                      "inventory",
+                      "receivable",
+                      "payable",
+                      "payroll",
+                      "cost",
+                      "general_ledger"
+                    ]
+                  },
+                  "sourceWatermark": {
+                    "anyOf": [
+                      {
+                        "const": "0"
+                      },
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 19,
+                        "pattern": "^(?:[1-9][0-9]{0,17}|9223372036854775807|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6])$",
+                        "description": "实际正BIGINT业务CAS的十进制字符串，不JS number"
+                      }
+                    ]
+                  },
+                  "fenceVersion": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 19,
+                    "pattern": "^(?:[1-9][0-9]{0,17}|9223372036854775807|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6])$",
+                    "description": "实际正BIGINT业务CAS的十进制字符串，不JS number"
+                  }
+                },
+                "required": [
+                  "periodId",
+                  "scopeStateId",
+                  "scopeCode",
+                  "sourceWatermark",
+                  "fenceVersion"
+                ]
+              },
+              "minItems": 1
+            }
+          },
+          "required": [
+            "createdObjects",
+            "availabilityRoots",
+            "stockCountId",
+            "lines",
+            "countRevisionId",
+            "dimensionCutoffDigest",
+            "dimensionObservationDigest",
+            "cutoffCapture",
+            "cutoffMovementVector",
+            "reviewCapture",
+            "postPrecheckCapture",
+            "captureMovementVector"
+          ]
+        }
+      },
+      "required": [
+        "eventId",
+        "eventType",
+        "schemaVersion",
+        "receiptId",
+        "sequence",
+        "occurredAt",
+        "result"
+      ],
+      "additionalProperties": false,
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "title": "inventory.postCountAdjustment 群组 event",
+      "$id": "urn:mrpmes:u21:inventory.postCountAdjustment:event:count-capture1",
+      "description": "175精确group分支；目标/来源/period质量与成员/root归并服务核，非runtime"
+    },
+    {
+      "type": "object",
+      "properties": {
+        "eventId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "eventType": {
+          "const": "inventory.count.adjusted"
+        },
+        "schemaVersion": {
+          "const": "u21-count-audit.1"
+        },
+        "receiptId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "sequence": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "occurredAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "result": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "createdObjects": {
+              "type": "array",
+              "maxItems": 500,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "objectType": {
+                    "enum": [
+                      "inventory_balance",
+                      "inventory_dimension_balance",
+                      "inventory_dimension_availability_state",
+                      "inventory_reservation",
+                      "inventory_dimension_reservation"
+                    ]
+                  },
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "version": {
+                    "const": "1"
+                  }
+                },
+                "required": [
+                  "objectType",
+                  "id",
+                  "version"
+                ]
+              }
+            },
+            "availabilityRoots": {
+              "type": "array",
+              "maxItems": 500,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "availabilityStateId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "version": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 19,
+                    "pattern": "^(?:[1-9][0-9]{0,17}|9223372036854775807|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6])$",
+                    "description": "实际正BIGINT业务CAS的十进制字符串，不JS number"
+                  },
+                  "operation": {
+                    "enum": [
+                      "hold_change",
+                      "reconcile",
+                      "composite"
+                    ]
+                  },
+                  "sourceSetDigest": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$"
+                  },
+                  "memberResolutionIds": {
+                    "type": "array",
+                    "maxItems": 10000,
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                },
+                "required": [
+                  "id",
+                  "availabilityStateId",
+                  "version",
+                  "operation",
+                  "sourceSetDigest",
+                  "memberResolutionIds"
+                ],
+                "allOf": [
+                  {
+                    "if": {
+                      "properties": {
+                        "operation": {
+                          "const": "reconcile"
+                        }
+                      }
+                    },
+                    "then": {
+                      "properties": {
+                        "memberResolutionIds": {
+                          "maxItems": 0
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "if": {
+                      "properties": {
+                        "operation": {
+                          "enum": [
+                            "hold_change",
+                            "composite"
+                          ]
+                        }
+                      }
+                    },
+                    "then": {
+                      "properties": {
+                        "memberResolutionIds": {
+                          "minItems": 1
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            "stockCountId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "lines": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 100,
+              "items": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "clientLineKey": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 128
+                      },
+                      "stockCountAdjustmentId": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "dimensionEffectKind": {
+                        "enum": [
+                          "native_and_piece",
+                          "piece_only",
+                          "no_change"
+                        ]
+                      },
+                      "inventoryTxn": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "createdAt": {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "(?:Z|[+-][0-9]{2}:[0-9]{2})$"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "createdAt"
+                            ]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "groupAdjustmentIds": {
+                        "type": "array",
+                        "maxItems": 10000,
+                        "uniqueItems": true,
+                        "items": {
+                          "type": "string",
+                          "format": "uuid"
+                        }
+                      },
+                      "actualAllocationIds": {
+                        "type": "array",
+                        "maxItems": 10000,
+                        "uniqueItems": true,
+                        "items": {
+                          "type": "string",
+                          "format": "uuid"
+                        }
+                      }
+                    },
+                    "required": [
+                      "clientLineKey",
+                      "stockCountAdjustmentId",
+                      "dimensionEffectKind",
+                      "inventoryTxn",
+                      "groupAdjustmentIds",
+                      "actualAllocationIds"
+                    ],
+                    "allOf": [
+                      {
+                        "if": {
+                          "properties": {
+                            "dimensionEffectKind": {
+                              "const": "no_change"
+                            }
+                          }
+                        },
+                        "then": {
+                          "properties": {
+                            "inventoryTxn": {
+                              "type": "null"
+                            },
+                            "actualAllocationIds": {
+                              "maxItems": 0
+                            }
+                          }
+                        }
+                      },
+                      {
+                        "if": {
+                          "properties": {
+                            "dimensionEffectKind": {
+                              "enum": [
+                                "native_and_piece",
+                                "piece_only"
+                              ]
+                            }
+                          }
+                        },
+                        "then": {
+                          "properties": {
+                            "inventoryTxn": {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                },
+                                "createdAt": {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "pattern": "(?:Z|[+-][0-9]{2}:[0-9]{2})$"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "createdAt"
+                              ]
+                            }
+                          }
+                        }
+                      },
+                      {
+                        "if": {
+                          "properties": {
+                            "dimensionEffectKind": {
+                              "const": "piece_only"
+                            }
+                          }
+                        },
+                        "then": {
+                          "properties": {
+                            "groupAdjustmentIds": {
+                              "minItems": 1
+                            },
+                            "actualAllocationIds": {
+                              "minItems": 1
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "clientLineKey": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 128
+                      },
+                      "stockCountAdjustmentId": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "dimensionEffectKind": {
+                        "enum": [
+                          "native_and_piece",
+                          "piece_only",
+                          "no_change"
+                        ]
+                      },
+                      "inventoryTxn": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "createdAt": {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "(?:Z|[+-][0-9]{2}:[0-9]{2})$"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "createdAt"
+                            ]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "groupAdjustmentIds": {
+                        "type": "array",
+                        "maxItems": 10000,
+                        "uniqueItems": true,
+                        "items": {
+                          "type": "string",
+                          "format": "uuid"
+                        }
+                      },
+                      "actualAllocationIds": {
+                        "type": "array",
+                        "maxItems": 10000,
+                        "uniqueItems": true,
+                        "items": {
+                          "type": "string",
+                          "format": "uuid"
+                        }
+                      },
+                      "lineKind": {
+                        "const": "discovered_bucket"
+                      },
+                      "countLineId": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "observationId": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "reviewId": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "actualParentBalanceId": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "groupTargets": {
+                        "type": "array",
+                        "maxItems": 100,
+                        "items": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "properties": {
+                            "dimensionObservationId": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "dimensionGroupId": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "actualDimensionBalanceId": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "groupAdjustmentId": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "allocationId": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "format": "uuid"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "dimensionObservationId",
+                            "dimensionGroupId",
+                            "actualDimensionBalanceId",
+                            "groupAdjustmentId",
+                            "allocationId"
+                          ]
+                        }
+                      }
+                    },
+                    "required": [
+                      "clientLineKey",
+                      "stockCountAdjustmentId",
+                      "dimensionEffectKind",
+                      "inventoryTxn",
+                      "groupAdjustmentIds",
+                      "actualAllocationIds",
+                      "lineKind",
+                      "countLineId",
+                      "observationId",
+                      "reviewId",
+                      "actualParentBalanceId",
+                      "groupTargets"
+                    ],
+                    "allOf": [
+                      {
+                        "if": {
+                          "properties": {
+                            "dimensionEffectKind": {
+                              "const": "no_change"
+                            }
+                          }
+                        },
+                        "then": {
+                          "properties": {
+                            "inventoryTxn": {
+                              "type": "null"
+                            },
+                            "actualAllocationIds": {
+                              "maxItems": 0
+                            }
+                          }
+                        }
+                      },
+                      {
+                        "if": {
+                          "properties": {
+                            "dimensionEffectKind": {
+                              "enum": [
+                                "native_and_piece",
+                                "piece_only"
+                              ]
+                            }
+                          }
+                        },
+                        "then": {
+                          "properties": {
+                            "inventoryTxn": {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                },
+                                "createdAt": {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "pattern": "(?:Z|[+-][0-9]{2}:[0-9]{2})$"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "createdAt"
+                              ]
+                            }
+                          }
+                        }
+                      },
+                      {
+                        "if": {
+                          "properties": {
+                            "dimensionEffectKind": {
+                              "const": "piece_only"
+                            }
+                          }
+                        },
+                        "then": {
+                          "properties": {
+                            "groupAdjustmentIds": {
+                              "minItems": 1
+                            },
+                            "actualAllocationIds": {
+                              "minItems": 1
+                            }
+                          }
+                        }
+                      },
+                      {
+                        "if": {
+                          "properties": {
+                            "dimensionEffectKind": {
+                              "const": "no_change"
+                            }
+                          }
+                        },
+                        "then": {
+                          "properties": {
+                            "actualParentBalanceId": {
+                              "type": "null"
+                            },
+                            "groupTargets": {
+                              "maxItems": 0
+                            }
+                          }
+                        },
+                        "else": {
+                          "properties": {
+                            "actualParentBalanceId": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "groupTargets": {
+                              "minItems": 1
+                            },
+                            "actualAllocationIds": {
+                              "minItems": 1
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            },
+            "countRevisionId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "dimensionCutoffDigest": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "dimensionObservationDigest": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "cutoffCapture": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "captureKind": {
+                  "const": "cutoff"
+                },
+                "sourceDigest": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                },
+                "schemaCode": {
+                  "const": "count-source-capture.body.1"
+                },
+                "schemaDigest": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                }
+              },
+              "required": [
+                "id",
+                "captureKind",
+                "sourceDigest",
+                "schemaCode",
+                "schemaDigest"
+              ]
+            },
+            "cutoffMovementVector": {
+              "type": "array",
+              "maxItems": 500,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "periodId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "scopeStateId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "scopeCode": {
+                    "enum": [
+                      "inventory",
+                      "receivable",
+                      "payable",
+                      "payroll",
+                      "cost",
+                      "general_ledger"
+                    ]
+                  },
+                  "sourceWatermark": {
+                    "anyOf": [
+                      {
+                        "const": "0"
+                      },
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 19,
+                        "pattern": "^(?:[1-9][0-9]{0,17}|9223372036854775807|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6])$",
+                        "description": "实际正BIGINT业务CAS的十进制字符串，不JS number"
+                      }
+                    ]
+                  },
+                  "fenceVersion": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 19,
+                    "pattern": "^(?:[1-9][0-9]{0,17}|9223372036854775807|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6])$",
+                    "description": "实际正BIGINT业务CAS的十进制字符串，不JS number"
+                  }
+                },
+                "required": [
+                  "periodId",
+                  "scopeStateId",
+                  "scopeCode",
+                  "sourceWatermark",
+                  "fenceVersion"
+                ]
+              },
+              "minItems": 1
+            },
+            "reviewCapture": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "captureKind": {
+                  "const": "review"
+                },
+                "sourceDigest": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                },
+                "schemaCode": {
+                  "const": "count-source-capture.body.1"
+                },
+                "schemaDigest": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                }
+              },
+              "required": [
+                "id",
+                "captureKind",
+                "sourceDigest",
+                "schemaCode",
+                "schemaDigest"
+              ]
+            },
+            "postPrecheckCapture": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "captureKind": {
+                  "const": "post_precheck"
+                },
+                "sourceDigest": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                },
+                "schemaCode": {
+                  "const": "count-source-capture.body.1"
+                },
+                "schemaDigest": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                }
+              },
+              "required": [
+                "id",
+                "captureKind",
+                "sourceDigest",
+                "schemaCode",
+                "schemaDigest"
+              ]
+            },
+            "captureMovementVector": {
+              "type": "array",
+              "maxItems": 500,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "periodId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "scopeStateId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "scopeCode": {
+                    "enum": [
+                      "inventory",
+                      "receivable",
+                      "payable",
+                      "payroll",
+                      "cost",
+                      "general_ledger"
+                    ]
+                  },
+                  "sourceWatermark": {
+                    "anyOf": [
+                      {
+                        "const": "0"
+                      },
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 19,
+                        "pattern": "^(?:[1-9][0-9]{0,17}|9223372036854775807|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6])$",
+                        "description": "实际正BIGINT业务CAS的十进制字符串，不JS number"
+                      }
+                    ]
+                  },
+                  "fenceVersion": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 19,
+                    "pattern": "^(?:[1-9][0-9]{0,17}|9223372036854775807|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6])$",
+                    "description": "实际正BIGINT业务CAS的十进制字符串，不JS number"
+                  }
+                },
+                "required": [
+                  "periodId",
+                  "scopeStateId",
+                  "scopeCode",
+                  "sourceWatermark",
+                  "fenceVersion"
+                ]
+              },
+              "minItems": 1
+            },
+            "comparisonAudit": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "eventId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "eventCreatedAt": {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "(?:Z|[+-][0-9]{2}:[0-9]{2})$"
+                },
+                "schemaCode": {
+                  "const": "count-comparison-audit.1"
+                },
+                "changesDigest": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                }
+              },
+              "required": [
+                "eventId",
+                "eventCreatedAt",
+                "schemaCode",
+                "changesDigest"
+              ]
+            }
+          },
+          "required": [
+            "createdObjects",
+            "availabilityRoots",
+            "stockCountId",
+            "lines",
+            "countRevisionId",
+            "dimensionCutoffDigest",
+            "dimensionObservationDigest",
+            "cutoffCapture",
+            "cutoffMovementVector",
+            "reviewCapture",
+            "postPrecheckCapture",
+            "captureMovementVector",
+            "comparisonAudit"
+          ]
+        }
+      },
+      "required": [
+        "eventId",
+        "eventType",
+        "schemaVersion",
+        "receiptId",
+        "sequence",
+        "occurredAt",
+        "result"
+      ],
+      "additionalProperties": false,
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "title": "inventory.postCountAdjustment 群组 event",
+      "$id": "urn:mrpmes:u21:inventory.postCountAdjustment:event:count-audit1",
+      "description": "175精确group分支；目标/来源/period质量与成员/root归并服务核，非runtime"
+    },
+    {
+      "type": "object",
+      "properties": {
+        "eventId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "eventType": {
+          "const": "inventory.count.adjusted"
+        },
+        "schemaVersion": {
+          "const": "u21-count-capture.2"
+        },
+        "receiptId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "sequence": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "occurredAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "result": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "createdObjects": {
+              "type": "array",
+              "maxItems": 500,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "objectType": {
+                    "enum": [
+                      "inventory_balance",
+                      "inventory_dimension_balance",
+                      "inventory_dimension_availability_state",
+                      "inventory_reservation",
+                      "inventory_dimension_reservation"
+                    ]
+                  },
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "version": {
+                    "const": "1"
+                  }
+                },
+                "required": [
+                  "objectType",
+                  "id",
+                  "version"
+                ]
+              }
+            },
+            "availabilityRoots": {
+              "type": "array",
+              "maxItems": 500,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "availabilityStateId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "version": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 19,
+                    "pattern": "^(?:[1-9][0-9]{0,17}|9223372036854775807|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6])$",
+                    "description": "实际正BIGINT业务CAS的十进制字符串，不JS number"
+                  },
+                  "operation": {
+                    "enum": [
+                      "hold_change",
+                      "reconcile",
+                      "composite"
+                    ]
+                  },
+                  "sourceSetDigest": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$"
+                  },
+                  "memberResolutionIds": {
+                    "type": "array",
+                    "maxItems": 10000,
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                },
+                "required": [
+                  "id",
+                  "availabilityStateId",
+                  "version",
+                  "operation",
+                  "sourceSetDigest",
+                  "memberResolutionIds"
+                ],
+                "allOf": [
+                  {
+                    "if": {
+                      "properties": {
+                        "operation": {
+                          "const": "reconcile"
+                        }
+                      }
+                    },
+                    "then": {
+                      "properties": {
+                        "memberResolutionIds": {
+                          "maxItems": 0
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "if": {
+                      "properties": {
+                        "operation": {
+                          "enum": [
+                            "hold_change",
+                            "composite"
+                          ]
+                        }
+                      }
+                    },
+                    "then": {
+                      "properties": {
+                        "memberResolutionIds": {
+                          "minItems": 1
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            "stockCountId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "lines": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 100,
+              "items": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "clientLineKey": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 128
+                      },
+                      "stockCountAdjustmentId": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "dimensionEffectKind": {
+                        "enum": [
+                          "native_and_piece",
+                          "piece_only",
+                          "no_change"
+                        ]
+                      },
+                      "inventoryTxn": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "createdAt": {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "(?:Z|[+-][0-9]{2}:[0-9]{2})$"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "createdAt"
+                            ]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "groupAdjustmentIds": {
+                        "type": "array",
+                        "maxItems": 10000,
+                        "uniqueItems": true,
+                        "items": {
+                          "type": "string",
+                          "format": "uuid"
+                        }
+                      },
+                      "actualAllocationIds": {
+                        "type": "array",
+                        "maxItems": 10000,
+                        "uniqueItems": true,
+                        "items": {
+                          "type": "string",
+                          "format": "uuid"
+                        }
+                      }
+                    },
+                    "required": [
+                      "clientLineKey",
+                      "stockCountAdjustmentId",
+                      "dimensionEffectKind",
+                      "inventoryTxn",
+                      "groupAdjustmentIds",
+                      "actualAllocationIds"
+                    ],
+                    "allOf": [
+                      {
+                        "if": {
+                          "properties": {
+                            "dimensionEffectKind": {
+                              "const": "no_change"
+                            }
+                          }
+                        },
+                        "then": {
+                          "properties": {
+                            "inventoryTxn": {
+                              "type": "null"
+                            },
+                            "actualAllocationIds": {
+                              "maxItems": 0
+                            }
+                          }
+                        }
+                      },
+                      {
+                        "if": {
+                          "properties": {
+                            "dimensionEffectKind": {
+                              "enum": [
+                                "native_and_piece",
+                                "piece_only"
+                              ]
+                            }
+                          }
+                        },
+                        "then": {
+                          "properties": {
+                            "inventoryTxn": {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                },
+                                "createdAt": {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "pattern": "(?:Z|[+-][0-9]{2}:[0-9]{2})$"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "createdAt"
+                              ]
+                            }
+                          }
+                        }
+                      },
+                      {
+                        "if": {
+                          "properties": {
+                            "dimensionEffectKind": {
+                              "const": "piece_only"
+                            }
+                          }
+                        },
+                        "then": {
+                          "properties": {
+                            "groupAdjustmentIds": {
+                              "minItems": 1
+                            },
+                            "actualAllocationIds": {
+                              "minItems": 1
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "clientLineKey": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 128
+                      },
+                      "stockCountAdjustmentId": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "dimensionEffectKind": {
+                        "enum": [
+                          "native_and_piece",
+                          "piece_only",
+                          "no_change"
+                        ]
+                      },
+                      "inventoryTxn": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "createdAt": {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "(?:Z|[+-][0-9]{2}:[0-9]{2})$"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "createdAt"
+                            ]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "groupAdjustmentIds": {
+                        "type": "array",
+                        "maxItems": 10000,
+                        "uniqueItems": true,
+                        "items": {
+                          "type": "string",
+                          "format": "uuid"
+                        }
+                      },
+                      "actualAllocationIds": {
+                        "type": "array",
+                        "maxItems": 10000,
+                        "uniqueItems": true,
+                        "items": {
+                          "type": "string",
+                          "format": "uuid"
+                        }
+                      },
+                      "lineKind": {
+                        "const": "discovered_bucket"
+                      },
+                      "countLineId": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "observationId": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "reviewId": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "actualParentBalanceId": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "groupTargets": {
+                        "type": "array",
+                        "maxItems": 100,
+                        "items": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "properties": {
+                            "dimensionObservationId": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "dimensionGroupId": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "actualDimensionBalanceId": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "groupAdjustmentId": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "allocationId": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "format": "uuid"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "dimensionObservationId",
+                            "dimensionGroupId",
+                            "actualDimensionBalanceId",
+                            "groupAdjustmentId",
+                            "allocationId"
+                          ]
+                        }
+                      }
+                    },
+                    "required": [
+                      "clientLineKey",
+                      "stockCountAdjustmentId",
+                      "dimensionEffectKind",
+                      "inventoryTxn",
+                      "groupAdjustmentIds",
+                      "actualAllocationIds",
+                      "lineKind",
+                      "countLineId",
+                      "observationId",
+                      "reviewId",
+                      "actualParentBalanceId",
+                      "groupTargets"
+                    ],
+                    "allOf": [
+                      {
+                        "if": {
+                          "properties": {
+                            "dimensionEffectKind": {
+                              "const": "no_change"
+                            }
+                          }
+                        },
+                        "then": {
+                          "properties": {
+                            "inventoryTxn": {
+                              "type": "null"
+                            },
+                            "actualAllocationIds": {
+                              "maxItems": 0
+                            }
+                          }
+                        }
+                      },
+                      {
+                        "if": {
+                          "properties": {
+                            "dimensionEffectKind": {
+                              "enum": [
+                                "native_and_piece",
+                                "piece_only"
+                              ]
+                            }
+                          }
+                        },
+                        "then": {
+                          "properties": {
+                            "inventoryTxn": {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                },
+                                "createdAt": {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "pattern": "(?:Z|[+-][0-9]{2}:[0-9]{2})$"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "createdAt"
+                              ]
+                            }
+                          }
+                        }
+                      },
+                      {
+                        "if": {
+                          "properties": {
+                            "dimensionEffectKind": {
+                              "const": "piece_only"
+                            }
+                          }
+                        },
+                        "then": {
+                          "properties": {
+                            "groupAdjustmentIds": {
+                              "minItems": 1
+                            },
+                            "actualAllocationIds": {
+                              "minItems": 1
+                            }
+                          }
+                        }
+                      },
+                      {
+                        "if": {
+                          "properties": {
+                            "dimensionEffectKind": {
+                              "const": "no_change"
+                            }
+                          }
+                        },
+                        "then": {
+                          "properties": {
+                            "actualParentBalanceId": {
+                              "type": "null"
+                            },
+                            "groupTargets": {
+                              "maxItems": 0
+                            }
+                          }
+                        },
+                        "else": {
+                          "properties": {
+                            "actualParentBalanceId": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "groupTargets": {
+                              "minItems": 1
+                            },
+                            "actualAllocationIds": {
+                              "minItems": 1
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            },
+            "countRevisionId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "dimensionCutoffDigest": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "dimensionObservationDigest": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "cutoffCapture": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "captureKind": {
+                  "const": "cutoff"
+                },
+                "sourceDigest": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                },
+                "schemaCode": {
+                  "const": "count-source-capture.body.3"
+                },
+                "schemaDigest": {
+                  "const": "62040897f71e892d0cd9e5ab2ee0ee868b60fa4c85363a7f4c8e2eba6115deb9"
+                }
+              },
+              "required": [
+                "id",
+                "captureKind",
+                "sourceDigest",
+                "schemaCode",
+                "schemaDigest"
+              ]
+            },
+            "cutoffMovementVector": {
+              "type": "array",
+              "maxItems": 500,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "periodId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "scopeStateId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "scopeCode": {
+                    "enum": [
+                      "inventory",
+                      "receivable",
+                      "payable",
+                      "payroll",
+                      "cost",
+                      "general_ledger"
+                    ]
+                  },
+                  "sourceWatermark": {
+                    "anyOf": [
+                      {
+                        "const": "0"
+                      },
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 19,
+                        "pattern": "^(?:[1-9][0-9]{0,17}|9223372036854775807|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6])$",
+                        "description": "实际正BIGINT业务CAS的十进制字符串，不JS number"
+                      }
+                    ]
+                  },
+                  "fenceVersion": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 19,
+                    "pattern": "^(?:[1-9][0-9]{0,17}|9223372036854775807|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6])$",
+                    "description": "实际正BIGINT业务CAS的十进制字符串，不JS number"
+                  }
+                },
+                "required": [
+                  "periodId",
+                  "scopeStateId",
+                  "scopeCode",
+                  "sourceWatermark",
+                  "fenceVersion"
+                ]
+              },
+              "minItems": 1
+            },
+            "reviewCapture": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "captureKind": {
+                  "const": "review"
+                },
+                "sourceDigest": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                },
+                "schemaCode": {
+                  "const": "count-source-capture.body.3"
+                },
+                "schemaDigest": {
+                  "const": "62040897f71e892d0cd9e5ab2ee0ee868b60fa4c85363a7f4c8e2eba6115deb9"
+                }
+              },
+              "required": [
+                "id",
+                "captureKind",
+                "sourceDigest",
+                "schemaCode",
+                "schemaDigest"
+              ]
+            },
+            "postPrecheckCapture": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "captureKind": {
+                  "const": "post_precheck"
+                },
+                "sourceDigest": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                },
+                "schemaCode": {
+                  "const": "count-source-capture.body.3"
+                },
+                "schemaDigest": {
+                  "const": "62040897f71e892d0cd9e5ab2ee0ee868b60fa4c85363a7f4c8e2eba6115deb9"
+                }
+              },
+              "required": [
+                "id",
+                "captureKind",
+                "sourceDigest",
+                "schemaCode",
+                "schemaDigest"
+              ]
+            },
+            "captureMovementVector": {
+              "type": "array",
+              "maxItems": 500,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "periodId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "scopeStateId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "scopeCode": {
+                    "enum": [
+                      "inventory",
+                      "receivable",
+                      "payable",
+                      "payroll",
+                      "cost",
+                      "general_ledger"
+                    ]
+                  },
+                  "sourceWatermark": {
+                    "anyOf": [
+                      {
+                        "const": "0"
+                      },
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 19,
+                        "pattern": "^(?:[1-9][0-9]{0,17}|9223372036854775807|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6])$",
+                        "description": "实际正BIGINT业务CAS的十进制字符串，不JS number"
+                      }
+                    ]
+                  },
+                  "fenceVersion": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 19,
+                    "pattern": "^(?:[1-9][0-9]{0,17}|9223372036854775807|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6])$",
+                    "description": "实际正BIGINT业务CAS的十进制字符串，不JS number"
+                  }
+                },
+                "required": [
+                  "periodId",
+                  "scopeStateId",
+                  "scopeCode",
+                  "sourceWatermark",
+                  "fenceVersion"
+                ]
+              },
+              "minItems": 1
+            },
+            "comparisonAudit": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "eventId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "eventCreatedAt": {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "(?:Z|[+-][0-9]{2}:[0-9]{2})$"
+                },
+                "schemaCode": {
+                  "const": "count-comparison-audit.1"
+                },
+                "changesDigest": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                }
+              },
+              "required": [
+                "eventId",
+                "eventCreatedAt",
+                "schemaCode",
+                "changesDigest"
+              ]
+            }
+          },
+          "required": [
+            "createdObjects",
+            "availabilityRoots",
+            "stockCountId",
+            "lines",
+            "countRevisionId",
+            "dimensionCutoffDigest",
+            "dimensionObservationDigest",
+            "cutoffCapture",
+            "cutoffMovementVector",
+            "reviewCapture",
+            "postPrecheckCapture",
+            "captureMovementVector",
+            "comparisonAudit"
+          ]
+        }
+      },
+      "required": [
+        "eventId",
+        "eventType",
+        "schemaVersion",
+        "receiptId",
+        "sequence",
+        "occurredAt",
+        "result"
+      ],
+      "additionalProperties": false,
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "title": "inventory.postCountAdjustment 群组 event",
+      "$id": "urn:mrpmes:u21:inventory.postCountAdjustment:event:count-capture2",
+      "description": "175精确group分支；目标/来源/period质量与成员/root归并服务核，非runtime"
+    }
+  ],
+  "description": "195保所有旧分支，capture.2绑定body.3固定签发摘要，继承audit.1；非完整producer/运行证明"
+}

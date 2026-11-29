@@ -1,1 +1,489 @@
-{"$schema": "https://json-schema.org/draft/2020-12/schema", "oneOf": [{"type": "object", "additionalProperties": false, "properties": {"schemaVersion": {"const": "u21-core.1"}, "idempotencyKey": {"type": "string", "minLength": 1, "maxLength": 128}, "businessDate": {"type": "string", "format": "date", "description": "主体经营日历业务日；不会决定created_at分区"}, "reason": {"type": "string", "minLength": 1, "maxLength": 2000, "description": "原因；审批和审计用途"}, "approvalRef": {"type": "string", "format": "uuid", "description": "服务端核验的批准身份"}, "dependencySnapshotId": {"type": "string", "format": "uuid", "description": "跨对象读取快照身份"}, "payload": {"type": "object", "additionalProperties": false, "properties": {"specRevision": {"type": "object", "additionalProperties": false, "properties": {"id": {"type": "string", "format": "uuid", "description": "业务对象ID"}, "expectedVersion": {"type": "integer", "minimum": 1, "description": "读取时对象版本"}}, "required": ["id", "expectedVersion"]}, "operationType": {"type": "object", "additionalProperties": false, "properties": {"id": {"type": "string", "format": "uuid", "description": "业务对象ID"}, "expectedVersion": {"type": "integer", "minimum": 1, "description": "读取时对象版本"}}, "required": ["id", "expectedVersion"]}, "standards": {"type": "array", "minItems": 1, "maxItems": 500, "items": {"type": "object", "additionalProperties": false, "properties": {"clientLineKey": {"type": "string", "minLength": 1, "maxLength": 2000, "description": "标准行键"}, "characteristic": {"type": "object", "additionalProperties": false, "properties": {"id": {"type": "string", "format": "uuid", "description": "业务对象ID"}, "expectedVersion": {"type": "integer", "minimum": 1, "description": "读取时对象版本"}}, "required": ["id", "expectedVersion"]}, "valueKind": {"type": "string", "enum": ["numeric", "text", "boolean"], "description": "与指标定义一致"}, "uom": {"type": "object", "additionalProperties": false, "properties": {"id": {"type": "string", "format": "uuid", "description": "业务对象ID"}, "expectedVersion": {"type": "integer", "minimum": 1, "description": "读取时对象版本"}}, "required": ["id", "expectedVersion"]}, "lowerLimit": {"type": "string", "pattern": "^-?(?:0|[1-9][0-9]{0,13})(?:\\.[0-9]{1,6})?$", "description": "允许负数的numeric(20,6)标准界限，不套实物非负规则"}, "upperLimit": {"type": "string", "pattern": "^-?(?:0|[1-9][0-9]{0,13})(?:\\.[0-9]{1,6})?$", "description": "允许负数的numeric(20,6)标准界限，不套实物非负规则"}, "expectedText": {"type": "string", "minLength": 1, "maxLength": 2000, "description": "字符串或受控枚举期望"}, "expectedBoolean": {"type": "boolean"}, "sampleSize": {"type": "integer", "minimum": 1, "description": "抽样数量"}, "required": {"type": "boolean"}, "standardOrigin": {"type": "string", "enum": ["customer", "industry", "enterprise", "regulation"], "description": "来源种类"}, "evidenceRevisionIds": {"type": "array", "minItems": 1, "maxItems": 500, "items": {"type": "string", "format": "uuid", "description": "受权且已完成上传的文件修订ID"}, "description": "证据文件修订，服务器查摘要及访问范围"}}, "required": ["clientLineKey", "characteristic", "valueKind", "sampleSize", "required", "standardOrigin", "evidenceRevisionIds"], "oneOf": [{"properties": {"valueKind": {"const": "numeric"}}, "required": ["uom"], "anyOf": [{"required": ["lowerLimit"]}, {"required": ["upperLimit"]}], "not": {"anyOf": [{"required": ["expectedText"]}, {"required": ["expectedBoolean"]}]}}, {"properties": {"valueKind": {"const": "text"}}, "required": ["expectedText"], "not": {"anyOf": [{"required": ["lowerLimit"]}, {"required": ["upperLimit"]}, {"required": ["expectedBoolean"]}, {"required": ["uom"]}]}}, {"properties": {"valueKind": {"const": "boolean"}}, "required": ["expectedBoolean"], "not": {"anyOf": [{"required": ["lowerLimit"]}, {"required": ["upperLimit"]}, {"required": ["expectedText"]}, {"required": ["uom"]}]}}]}, "description": "完整检测标准"}, "samplingPolicyRevision": {"type": "object", "additionalProperties": false, "properties": {"id": {"type": "string", "format": "uuid", "description": "业务对象ID"}, "expectedVersion": {"type": "integer", "minimum": 1, "description": "读取时对象版本"}}, "required": ["id", "expectedVersion"]}, "specDraft": {"type": "object", "additionalProperties": false, "properties": {"id": {"type": "string", "format": "uuid", "description": "业务对象ID"}, "expectedVersion": {"type": "integer", "minimum": 1, "description": "读取时对象版本"}}, "required": ["id", "expectedVersion"]}, "draftPolicyRevisionId": {"type": "string", "format": "uuid", "description": "本域草稿结构及验证政策"}, "draft": {"type": "object", "additionalProperties": false, "properties": {"id": {"type": "string", "format": "uuid", "description": "业务对象ID"}, "expectedVersion": {"type": "integer", "minimum": 1, "description": "读取时对象版本"}}, "required": ["id", "expectedVersion"]}, "contentDigest": {"type": "string", "pattern": "^[0-9a-f]{64}$", "description": "替代完整正文摘要"}}, "required": ["operationType", "standards", "samplingPolicyRevision", "draftPolicyRevisionId", "draft", "contentDigest"], "oneOf": [{"required": ["specRevision"], "not": {"required": ["specDraft"]}}, {"required": ["specDraft"], "not": {"required": ["specRevision"]}}]}}, "required": ["schemaVersion", "idempotencyKey", "businessDate", "reason", "payload"], "$schema": "https://json-schema.org/draft/2020-12/schema", "$id": "urn:mrpmes:u21:quality.plan.reviseDraft:request", "title": "质量标准修订完整修改草稿请求"}, {"type": "object", "additionalProperties": false, "properties": {"schemaVersion": {"const": "u21-engineering-structure.3"}, "idempotencyKey": {"type": "string", "minLength": 1, "maxLength": 128}, "businessDate": {"type": "string", "format": "date", "description": "主体经营日历业务日；不会决定created_at分区"}, "reason": {"type": "string", "minLength": 1, "maxLength": 2000, "description": "原因；审批和审计用途"}, "approvalRef": {"type": "string", "format": "uuid", "description": "服务端核验的批准身份"}, "dependencySnapshotId": {"type": "string", "format": "uuid", "description": "跨对象读取快照身份"}, "payload": {"type": "object", "additionalProperties": false, "properties": {"schemaVersion": {"const": "engineering.quality.workflow-set.1"}, "specBinding": {"oneOf": [{"type": "object", "additionalProperties": false, "properties": {"kind": {"const": "bundle_spec"}, "specDraft": {"type": "object", "additionalProperties": false, "properties": {"id": {"type": "string", "format": "uuid"}, "expectedVersion": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$"}}, "required": ["id", "expectedVersion"]}}, "required": ["kind", "specDraft"]}, {"type": "object", "additionalProperties": false, "properties": {"kind": {"const": "published_spec"}, "specRevision": {"type": "object", "additionalProperties": false, "properties": {"id": {"type": "string", "format": "uuid"}, "expectedVersion": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$"}}, "required": ["id", "expectedVersion"]}}, "required": ["kind", "specRevision"]}]}, "routeBinding": {"oneOf": [{"type": "object", "additionalProperties": false, "properties": {"kind": {"const": "bundle_route"}, "routeDraft": {"type": "object", "additionalProperties": false, "properties": {"id": {"type": "string", "format": "uuid"}, "expectedVersion": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$"}}, "required": ["id", "expectedVersion"]}}, "required": ["kind", "routeDraft"]}, {"type": "object", "additionalProperties": false, "properties": {"kind": {"const": "published_route"}, "routeRevision": {"type": "object", "additionalProperties": false, "properties": {"id": {"type": "string", "format": "uuid"}, "expectedVersion": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$"}}, "required": ["id", "expectedVersion"]}}, "required": ["kind", "routeRevision"]}]}, "coveragePolicyRevisionId": {"type": "string", "format": "uuid"}, "groups": {"type": "array", "minItems": 1, "maxItems": 500, "items": {"oneOf": [{"type": "object", "additionalProperties": false, "properties": {"clientGroupKey": {"type": "string", "minLength": 1, "maxLength": 2000}, "routeStepKey": {"type": "string", "minLength": 1, "maxLength": 2000}, "operationType": {"type": "object", "additionalProperties": false, "properties": {"id": {"type": "string", "format": "uuid"}, "expectedVersion": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$"}}, "required": ["id", "expectedVersion"]}, "inspectionRequirement": {"const": "inspect"}, "samplingPolicyRevision": {"type": "object", "additionalProperties": false, "properties": {"id": {"type": "string", "format": "uuid"}, "expectedVersion": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$"}}, "required": ["id", "expectedVersion"]}, "standards": {"type": "array", "minItems": 1, "maxItems": 500, "items": {"type": "object", "additionalProperties": false, "properties": {"clientLineKey": {"type": "string", "minLength": 1, "maxLength": 2000, "description": "标准行键"}, "characteristic": {"type": "object", "additionalProperties": false, "properties": {"id": {"type": "string", "format": "uuid"}, "expectedVersion": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$"}}, "required": ["id", "expectedVersion"]}, "valueKind": {"type": "string", "enum": ["numeric", "text", "boolean"], "description": "与指标定义一致"}, "uom": {"type": "object", "additionalProperties": false, "properties": {"id": {"type": "string", "format": "uuid"}, "expectedVersion": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$"}}, "required": ["id", "expectedVersion"]}, "lowerLimit": {"type": "string", "pattern": "^-?(?:0|[1-9][0-9]{0,13})(?:\\.[0-9]{1,6})?$", "description": "允许负数的numeric(20,6)标准界限，不套实物非负规则"}, "upperLimit": {"type": "string", "pattern": "^-?(?:0|[1-9][0-9]{0,13})(?:\\.[0-9]{1,6})?$", "description": "允许负数的numeric(20,6)标准界限，不套实物非负规则"}, "expectedText": {"type": "string", "minLength": 1, "maxLength": 2000, "description": "字符串或受控枚举期望"}, "expectedBoolean": {"type": "boolean"}, "sampleSize": {"type": "integer", "minimum": 1, "description": "抽样数量"}, "required": {"type": "boolean"}, "standardOrigin": {"type": "string", "enum": ["customer", "industry", "enterprise", "regulation"], "description": "来源种类"}, "evidenceRevisionIds": {"type": "array", "minItems": 1, "maxItems": 500, "items": {"type": "string", "format": "uuid", "description": "受权且已完成上传的文件修订ID"}, "description": "证据文件修订，服务器查摘要及访问范围"}}, "required": ["clientLineKey", "characteristic", "valueKind", "sampleSize", "required", "standardOrigin", "evidenceRevisionIds"], "oneOf": [{"properties": {"valueKind": {"const": "numeric"}}, "required": ["uom"], "anyOf": [{"required": ["lowerLimit"]}, {"required": ["upperLimit"]}], "not": {"anyOf": [{"required": ["expectedText"]}, {"required": ["expectedBoolean"]}]}}, {"properties": {"valueKind": {"const": "text"}}, "required": ["expectedText"], "not": {"anyOf": [{"required": ["lowerLimit"]}, {"required": ["upperLimit"]}, {"required": ["expectedBoolean"]}, {"required": ["uom"]}]}}, {"properties": {"valueKind": {"const": "boolean"}}, "required": ["expectedBoolean"], "not": {"anyOf": [{"required": ["lowerLimit"]}, {"required": ["upperLimit"]}, {"required": ["expectedText"]}, {"required": ["uom"]}]}}]}}}, "required": ["clientGroupKey", "routeStepKey", "operationType", "inspectionRequirement", "samplingPolicyRevision", "standards"]}, {"type": "object", "additionalProperties": false, "properties": {"clientGroupKey": {"type": "string", "minLength": 1, "maxLength": 2000}, "routeStepKey": {"type": "string", "minLength": 1, "maxLength": 2000}, "operationType": {"type": "object", "additionalProperties": false, "properties": {"id": {"type": "string", "format": "uuid"}, "expectedVersion": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$"}}, "required": ["id", "expectedVersion"]}, "inspectionRequirement": {"const": "exempt"}, "exemptionPolicyRevisionId": {"type": "string", "format": "uuid"}, "exemptionReason": {"type": "string", "minLength": 1, "maxLength": 2000}}, "required": ["clientGroupKey", "routeStepKey", "operationType", "inspectionRequirement", "exemptionPolicyRevisionId", "exemptionReason"]}]}}, "draftPolicyRevisionId": {"type": "string", "format": "uuid"}, "draft": {"type": "object", "additionalProperties": false, "properties": {"id": {"type": "string", "format": "uuid", "description": "业务对象ID"}, "expectedVersion": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$"}}, "required": ["id", "expectedVersion"]}, "contentDigest": {"type": "string", "pattern": "^[0-9a-f]{64}$", "description": "替代完整正文摘要"}}, "required": ["schemaVersion", "specBinding", "routeBinding", "coveragePolicyRevisionId", "groups", "draftPolicyRevisionId", "draft", "contentDigest"], "allOf": [{"if": {"properties": {"specBinding": {"properties": {"kind": {"const": "bundle_spec"}}}}}, "then": {"properties": {"routeBinding": {"properties": {"kind": {"const": "bundle_route"}}}}}}]}}, "required": ["schemaVersion", "idempotencyKey", "businessDate", "reason", "payload"], "$schema": "https://json-schema.org/draft/2020-12/schema", "$id": "urn:mrpmes:u21:quality.plan.reviseDraft:request", "title": "质量标准修订完整修改草稿请求"}, {"type": "object", "additionalProperties": false, "properties": {"schemaVersion": {"const": "u21-engineering-structure.4"}, "idempotencyKey": {"type": "string", "minLength": 1, "maxLength": 128}, "businessDate": {"type": "string", "format": "date", "description": "主体经营日历业务日；不会决定created_at分区"}, "reason": {"type": "string", "minLength": 1, "maxLength": 2000, "description": "原因；审批和审计用途"}, "approvalRef": {"type": "string", "format": "uuid", "description": "服务端核验的批准身份"}, "dependencySnapshotId": {"type": "string", "format": "uuid", "description": "跨对象读取快照身份"}, "payload": {"type": "object", "additionalProperties": false, "properties": {"schemaVersion": {"const": "engineering.quality.workflow-set.2"}, "specBinding": {"oneOf": [{"type": "object", "additionalProperties": false, "properties": {"kind": {"const": "bundle_spec"}, "specDraft": {"type": "object", "additionalProperties": false, "properties": {"id": {"type": "string", "format": "uuid"}, "expectedVersion": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$"}}, "required": ["id", "expectedVersion"]}}, "required": ["kind", "specDraft"]}, {"type": "object", "additionalProperties": false, "properties": {"kind": {"const": "published_spec"}, "specRevision": {"type": "object", "additionalProperties": false, "properties": {"id": {"type": "string", "format": "uuid"}, "expectedVersion": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$"}}, "required": ["id", "expectedVersion"]}}, "required": ["kind", "specRevision"]}]}, "routeBinding": {"oneOf": [{"type": "object", "additionalProperties": false, "properties": {"kind": {"const": "bundle_route"}, "routeDraft": {"type": "object", "additionalProperties": false, "properties": {"id": {"type": "string", "format": "uuid"}, "expectedVersion": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$"}}, "required": ["id", "expectedVersion"]}}, "required": ["kind", "routeDraft"]}, {"type": "object", "additionalProperties": false, "properties": {"kind": {"const": "published_route"}, "routeRevision": {"type": "object", "additionalProperties": false, "properties": {"id": {"type": "string", "format": "uuid"}, "expectedVersion": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$"}}, "required": ["id", "expectedVersion"]}}, "required": ["kind", "routeRevision"]}]}, "coveragePolicyRevisionId": {"type": "string", "format": "uuid"}, "groups": {"type": "array", "minItems": 1, "maxItems": 500, "items": {"oneOf": [{"type": "object", "additionalProperties": false, "properties": {"clientGroupKey": {"type": "string", "minLength": 1, "maxLength": 128}, "routeStepKey": {"type": "string", "minLength": 1, "maxLength": 128}, "operationType": {"type": "object", "additionalProperties": false, "properties": {"id": {"type": "string", "format": "uuid"}, "expectedVersion": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$"}}, "required": ["id", "expectedVersion"]}, "inspectionRequirement": {"const": "inspect"}, "samplingPolicyRevision": {"type": "object", "additionalProperties": false, "properties": {"id": {"type": "string", "format": "uuid"}, "expectedVersion": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$"}}, "required": ["id", "expectedVersion"]}, "standards": {"type": "array", "minItems": 1, "maxItems": 500, "items": {"type": "object", "additionalProperties": false, "properties": {"clientLineKey": {"type": "string", "minLength": 1, "maxLength": 128}, "characteristic": {"type": "object", "additionalProperties": false, "properties": {"id": {"type": "string", "format": "uuid"}, "expectedVersion": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$"}}, "required": ["id", "expectedVersion"]}, "characteristicRevisionId": {"type": "string", "format": "uuid"}, "valueKind": {"enum": ["numeric", "text", "boolean", "evidence"]}, "criterionMode": {"enum": ["range", "lower_only", "upper_only", "record_only", "exact", "approved_set", "evidence_policy"]}, "numberDomain": {"enum": ["signed", "nonnegative"]}, "uom": {"type": "object", "additionalProperties": false, "properties": {"id": {"type": "string", "format": "uuid"}, "expectedVersion": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$"}}, "required": ["id", "expectedVersion"]}, "lowerLimit": {"type": "string", "pattern": "^-?(?:0|[1-9][0-9]{0,13})(?:\\.[0-9]{1,6})?$"}, "upperLimit": {"type": "string", "pattern": "^-?(?:0|[1-9][0-9]{0,13})(?:\\.[0-9]{1,6})?$"}, "expectedText": {"type": "string"}, "expectedBoolean": {"type": "boolean"}, "acceptedTextValues": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "string"}}, "evidencePolicyRevisionId": {"type": "string", "format": "uuid"}, "sampleSize": {"type": "integer", "minimum": 1, "maximum": 2147483647}, "required": {"type": "boolean"}, "standardOrigin": {"enum": ["national", "internal", "customer", "industry", "enterprise", "regulation"]}, "evidenceRevisionIds": {"type": "array", "minItems": 1, "maxItems": 500, "uniqueItems": true, "items": {"type": "string", "format": "uuid"}}}, "required": ["clientLineKey", "characteristic", "characteristicRevisionId", "valueKind", "criterionMode", "sampleSize", "required", "standardOrigin", "evidenceRevisionIds"], "oneOf": [{"properties": {"valueKind": {"const": "numeric"}}, "required": ["numberDomain", "uom"], "oneOf": [{"properties": {"criterionMode": {"const": "range"}}, "required": ["lowerLimit", "upperLimit"]}, {"properties": {"criterionMode": {"const": "lower_only"}}, "required": ["lowerLimit"], "not": {"anyOf": [{"required": ["upperLimit"]}]}}, {"properties": {"criterionMode": {"const": "upper_only"}}, "required": ["upperLimit"], "not": {"anyOf": [{"required": ["lowerLimit"]}]}}, {"properties": {"criterionMode": {"const": "record_only"}}, "not": {"anyOf": [{"required": ["lowerLimit"]}, {"required": ["upperLimit"]}]}}], "not": {"anyOf": [{"required": ["expectedText"]}, {"required": ["expectedBoolean"]}, {"required": ["acceptedTextValues"]}, {"required": ["evidencePolicyRevisionId"]}]}}, {"properties": {"valueKind": {"const": "text"}}, "oneOf": [{"properties": {"criterionMode": {"const": "exact"}}, "required": ["expectedText"], "not": {"anyOf": [{"required": ["acceptedTextValues"]}]}}, {"properties": {"criterionMode": {"const": "approved_set"}}, "required": ["acceptedTextValues"], "not": {"anyOf": [{"required": ["expectedText"]}]}}, {"properties": {"criterionMode": {"const": "record_only"}}, "not": {"anyOf": [{"required": ["expectedText"]}, {"required": ["acceptedTextValues"]}]}}], "not": {"anyOf": [{"required": ["numberDomain"]}, {"required": ["uom"]}, {"required": ["lowerLimit"]}, {"required": ["upperLimit"]}, {"required": ["expectedBoolean"]}, {"required": ["evidencePolicyRevisionId"]}]}}, {"properties": {"valueKind": {"const": "boolean"}}, "oneOf": [{"properties": {"criterionMode": {"const": "exact"}}, "required": ["expectedBoolean"]}, {"properties": {"criterionMode": {"const": "record_only"}}, "not": {"anyOf": [{"required": ["expectedBoolean"]}]}}], "not": {"anyOf": [{"required": ["numberDomain"]}, {"required": ["uom"]}, {"required": ["lowerLimit"]}, {"required": ["upperLimit"]}, {"required": ["expectedText"]}, {"required": ["acceptedTextValues"]}, {"required": ["evidencePolicyRevisionId"]}]}}, {"properties": {"valueKind": {"const": "evidence"}, "crite
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "oneOf": [
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "eventId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "稳定事件ID"
+        },
+        "eventType": {
+          "const": "quality.plan.draft.revised"
+        },
+        "schemaVersion": {
+          "const": "u21-core.1"
+        },
+        "receiptId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "原命令回执"
+        },
+        "sequence": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "受控流内序号"
+        },
+        "occurredAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "(?:Z|[+-][0-9]{2}:[0-9]{2})$",
+          "description": "服务器提交事件时刻"
+        },
+        "result": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "draftId": {
+              "type": "string",
+              "format": "uuid",
+              "description": "领域草稿"
+            },
+            "draftVersion": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "当前草稿版"
+            },
+            "state": {
+              "const": "draft"
+            }
+          },
+          "required": [
+            "draftId",
+            "draftVersion",
+            "state"
+          ]
+        }
+      },
+      "required": [
+        "eventId",
+        "eventType",
+        "schemaVersion",
+        "receiptId",
+        "sequence",
+        "occurredAt",
+        "result"
+      ],
+      "$schema": "https://json-schema.org/draft/2020-12/schema"
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "eventId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "稳定事件ID"
+        },
+        "eventType": {
+          "const": "quality.plan.draft.revised"
+        },
+        "schemaVersion": {
+          "const": "u21-engineering-structure.3"
+        },
+        "receiptId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "原命令回执"
+        },
+        "sequence": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,18}$"
+        },
+        "occurredAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "(?:Z|[+-][0-9]{2}:[0-9]{2})$",
+          "description": "服务器提交事件时刻"
+        },
+        "result": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "draftId": {
+              "type": "string",
+              "format": "uuid",
+              "description": "领域草稿"
+            },
+            "draftVersion": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,18}$"
+            },
+            "state": {
+              "const": "draft"
+            },
+            "draftRevisionId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "contentDigest": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "bodyContractCode": {
+              "const": "engineering.quality.workflow-set.1"
+            },
+            "qualityStructureKind": {
+              "const": "workflow_plan_set"
+            },
+            "groupCount": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500
+            },
+            "inspectGroupCount": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 500
+            },
+            "exemptGroupCount": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 500
+            }
+          },
+          "required": [
+            "draftId",
+            "draftVersion",
+            "state",
+            "draftRevisionId",
+            "contentDigest",
+            "bodyContractCode",
+            "qualityStructureKind",
+            "groupCount",
+            "inspectGroupCount",
+            "exemptGroupCount"
+          ]
+        }
+      },
+      "required": [
+        "eventId",
+        "eventType",
+        "schemaVersion",
+        "receiptId",
+        "sequence",
+        "occurredAt",
+        "result"
+      ],
+      "$schema": "https://json-schema.org/draft/2020-12/schema"
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "eventId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "稳定事件ID"
+        },
+        "eventType": {
+          "const": "quality.plan.draft.revised"
+        },
+        "schemaVersion": {
+          "const": "u21-engineering-structure.4"
+        },
+        "receiptId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "原命令回执"
+        },
+        "sequence": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,18}$"
+        },
+        "occurredAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "(?:Z|[+-][0-9]{2}:[0-9]{2})$",
+          "description": "服务器提交事件时刻"
+        },
+        "result": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "draftId": {
+              "type": "string",
+              "format": "uuid",
+              "description": "领域草稿"
+            },
+            "draftVersion": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,18}$"
+            },
+            "state": {
+              "const": "draft"
+            },
+            "draftRevisionId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "contentDigest": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "bodyContractCode": {
+              "const": "engineering.quality.workflow-set.2"
+            },
+            "qualityStructureKind": {
+              "const": "workflow_plan_set"
+            },
+            "groupCount": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500
+            },
+            "inspectGroupCount": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 500
+            },
+            "exemptGroupCount": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 500
+            }
+          },
+          "required": [
+            "draftId",
+            "draftVersion",
+            "state",
+            "draftRevisionId",
+            "contentDigest",
+            "bodyContractCode",
+            "qualityStructureKind",
+            "groupCount",
+            "inspectGroupCount",
+            "exemptGroupCount"
+          ]
+        }
+      },
+      "required": [
+        "eventId",
+        "eventType",
+        "schemaVersion",
+        "receiptId",
+        "sequence",
+        "occurredAt",
+        "result"
+      ],
+      "$schema": "https://json-schema.org/draft/2020-12/schema"
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "eventId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "稳定事件ID"
+        },
+        "eventType": {
+          "const": "quality.plan.draft.revised"
+        },
+        "schemaVersion": {
+          "const": "u21-engineering-structure.5"
+        },
+        "receiptId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "原命令回执"
+        },
+        "sequence": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,18}$"
+        },
+        "occurredAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "(?:Z|[+-][0-9]{2}:[0-9]{2})$",
+          "description": "服务器提交事件时刻"
+        },
+        "result": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "draftId": {
+              "type": "string",
+              "format": "uuid",
+              "description": "领域草稿"
+            },
+            "draftVersion": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,18}$"
+            },
+            "state": {
+              "const": "draft"
+            },
+            "draftRevisionId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "contentDigest": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "bodyContractCode": {
+              "const": "engineering.quality.workflow-set.2"
+            },
+            "qualityStructureKind": {
+              "const": "workflow_plan_set"
+            },
+            "groupCount": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500
+            },
+            "inspectGroupCount": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 500
+            },
+            "exemptGroupCount": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 500
+            },
+            "contentContractCode": {
+              "const": "engineering.quality.workflow-set.3"
+            }
+          },
+          "required": [
+            "draftId",
+            "draftVersion",
+            "state",
+            "draftRevisionId",
+            "contentDigest",
+            "bodyContractCode",
+            "qualityStructureKind",
+            "groupCount",
+            "inspectGroupCount",
+            "exemptGroupCount",
+            "contentContractCode"
+          ]
+        }
+      },
+      "required": [
+        "eventId",
+        "eventType",
+        "schemaVersion",
+        "receiptId",
+        "sequence",
+        "occurredAt",
+        "result"
+      ],
+      "$schema": "https://json-schema.org/draft/2020-12/schema"
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "eventId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "稳定事件ID"
+        },
+        "eventType": {
+          "const": "quality.plan.draft.revised"
+        },
+        "schemaVersion": {
+          "const": "u21-engineering-structure.6"
+        },
+        "receiptId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "原命令回执"
+        },
+        "sequence": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,18}$"
+        },
+        "occurredAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "(?:Z|[+-][0-9]{2}:[0-9]{2})$",
+          "description": "服务器提交事件时刻"
+        },
+        "result": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "draftId": {
+              "type": "string",
+              "format": "uuid",
+              "description": "领域草稿"
+            },
+            "draftVersion": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 19,
+              "pattern": "^(?:[1-9][0-9]{0,17}|9223372036854775807|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6])$",
+              "description": "实际正BIGINT业务CAS的十进制字符串，不JS number"
+            },
+            "state": {
+              "const": "draft"
+            },
+            "draftRevisionId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "contentDigest": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "bodyContractCode": {
+              "const": "engineering.quality.workflow-set.4"
+            },
+            "qualityStructureKind": {
+              "const": "workflow_plan_set"
+            },
+            "groupCount": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500
+            },
+            "inspectGroupCount": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 500
+            },
+            "exemptGroupCount": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 500
+            },
+            "contentContractCode": {
+              "const": "engineering.quality.workflow-set.4"
+            }
+          },
+          "required": [
+            "draftId",
+            "draftVersion",
+            "state",
+            "draftRevisionId",
+            "contentDigest",
+            "bodyContractCode",
+            "qualityStructureKind",
+            "groupCount",
+            "inspectGroupCount",
+            "exemptGroupCount",
+            "contentContractCode"
+          ]
+        }
+      },
+      "required": [
+        "eventId",
+        "eventType",
+        "schemaVersion",
+        "receiptId",
+        "sequence",
+        "occurredAt",
+        "result"
+      ],
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "$id": "urn:mrpmes:u21:quality.plan.reviseDraft:event:structure6"
+    }
+  ],
+  "description": "219旧草稿结构保留，新嵌套/质量集合明确版本，发布/检查器采纳另核"
+}

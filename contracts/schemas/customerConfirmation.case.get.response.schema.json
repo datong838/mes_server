@@ -1,1 +1,6294 @@
-{"type": "object", "additionalProperties": false, "properties": {"case": {"$ref": "#/$defs/Case"}, "section": {"enum": ["customer_engineering_confirmation_fact", "customer_engineering_response_observation", "customer_engineering_verification", "customer_engineering_confirmation_condition", "customer_engineering_condition_evaluation", "customer_engineering_hold", "customer_engineering_resolution"]}, "page": {"$ref": "#/$defs/CasePage"}}, "required": ["case", "section", "page"], "$defs": {"Case": {"type": "object", "additionalProperties": false, "properties": {"id": {"type": "string", "format": "uuid"}, "packageId": {"type": "string", "format": "uuid"}, "customerId": {"type": "string", "format": "uuid"}, "legalEntityId": {"type": "string", "format": "uuid"}, "version": {"type": "string", "minLength": 1, "maxLength": 19, "pattern": "^(?:[1-9][0-9]{0,17}|9223372036854775807|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6])$", "description": "实际正BIGINT业务CAS的十进制字符串，不JS number"}, "state": {"enum": ["awaiting_response", "verification_pending", "confirmed", "condition_pending", "rejected", "suspended", "revoked", "superseded", "expired"]}, "currentFactId": {"oneOf": [{"type": "string", "format": "uuid"}, {"type": "null"}]}, "currentSequenceNo": {"oneOf": [{"type": "integer", "minimum": 1, "maximum": 2147483647}, {"type": "null"}]}, "currentDecision": {"oneOf": [{"enum": ["accepted", "conditional", "rejected", "revoked"]}, {"type": "null"}]}, "pendingAdverseSummary": {"type": "boolean"}, "lastResolutionId": {"oneOf": [{"type": "string", "format": "uuid"}, {"type": "null"}]}}, "required": ["id", "packageId", "customerId", "legalEntityId", "version", "state", "currentFactId", "currentSequenceNo", "currentDecision", "pendingAdverseSummary", "lastResolutionId"], "allOf": [{"if": {"properties": {"version": {"const": "1"}}, "required": ["version"]}, "then": {"properties": {"lastResolutionId": {"type": "null"}}, "required": ["lastResolutionId"]}, "else": {"properties": {"lastResolutionId": {"type": "string", "format": "uuid"}}, "required": ["lastResolutionId"]}}, {"if": {"properties": {"currentFactId": {"type": "null"}}, "required": ["currentFactId"]}, "then": {"properties": {"currentSequenceNo": {"type": "null"}, "currentDecision": {"type": "null"}}, "required": ["currentSequenceNo", "currentDecision"]}, "else": {"properties": {"currentSequenceNo": {"type": "integer", "minimum": 1, "maximum": 2147483647}, "currentDecision": {"enum": ["accepted", "conditional", "rejected", "revoked"]}}, "required": ["currentSequenceNo", "currentDecision"]}}, {"if": {"properties": {"state": {"const": "confirmed"}}, "required": ["state"]}, "then": {"properties": {"currentFactId": {"type": "string", "format": "uuid"}, "currentDecision": {"enum": ["accepted", "conditional"]}}, "required": ["currentFactId", "currentDecision"]}}, {"if": {"properties": {"state": {"const": "condition_pending"}}, "required": ["state"]}, "then": {"properties": {"currentFactId": {"type": "string", "format": "uuid"}, "currentDecision": {"const": "conditional"}}, "required": ["currentFactId", "currentDecision"]}}, {"if": {"properties": {"state": {"const": "rejected"}}, "required": ["state"]}, "then": {"properties": {"currentFactId": {"type": "string", "format": "uuid"}, "currentDecision": {"const": "rejected"}}, "required": ["currentFactId", "currentDecision"]}}, {"if": {"properties": {"state": {"const": "revoked"}}, "required": ["state"]}, "then": {"properties": {"currentFactId": {"type": "string", "format": "uuid"}, "currentDecision": {"const": "revoked"}}, "required": ["currentFactId", "currentDecision"]}}, {"if": {"properties": {"pendingAdverseSummary": {"const": true}}, "required": ["pendingAdverseSummary"]}, "then": {"properties": {"state": {"enum": ["suspended", "revoked", "expired", "superseded"]}}, "required": ["state"]}}]}, "CasePage": {"type": "object", "additionalProperties": false, "properties": {"viewDigest": {"type": "string", "pattern": "^[0-9a-f]{64}$"}, "completeViewCount": {"type": "integer", "minimum": 0, "maximum": 2147483647}, "returnedCount": {"type": "integer", "minimum": 0, "maximum": 2147483647}, "nextCursor": {"oneOf": [{"type": "string", "minLength": 1, "maxLength": 4096}, {"type": "null"}]}, "items": {"type": "array", "items": {"$ref": "#/$defs/AnnotatedRow"}, "minItems": 0, "maxItems": 200}, "readAt": {"type": "string", "format": "date-time", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{6}Z$"}}, "required": ["viewDigest", "completeViewCount", "returnedCount", "nextCursor", "items", "readAt"]}, "AnnotatedRow": {"oneOf": [{"type": "object", "additionalProperties": false, "properties": {"tableCode": {"const": "customer_engineering_authority_revision"}, "row": {"$ref": "#/$defs/Row__customer_engineering_authority_revision"}, "contentAvailability": {"enum": ["not_requested", "available"]}, "decodedContent": {"oneOf": [{"$ref": "#/$defs/AuthorityCapture"}, {"type": "null"}]}}, "required": ["tableCode", "row", "contentAvailability", "decodedContent"], "allOf": [{"if": {"properties": {"contentAvailability": {"const": "available"}}, "required": ["contentAvailability"]}, "then": {"properties": {"decodedContent": {"$ref": "#/$defs/AuthorityCapture"}}, "required": ["decodedContent"]}, "else": {"properties": {"decodedContent": {"type": "null"}}, "required": ["decodedContent"]}}]}, {"type": "object", "additionalProperties": false, "properties": {"tableCode": {"const": "customer_engineering_authority_control"}, "row": {"$ref": "#/$defs/Row__customer_engineering_authority_control"}, "contentAvailability": {"const": "not_applicable"}, "decodedContent": {"type": "null"}}, "required": ["tableCode", "row", "contentAvailability", "decodedContent"]}, {"type": "object", "additionalProperties": false, "properties": {"tableCode": {"const": "customer_engineering_review_package"}, "row": {"$ref": "#/$defs/Row__customer_engineering_review_package"}, "contentAvailability": {"enum": ["not_requested", "available"]}, "decodedContent": {"oneOf": [{"$ref": "#/$defs/ReviewArchive"}, {"type": "null"}]}}, "required": ["tableCode", "row", "contentAvailability", "decodedContent"], "allOf": [{"if": {"properties": {"contentAvailability": {"const": "available"}}, "required": ["contentAvailability"]}, "then": {"properties": {"decodedContent": {"$ref": "#/$defs/ReviewArchive"}}, "required": ["decodedContent"]}, "else": {"properties": {"decodedContent": {"type": "null"}}, "required": ["decodedContent"]}}]}, {"type": "object", "additionalProperties": false, "properties": {"tableCode": {"const": "customer_engineering_package_document"}, "row": {"$ref": "#/$defs/Row__customer_engineering_package_document"}, "contentAvailability": {"const": "not_applicable"}, "decodedContent": {"type": "null"}}, "required": ["tableCode", "row", "contentAvailability", "decodedContent"]}, {"type": "object", "additionalProperties": false, "properties": {"tableCode": {"const": "customer_engineering_confirmation_case"}, "row": {"$ref": "#/$defs/Row__customer_engineering_confirmation_case"}, "contentAvailability": {"const": "not_applicable"}, "decodedContent": {"type": "null"}}, "required": ["tableCode", "row", "contentAvailability", "decodedContent"]}, {"type": "object", "additionalProperties": false, "properties": {"tableCode": {"const": "customer_engineering_response_observation"}, "row": {"$ref": "#/$defs/Row__customer_engineering_response_observation"}, "contentAvailability": {"enum": ["not_requested", "available"]}, "decodedContent": {"oneOf": [{"$ref": "#/$defs/ObservationCapture"}, {"type": "null"}]}}, "required": ["tableCode", "row", "contentAvailability", "decodedContent"], "allOf": [{"if": {"properties": {"contentAvailability": {"const": "available"}}, "required": ["contentAvailability"]}, "then": {"properties": {"decodedContent": {"$ref": "#/$defs/ObservationCapture"}}, "required": ["decodedContent"]}, "else": {"properties": {"decodedContent": {"type": "null"}}, "required": ["decodedContent"]}}]}, {"type": "object", "additionalProperties": false, "properties": {"tableCode": {"const": "customer_engineering_verification"}, "row": {"$ref": "#/$defs/Row__customer_engineering_verification"}, "contentAvailability": {"enum": ["not_requested", "available"]}, "decodedContent": {"oneOf": [{"$ref": "#/$defs/VerificationCapture"}, {"type": "null"}]}}, "required": ["tableCode", "row", "contentAvailability", "decodedContent"], "allOf": [{"if": {"properties": {"contentAvailability": {"const": "available"}}, "required": ["contentAvailability"]}, "then": {"properties": {"decodedContent": {"$ref": "#/$defs/VerificationCapture"}}, "required": ["decodedContent"]}, "else": {"properties": {"decodedContent": {"type": "null"}}, "required": ["decodedContent"]}}]}, {"type": "object", "additionalProperties": false, "properties": {"tableCode": {"const": "customer_engineering_confirmation_fact"}, "row": {"$ref": "#/$defs/Row__customer_engineering_confirmation_fact"}, "contentAvailability": {"const": "not_applicable"}, "decodedContent": {"type": "null"}}, "required": ["tableCode", "row", "contentAvailability", "decodedContent"]}, {"type": "object", "additionalProperties": false, "properties": {"tableCode": {"const": "customer_engineering_confirmation_condition"}, "row": {"$ref": "#/$defs/Row__customer_engineering_confirmation_condition"}, "contentAvailability": {"enum": ["not_requested", "available"]}, "decodedContent": {"oneOf": [{"$ref": "#/$defs/ConditionBody"}, {"type": "null"}]}}, "required": ["tableCode", "row", "contentAvailability", "decodedContent"], "allOf": [{"if": {"properties": {"contentAvailability": {"const": "available"}}, "required": ["contentAvailability"]}, "then": {"properties": {"decodedContent": {"$ref": "#/$defs/ConditionBody"}}, "required": ["decodedContent"]}, "else": {"properties": {"decodedContent": {"type": "null"}}, "required": ["decodedContent"]}}]}, {"type": "object", "additionalProperties": false, "properties": {"tableCode": {"const": "customer_engineering_condition_evaluation"}, "row": {"$ref": "#/$defs/Row__customer_engineering_condition_evaluation"}, "contentAvailability": {"enum": ["not_requested", "available"]}, "decodedContent": {"oneOf": [{"$ref": "#/$defs/ConditionEvaluation"}, {"type": "null"}]}}, "required": ["tableCode", "row", "contentAvailability", "decodedContent"], "allOf": [{"if": {"properties": {"contentAvailability": {"const": "available"}}, "required": ["contentAvailability"]}, "then": {"properties": {"decodedContent": {"$ref": "#/$defs/ConditionEvaluation"}}, "required": ["decodedContent"]}, "else": {"properties": {"decodedContent": {"type": "null"}}, "required": ["decodedContent"]}}]}, {"type": "object", "additionalProperties": false, "properties": {"tableCode": {"const": "customer_engineering_resolution"}, "row": {"$ref": "#/$defs/Row__customer_engineering_resolution"}, "contentAvailability": {"enum": ["not_requested", "available"]}, "decodedContent": {"oneOf": [{"$ref": "#/$defs/Impact"}, {"type": "null"}]}}, "required": ["tableCode", "row", "contentAvailability", "decodedContent"], "allOf": [{"if": {"properties": {"contentAvailability": {"const": "available"}}, "required": ["contentAvailability"]}, "then": {"properties": {"decodedContent": {"$ref": "#/$defs/Impact"}}, "required": ["decodedContent"]}, "else": {"properties": {"decodedContent": {"type": "null"}}, "required": ["decodedContent"]}}]}, {"type": "object", "additionalProperties": false, "properties": {"tableCode": {"const": "customer_engineering_confirmation_application"}, "row": {"$ref": "#/$defs/Row__customer_engineering_confirmation_application"}, "contentAvailability": {"enum": ["not_requested", "available"]}, "decodedContent": {"oneOf": [{"$ref": "#/$defs/Equivalence"}, {"type": "null"}]}}, "required": ["tableCode", "row", "contentAvailability", "decodedContent"], "allOf": [{"if": {"properties": {"contentAvailability": {"const": "available"}}, "required": ["contentAvailability"]}, "then": {"properties": {"decodedContent": {"$ref": "#/$defs/Equivalence"}}, "required": ["decodedContent"]}, "else": {"properties": {"decodedContent": {"type": "null"}}, "required": ["decodedContent"]}}]}, {"type": "object", "additionalProperties": false, "properties": {"tableCode": {"const": "customer_engineering_hold"}, "row": {"$ref": "#/$defs/Row__customer_engineering_hold"}, "contentAvailability": {"const": "not_applicable"}, "decodedContent": {"type": "null"}}, "required": ["tableCode", "row", "contentAvailability", "decodedContent"]}]}, "Row__customer_engineering_authority_revision": {"type": "object", "additionalProperties": false, "properties": {"id": {"type": "string", "format": "uuid"}, "tenant_id": {"type": "string", "format": "uuid"}, "created_at": {"type": "string", "format": "date-time", "pattern": "(?:Z|[+-][0-9]{2}:[0-9]{2})$"}, "created_by": {"type": "string", "format": "uuid"}, "customer_id": {"type": "string", "format": "uuid"}, "legal_entity_id": {"type": "string", "format": "uuid"}, "authority_code": {"type": "string", "maxLength": 64}, "revision_no": {"type": "integer", "minimum": -2147483648, "maximum": 2147483647}, "previous_revision_id": {"oneOf": [{"type": "string", "format": "uuid"}, {"type": "null"}]}, "principal_kind": {"type": "string", "maxLength": 32}, "contact_id": {"oneOf": [{"type": "string", "format": "uuid"}, {"type": "null"}]}, "principal_key_digest": {"type": "string", "maxLength": 64}, "scope_kind": {"type": "string", "maxLength": 32}, "item_id": {"oneOf": [{"type": "string", "format": "uuid"}, {"type": "null"}]}, "spec_id": {"oneOf": [{"type": "string", "format": "uuid"}, {"type": "null"}]}, "sales_order_id": {"oneOf": [{"type": "string", "format": "uuid"}, {"type": "null"}]}, "permitted_actions": {"type": "string", "minLength": 2, "description": "原JSONB规范文本；必须按真实owner/可信Schema二次解码，不直接执行或当资格"}, "validity_mode": {"type": "string", "maxLength": 24}, "valid_from": {"type": "string", "format": "date-time", "pattern": "(?:Z|[+-][0-9]{2}:[0-9]{2})$"}, "valid_until": {"oneOf": [{"type": "string", "format": "date-time", "pattern": "(?:Z|[+-][0-9]{2}:[0-9]{2})$"}, {"type": "null"}]}, "source_document_revision_id": {"type": "string", "format": "uuid"}, "source_document_digest": {"type": "string", "maxLength": 64}, "capture_schema_revision_id": {"type": "string", "format": "uuid"}, "capture_document_revision_id": {"type": "string", "format": "uuid"}, "capture_document_digest": {"type": "string", "maxLength": 64}, "qualification_policy_revision_id": {"type": "string", "format": "uuid"}, "receipt_id": {"type": "string", "format": "uuid"}, "command_revision_id": {"type": "string", "format": "uuid"}, "command_code": {"type": "string", "maxLength": 128}, "idempotency_key": {"type": "string", "maxLength": 128}, "payload_digest": {"type": "string", "maxLength": 64}}, "required": ["id", "tenant_id", "created_at", "created_by", "customer_id", "legal_entity_id", "authority_code", "revision_no", "previous_revision_id", "principal_kind", "contact_id", "principal_key_digest", "scope_kind", "item_id", "spec_id", "sales_order_id", "permitted_actions", "validity_mode", "valid_from", "valid_until", "source_document_revision_id", "source_document_digest", "capture_schema_revision_id", "capture_document_revision_id", "capture_document_digest", "qualification_policy_revision_id", "receipt_id", "command_revision_id", "command_code", "idempotency_key", "payload_digest"]}, "AuthorityCapture": {"type": "object", "additionalProperties": false, "properties": {"schemaVersion": {"const": "customer.authority-capture.1"}, "authorityRevisionId": {"type": "string", "format": "uuid"}, "claim": {"$ref": "#/$defs/Claim"}, "principalKeyDigest": {"type": "string", "pattern": "^[0-9a-f]{64}$"}, "sources": {"$ref": "#/$defs/SourceSet"}, "capturedAt": {"type": "string", "format": "date-time", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{6}Z$"}}, "required": ["schemaVersion", "authorityRevisionId", "claim", "principalKeyDigest", "sources", "capturedAt"]}, "Claim": {"type": "object", "additionalProperties": false, "properties": {"customerId": {"type": "string", "format": "uuid"}, "legalEntityId": {"type": "string", "format": "uuid"}, "authorityCode": {"type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$"}, "revisionNo": {"type": "integer", "minimum": 1, "maximum": 2147483647}, "previousRevisionId": {"oneOf": [{"type": "string", "format": "uuid"}, {"type": "null"}]}, "principal": {"$ref": "#/$defs/Principal"}, "scope": {"$ref": "#/$defs/AuthorityScope"}, "permittedActions": {"$ref": "#/$defs/PermittedActions"}, "validity": {"$ref": "#/$defs/Validity"}, "originalGrant": {"type": "object", "additionalProperties": false, "properties": {"id": {"type": "string", "format": "uuid"}, "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}}, "required": ["id", "sha256"]}, "scopeQualifiers": {"type": "array", "items": {"$ref": "#/$defs/ScopeQualifier"}, "minItems": 0, "maxItems": 100}}, "required": ["customerId", "legalEntityId", "authorityCode", "revisionNo", "previousRevisionId", "principal", "scope", "permittedActions", "validity", "originalGrant", "scopeQualifiers"]}, "Principal": {"oneOf": [{"type": "object", "additionalProperties": false, "properties": {"kind": {"const": "contact"}, "contactId": {"type": "string", "format": "uuid"}, "principalEvidence": {"type": "object", "additionalProperties": false, "properties": {"id": {"type": "string", "format": "uuid"}, "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}}, "required": ["id", "sha256"]}}, "required": ["kind", "contactId", "principalEvidence"]}, {"type": "object", "additionalProperties": false, "properties": {"kind": {"const": "organization_channel"}, "channelRegistrationRevisionId": {"type": "string", "format": "uuid"}, "principalEvidence": {"type": "object", "additionalProperties": false, "properties": {"id": {"type": "string", "format": "uuid"}, "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}}, "required": ["id", "sha256"]}}, "required": ["kind", "channelRegistrationRevisionId", "principalEvidence"]}]}, "AuthorityScope": {"oneOf": [{"type": "object", "additionalProperties": false, "properties": {"kind": {"const": "customer_wide"}}, "required": ["kind"]}, {"type": "object", "additionalProperties": false, "properties": {"kind": {"const": "item"}, "itemId": {"type": "string", "format": "uuid"}}, "required": ["kind", "itemId"]}, {"type": "object", "additionalProperties": false, "properties": {"kind": {"const": "spec"}, "itemId": {"type": "string", "format": "uuid"}, "specId": {"type": "string", "format": "uuid"}}, "required": ["kind", "itemId", "specId"]}, {"type": "object", "additionalProperties": false, "properties": {"kind": {"const": "order"}, "salesOrder": {"type": "object", "additionalProperties": false, "properties": {"id": {"type": "string", "format": "uuid"}, "expectedVersion": {"type": "string", "minLength": 1, "maxLength": 19, "pattern": "^(?:[1-9][0-9]{0,17}|9223372036854775807|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6])$", "description": "实际正BIGINT业务CAS的十进制字符串，不JS number"}}, "required": ["id", "expectedVersion"]}}, "required": ["kind", "salesOrder"]}]}, "PermittedActions": {"type": "array", "items": {"enum": ["confirm", "revoke"]}, "minItems": 1, "maxItems": 2, "uniqueItems": true}, "Validity": {"oneOf": [{"type": "object", "additionalProperties": false, "properties": {
+{
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "case": {
+      "$ref": "#/$defs/Case"
+    },
+    "section": {
+      "enum": [
+        "customer_engineering_confirmation_fact",
+        "customer_engineering_response_observation",
+        "customer_engineering_verification",
+        "customer_engineering_confirmation_condition",
+        "customer_engineering_condition_evaluation",
+        "customer_engineering_hold",
+        "customer_engineering_resolution"
+      ]
+    },
+    "page": {
+      "$ref": "#/$defs/CasePage"
+    }
+  },
+  "required": [
+    "case",
+    "section",
+    "page"
+  ],
+  "$defs": {
+    "Case": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "packageId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "customerId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "legalEntityId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "version": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 19,
+          "pattern": "^(?:[1-9][0-9]{0,17}|9223372036854775807|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6])$",
+          "description": "实际正BIGINT业务CAS的十进制字符串，不JS number"
+        },
+        "state": {
+          "enum": [
+            "awaiting_response",
+            "verification_pending",
+            "confirmed",
+            "condition_pending",
+            "rejected",
+            "suspended",
+            "revoked",
+            "superseded",
+            "expired"
+          ]
+        },
+        "currentFactId": {
+          "oneOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "currentSequenceNo": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "currentDecision": {
+          "oneOf": [
+            {
+              "enum": [
+                "accepted",
+                "conditional",
+                "rejected",
+                "revoked"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "pendingAdverseSummary": {
+          "type": "boolean"
+        },
+        "lastResolutionId": {
+          "oneOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "packageId",
+        "customerId",
+        "legalEntityId",
+        "version",
+        "state",
+        "currentFactId",
+        "currentSequenceNo",
+        "currentDecision",
+        "pendingAdverseSummary",
+        "lastResolutionId"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "version": {
+                "const": "1"
+              }
+            },
+            "required": [
+              "version"
+            ]
+          },
+          "then": {
+            "properties": {
+              "lastResolutionId": {
+                "type": "null"
+              }
+            },
+            "required": [
+              "lastResolutionId"
+            ]
+          },
+          "else": {
+            "properties": {
+              "lastResolutionId": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            "required": [
+              "lastResolutionId"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "currentFactId": {
+                "type": "null"
+              }
+            },
+            "required": [
+              "currentFactId"
+            ]
+          },
+          "then": {
+            "properties": {
+              "currentSequenceNo": {
+                "type": "null"
+              },
+              "currentDecision": {
+                "type": "null"
+              }
+            },
+            "required": [
+              "currentSequenceNo",
+              "currentDecision"
+            ]
+          },
+          "else": {
+            "properties": {
+              "currentSequenceNo": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2147483647
+              },
+              "currentDecision": {
+                "enum": [
+                  "accepted",
+                  "conditional",
+                  "rejected",
+                  "revoked"
+                ]
+              }
+            },
+            "required": [
+              "currentSequenceNo",
+              "currentDecision"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "state": {
+                "const": "confirmed"
+              }
+            },
+            "required": [
+              "state"
+            ]
+          },
+          "then": {
+            "properties": {
+              "currentFactId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "currentDecision": {
+                "enum": [
+                  "accepted",
+                  "conditional"
+                ]
+              }
+            },
+            "required": [
+              "currentFactId",
+              "currentDecision"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "state": {
+                "const": "condition_pending"
+              }
+            },
+            "required": [
+              "state"
+            ]
+          },
+          "then": {
+            "properties": {
+              "currentFactId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "currentDecision": {
+                "const": "conditional"
+              }
+            },
+            "required": [
+              "currentFactId",
+              "currentDecision"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "state": {
+                "const": "rejected"
+              }
+            },
+            "required": [
+              "state"
+            ]
+          },
+          "then": {
+            "properties": {
+              "currentFactId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "currentDecision": {
+                "const": "rejected"
+              }
+            },
+            "required": [
+              "currentFactId",
+              "currentDecision"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "state": {
+                "const": "revoked"
+              }
+            },
+            "required": [
+              "state"
+            ]
+          },
+          "then": {
+            "properties": {
+              "currentFactId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "currentDecision": {
+                "const": "revoked"
+              }
+            },
+            "required": [
+              "currentFactId",
+              "currentDecision"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "pendingAdverseSummary": {
+                "const": true
+              }
+            },
+            "required": [
+              "pendingAdverseSummary"
+            ]
+          },
+          "then": {
+            "properties": {
+              "state": {
+                "enum": [
+                  "suspended",
+                  "revoked",
+                  "expired",
+                  "superseded"
+                ]
+              }
+            },
+            "required": [
+              "state"
+            ]
+          }
+        }
+      ]
+    },
+    "CasePage": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "viewDigest": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "completeViewCount": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        },
+        "returnedCount": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        },
+        "nextCursor": {
+          "oneOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AnnotatedRow"
+          },
+          "minItems": 0,
+          "maxItems": 200
+        },
+        "readAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{6}Z$"
+        }
+      },
+      "required": [
+        "viewDigest",
+        "completeViewCount",
+        "returnedCount",
+        "nextCursor",
+        "items",
+        "readAt"
+      ]
+    },
+    "AnnotatedRow": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "tableCode": {
+              "const": "customer_engineering_authority_revision"
+            },
+            "row": {
+              "$ref": "#/$defs/Row__customer_engineering_authority_revision"
+            },
+            "contentAvailability": {
+              "enum": [
+                "not_requested",
+                "available"
+              ]
+            },
+            "decodedContent": {
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/AuthorityCapture"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "tableCode",
+            "row",
+            "contentAvailability",
+            "decodedContent"
+          ],
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "contentAvailability": {
+                    "const": "available"
+                  }
+                },
+                "required": [
+                  "contentAvailability"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "decodedContent": {
+                    "$ref": "#/$defs/AuthorityCapture"
+                  }
+                },
+                "required": [
+                  "decodedContent"
+                ]
+              },
+              "else": {
+                "properties": {
+                  "decodedContent": {
+                    "type": "null"
+                  }
+                },
+                "required": [
+                  "decodedContent"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "tableCode": {
+              "const": "customer_engineering_authority_control"
+            },
+            "row": {
+              "$ref": "#/$defs/Row__customer_engineering_authority_control"
+            },
+            "contentAvailability": {
+              "const": "not_applicable"
+            },
+            "decodedContent": {
+              "type": "null"
+            }
+          },
+          "required": [
+            "tableCode",
+            "row",
+            "contentAvailability",
+            "decodedContent"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "tableCode": {
+              "const": "customer_engineering_review_package"
+            },
+            "row": {
+              "$ref": "#/$defs/Row__customer_engineering_review_package"
+            },
+            "contentAvailability": {
+              "enum": [
+                "not_requested",
+                "available"
+              ]
+            },
+            "decodedContent": {
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/ReviewArchive"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "tableCode",
+            "row",
+            "contentAvailability",
+            "decodedContent"
+          ],
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "contentAvailability": {
+                    "const": "available"
+                  }
+                },
+                "required": [
+                  "contentAvailability"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "decodedContent": {
+                    "$ref": "#/$defs/ReviewArchive"
+                  }
+                },
+                "required": [
+                  "decodedContent"
+                ]
+              },
+              "else": {
+                "properties": {
+                  "decodedContent": {
+                    "type": "null"
+                  }
+                },
+                "required": [
+                  "decodedContent"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "tableCode": {
+              "const": "customer_engineering_package_document"
+            },
+            "row": {
+              "$ref": "#/$defs/Row__customer_engineering_package_document"
+            },
+            "contentAvailability": {
+              "const": "not_applicable"
+            },
+            "decodedContent": {
+              "type": "null"
+            }
+          },
+          "required": [
+            "tableCode",
+            "row",
+            "contentAvailability",
+            "decodedContent"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "tableCode": {
+              "const": "customer_engineering_confirmation_case"
+            },
+            "row": {
+              "$ref": "#/$defs/Row__customer_engineering_confirmation_case"
+            },
+            "contentAvailability": {
+              "const": "not_applicable"
+            },
+            "decodedContent": {
+              "type": "null"
+            }
+          },
+          "required": [
+            "tableCode",
+            "row",
+            "contentAvailability",
+            "decodedContent"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "tableCode": {
+              "const": "customer_engineering_response_observation"
+            },
+            "row": {
+              "$ref": "#/$defs/Row__customer_engineering_response_observation"
+            },
+            "contentAvailability": {
+              "enum": [
+                "not_requested",
+                "available"
+              ]
+            },
+            "decodedContent": {
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/ObservationCapture"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "tableCode",
+            "row",
+            "contentAvailability",
+            "decodedContent"
+          ],
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "contentAvailability": {
+                    "const": "available"
+                  }
+                },
+                "required": [
+                  "contentAvailability"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "decodedContent": {
+                    "$ref": "#/$defs/ObservationCapture"
+                  }
+                },
+                "required": [
+                  "decodedContent"
+                ]
+              },
+              "else": {
+                "properties": {
+                  "decodedContent": {
+                    "type": "null"
+                  }
+                },
+                "required": [
+                  "decodedContent"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "tableCode": {
+              "const": "customer_engineering_verification"
+            },
+            "row": {
+              "$ref": "#/$defs/Row__customer_engineering_verification"
+            },
+            "contentAvailability": {
+              "enum": [
+                "not_requested",
+                "available"
+              ]
+            },
+            "decodedContent": {
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/VerificationCapture"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "tableCode",
+            "row",
+            "contentAvailability",
+            "decodedContent"
+          ],
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "contentAvailability": {
+                    "const": "available"
+                  }
+                },
+                "required": [
+                  "contentAvailability"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "decodedContent": {
+                    "$ref": "#/$defs/VerificationCapture"
+                  }
+                },
+                "required": [
+                  "decodedContent"
+                ]
+              },
+              "else": {
+                "properties": {
+                  "decodedContent": {
+                    "type": "null"
+                  }
+                },
+                "required": [
+                  "decodedContent"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "tableCode": {
+              "const": "customer_engineering_confirmation_fact"
+            },
+            "row": {
+              "$ref": "#/$defs/Row__customer_engineering_confirmation_fact"
+            },
+            "contentAvailability": {
+              "const": "not_applicable"
+            },
+            "decodedContent": {
+              "type": "null"
+            }
+          },
+          "required": [
+            "tableCode",
+            "row",
+            "contentAvailability",
+            "decodedContent"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "tableCode": {
+              "const": "customer_engineering_confirmation_condition"
+            },
+            "row": {
+              "$ref": "#/$defs/Row__customer_engineering_confirmation_condition"
+            },
+            "contentAvailability": {
+              "enum": [
+                "not_requested",
+                "available"
+              ]
+            },
+            "decodedContent": {
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/ConditionBody"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "tableCode",
+            "row",
+            "contentAvailability",
+            "decodedContent"
+          ],
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "contentAvailability": {
+                    "const": "available"
+                  }
+                },
+                "required": [
+                  "contentAvailability"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "decodedContent": {
+                    "$ref": "#/$defs/ConditionBody"
+                  }
+                },
+                "required": [
+                  "decodedContent"
+                ]
+              },
+              "else": {
+                "properties": {
+                  "decodedContent": {
+                    "type": "null"
+                  }
+                },
+                "required": [
+                  "decodedContent"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "tableCode": {
+              "const": "customer_engineering_condition_evaluation"
+            },
+            "row": {
+              "$ref": "#/$defs/Row__customer_engineering_condition_evaluation"
+            },
+            "contentAvailability": {
+              "enum": [
+                "not_requested",
+                "available"
+              ]
+            },
+            "decodedContent": {
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/ConditionEvaluation"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "tableCode",
+            "row",
+            "contentAvailability",
+            "decodedContent"
+          ],
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "contentAvailability": {
+                    "const": "available"
+                  }
+                },
+                "required": [
+                  "contentAvailability"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "decodedContent": {
+                    "$ref": "#/$defs/ConditionEvaluation"
+                  }
+                },
+                "required": [
+                  "decodedContent"
+                ]
+              },
+              "else": {
+                "properties": {
+                  "decodedContent": {
+                    "type": "null"
+                  }
+                },
+                "required": [
+                  "decodedContent"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "tableCode": {
+              "const": "customer_engineering_resolution"
+            },
+            "row": {
+              "$ref": "#/$defs/Row__customer_engineering_resolution"
+            },
+            "contentAvailability": {
+              "enum": [
+                "not_requested",
+                "available"
+              ]
+            },
+            "decodedContent": {
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/Impact"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "tableCode",
+            "row",
+            "contentAvailability",
+            "decodedContent"
+          ],
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "contentAvailability": {
+                    "const": "available"
+                  }
+                },
+                "required": [
+                  "contentAvailability"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "decodedContent": {
+                    "$ref": "#/$defs/Impact"
+                  }
+                },
+                "required": [
+                  "decodedContent"
+                ]
+              },
+              "else": {
+                "properties": {
+                  "decodedContent": {
+                    "type": "null"
+                  }
+                },
+                "required": [
+                  "decodedContent"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "tableCode": {
+              "const": "customer_engineering_confirmation_application"
+            },
+            "row": {
+              "$ref": "#/$defs/Row__customer_engineering_confirmation_application"
+            },
+            "contentAvailability": {
+              "enum": [
+                "not_requested",
+                "available"
+              ]
+            },
+            "decodedContent": {
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/Equivalence"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "tableCode",
+            "row",
+            "contentAvailability",
+            "decodedContent"
+          ],
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "contentAvailability": {
+                    "const": "available"
+                  }
+                },
+                "required": [
+                  "contentAvailability"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "decodedContent": {
+                    "$ref": "#/$defs/Equivalence"
+                  }
+                },
+                "required": [
+                  "decodedContent"
+                ]
+              },
+              "else": {
+                "properties": {
+                  "decodedContent": {
+                    "type": "null"
+                  }
+                },
+                "required": [
+                  "decodedContent"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "tableCode": {
+              "const": "customer_engineering_hold"
+            },
+            "row": {
+              "$ref": "#/$defs/Row__customer_engineering_hold"
+            },
+            "contentAvailability": {
+              "const": "not_applicable"
+            },
+            "decodedContent": {
+              "type": "null"
+            }
+          },
+          "required": [
+            "tableCode",
+            "row",
+            "contentAvailability",
+            "decodedContent"
+          ]
+        }
+      ]
+    },
+    "Row__customer_engineering_authority_revision": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "tenant_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "(?:Z|[+-][0-9]{2}:[0-9]{2})$"
+        },
+        "created_by": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "customer_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "legal_entity_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "authority_code": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "revision_no": {
+          "type": "integer",
+          "minimum": -2147483648,
+          "maximum": 2147483647
+        },
+        "previous_revision_id": {
+          "oneOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "principal_kind": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "contact_id": {
+          "oneOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "principal_key_digest": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "scope_kind": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "item_id": {
+          "oneOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "spec_id": {
+          "oneOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "sales_order_id": {
+          "oneOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "permitted_actions": {
+          "type": "string",
+          "minLength": 2,
+          "description": "原JSONB规范文本；必须按真实owner/可信Schema二次解码，不直接执行或当资格"
+        },
+        "validity_mode": {
+          "type": "string",
+          "maxLength": 24
+        },
+        "valid_from": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "(?:Z|[+-][0-9]{2}:[0-9]{2})$"
+        },
+        "valid_until": {
+          "oneOf": [
+            {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "(?:Z|[+-][0-9]{2}:[0-9]{2})$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "source_document_revision_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "source_document_digest": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "capture_schema_revision_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "capture_document_revision_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "capture_document_digest": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "qualification_policy_revision_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "receipt_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "command_revision_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "command_code": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "idempotency_key": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "payload_digest": {
+          "type": "string",
+          "maxLength": 64
+        }
+      },
+      "required": [
+        "id",
+        "tenant_id",
+        "created_at",
+        "created_by",
+        "customer_id",
+        "legal_entity_id",
+        "authority_code",
+        "revision_no",
+        "previous_revision_id",
+        "principal_kind",
+        "contact_id",
+        "principal_key_digest",
+        "scope_kind",
+        "item_id",
+        "spec_id",
+        "sales_order_id",
+        "permitted_actions",
+        "validity_mode",
+        "valid_from",
+        "valid_until",
+        "source_document_revision_id",
+        "source_document_digest",
+        "capture_schema_revision_id",
+        "capture_document_revision_id",
+        "capture_document_digest",
+        "qualification_policy_revision_id",
+        "receipt_id",
+        "command_revision_id",
+        "command_code",
+        "idempotency_key",
+        "payload_digest"
+      ]
+    },
+    "AuthorityCapture": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "schemaVersion": {
+          "const": "customer.authority-capture.1"
+        },
+        "authorityRevisionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "claim": {
+          "$ref": "#/$defs/Claim"
+        },
+        "principalKeyDigest": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "sources": {
+          "$ref": "#/$defs/SourceSet"
+        },
+        "capturedAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{6}Z$"
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "authorityRevisionId",
+        "claim",
+        "principalKeyDigest",
+        "sources",
+        "capturedAt"
+      ]
+    },
+    "Claim": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "customerId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "legalEntityId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "authorityCode": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$"
+        },
+        "revisionNo": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647
+        },
+        "previousRevisionId": {
+          "oneOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "principal": {
+          "$ref": "#/$defs/Principal"
+        },
+        "scope": {
+          "$ref": "#/$defs/AuthorityScope"
+        },
+        "permittedActions": {
+          "$ref": "#/$defs/PermittedActions"
+        },
+        "validity": {
+          "$ref": "#/$defs/Validity"
+        },
+        "originalGrant": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            }
+          },
+          "required": [
+            "id",
+            "sha256"
+          ]
+        },
+        "scopeQualifiers": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ScopeQualifier"
+          },
+          "minItems": 0,
+          "maxItems": 100
+        }
+      },
+      "required": [
+        "customerId",
+        "legalEntityId",
+        "authorityCode",
+        "revisionNo",
+        "previousRevisionId",
+        "principal",
+        "scope",
+        "permittedActions",
+        "validity",
+        "originalGrant",
+        "scopeQualifiers"
+      ]
+    },
+    "Principal": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "contact"
+            },
+            "contactId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "principalEvidence": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                }
+              },
+              "required": [
+                "id",
+                "sha256"
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "contactId",
+            "principalEvidence"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "organization_channel"
+            },
+            "channelRegistrationRevisionId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "principalEvidence": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                }
+              },
+              "required": [
+                "id",
+                "sha256"
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "channelRegistrationRevisionId",
+            "principalEvidence"
+          ]
+        }
+      ]
+    },
+    "AuthorityScope": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "customer_wide"
+            }
+          },
+          "required": [
+            "kind"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "item"
+            },
+            "itemId": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "required": [
+            "kind",
+            "itemId"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "spec"
+            },
+            "itemId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "specId": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "required": [
+            "kind",
+            "itemId",
+            "specId"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "order"
+            },
+            "salesOrder": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "expectedVersion": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 19,
+                  "pattern": "^(?:[1-9][0-9]{0,17}|9223372036854775807|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6])$",
+                  "description": "实际正BIGINT业务CAS的十进制字符串，不JS number"
+                }
+              },
+              "required": [
+                "id",
+                "expectedVersion"
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "salesOrder"
+          ]
+        }
+      ]
+    },
+    "PermittedActions": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "confirm",
+          "revoke"
+        ]
+      },
+      "minItems": 1,
+      "maxItems": 2,
+      "uniqueItems": true
+    },
+    "Validity": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "mode": {
+              "const": "finite"
+            },
+            "from": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{6}Z$"
+            },
+            "until": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{6}Z$"
+            }
+          },
+          "required": [
+            "mode",
+            "from",
+            "until"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "mode": {
+              "const": "until_revoked"
+            },
+            "from": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{6}Z$"
+            },
+            "until": {
+              "type": "null"
+            }
+          },
+          "required": [
+            "mode",
+            "from",
+            "until"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "mode": {
+              "const": "unknown"
+            },
+            "from": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{6}Z$"
+            },
+            "until": {
+              "type": "null"
+            }
+          },
+          "required": [
+            "mode",
+            "from",
+            "until"
+          ]
+        }
+      ]
+    },
+    "ScopeQualifier": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "ruleRevisionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "parameterSchemaRevisionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "parameters": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            }
+          },
+          "required": [
+            "id",
+            "sha256"
+          ]
+        },
+        "qualifierDigest": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      },
+      "required": [
+        "ruleRevisionId",
+        "parameterSchemaRevisionId",
+        "parameters",
+        "qualifierDigest"
+      ]
+    },
+    "SourceSet": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "completeness": {
+          "enum": [
+            "complete",
+            "incomplete"
+          ]
+        },
+        "observedCount": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        },
+        "expectedCount": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2147483647
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "manifestDigest": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "records": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SourceRecord"
+          },
+          "minItems": 0,
+          "maxItems": 5000
+        },
+        "incompleteReasonCodes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$"
+          },
+          "minItems": 0,
+          "maxItems": 100,
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "completeness",
+        "observedCount",
+        "expectedCount",
+        "manifestDigest",
+        "records",
+        "incompleteReasonCodes"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "completeness": {
+                "const": "complete"
+              }
+            },
+            "required": [
+              "completeness"
+            ]
+          },
+          "then": {
+            "properties": {
+              "expectedCount": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 2147483647
+              },
+              "incompleteReasonCodes": {
+                "maxItems": 0
+              }
+            },
+            "required": [
+              "expectedCount",
+              "incompleteReasonCodes"
+            ]
+          }
+        }
+      ]
+    },
+    "SourceRecord": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "tableCode": {
+          "enum": [
+            "customer_engineering_authority_revision",
+            "customer_engineering_authority_control",
+            "customer_engineering_review_package",
+            "customer_engineering_package_document",
+            "customer_engineering_confirmation_case",
+            "customer_engineering_response_observation",
+            "customer_engineering_verification",
+            "customer_engineering_confirmation_fact",
+            "customer_engineering_confirmation_condition",
+            "customer_engineering_condition_evaluation",
+            "customer_engineering_resolution",
+            "customer_engineering_confirmation_application",
+            "customer_engineering_hold",
+            "business_partner",
+            "partner_contact",
+            "legal_entity",
+            "product_spec",
+            "product_spec_revision",
+            "domain_draft_revision",
+            "engineering_bundle_revision",
+            "engineering_bundle_member",
+            "engineering_bundle_conversion",
+            "sales_order",
+            "sales_order_line",
+            "document_revision",
+            "business_rule_revision",
+            "business_rule_binding",
+            "approval_instance",
+            "product_algorithm_revision",
+            "contract_schema_revision",
+            "command_receipt",
+            "command_receipt_snapshot",
+            "contract_command_revision",
+            "business_rule_definition",
+            "approval_step",
+            "approval_route_node",
+            "approval_command_binding",
+            "user_account",
+            "role",
+            "permission",
+            "role_permission",
+            "user_role",
+            "access_policy_revision",
+            "authorization_delegation",
+            "read_context_scope_snapshot",
+            "rule_definition_profile_adoption",
+            "rule_trust_governance_execution",
+            "engineering_parameter_definition",
+            "engineering_parameter_definition_revision",
+            "engineering_parameter_value",
+            "uom",
+            "item",
+            "production_order",
+            "work_operation",
+            "delivery",
+            "delivery_line",
+            "delivery_notice",
+            "delivery_notice_line",
+            "customer_quote",
+            "customer_quote_revision",
+            "customer_quote_line",
+            "quote_customer_condition",
+            "quote_order_acceptance"
+          ]
+        },
+        "sourceId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "sourceVersion": {
+          "oneOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 19,
+              "pattern": "^(?:[1-9][0-9]{0,17}|9223372036854775807|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6])$",
+              "description": "实际正BIGINT业务CAS的十进制字符串，不JS number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "sourceSchemaRevisionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "recordDigest": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "rawRecordJson": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 1048576
+        }
+      },
+      "required": [
+        "tableCode",
+        "sourceId",
+        "sourceVersion",
+        "sourceSchemaRevisionId",
+        "recordDigest",
+        "rawRecordJson"
+      ]
+    },
+    "Row__customer_engineering_authority_control": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "tenant_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "(?:Z|[+-][0-9]{2}:[0-9]{2})$"
+        },
+        "created_by": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "authority_revision_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "lifecycle_version": {
+          "type": "string",
+          "pattern": "^-?(?:0|[1-9][0-9]{0,18})$",
+          "description": "原PG bigint十进制文本；真实SQL类型与后续语义核64位边界，不用JS number"
+        },
+        "state": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "accepted_verification_id": {
+          "oneOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "activation_approval_id": {
+          "oneOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "effective_revoked_at": {
+          "oneOf": [
+            {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "(?:Z|[+-][0-9]{2}:[0-9]{2})$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "last_resolution_id": {
+          "oneOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "accepted_verification_kind": {
+          "oneOf": [
+            {
+              "type": "string",
+              "maxLength": 32
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "accepted_verification_result": {
+          "oneOf": [
+            {
+              "type": "string",
+              "maxLength": 16
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "resolution_root_kind": {
+          "type": "string",
+          "maxLength": 16
+        }
+      },
+      "required": [
+        "id",
+        "tenant_id",
+        "created_at",
+        "created_by",
+        "authority_revision_id",
+        "lifecycle_version",
+        "state",
+        "accepted_verification_id",
+        "activation_approval_id",
+        "effective_revoked_at",
+        "last_resolution_id",
+        "accepted_verification_kind",
+        "accepted_verification_result",
+        "resolution_root_kind"
+      ]
+    },
+    "Row__customer_engineering_review_package": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "tenant_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "(?:Z|[+-][0-9]{2}:[0-9]{2})$"
+        },
+        "created_by": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "customer_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "legal_entity_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "spec_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "item_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "target_kind": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "spec_draft_revision_id": {
+          "oneOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "spec_revision_id": {
+          "oneOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "bundle_revision_id": {
+          "oneOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "scope_kind": {
+          "type": "string",
+          "maxLength": 16
+        },
+        "sales_order_id": {
+          "oneOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "sales_order_line_id": {
+          "oneOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "confirmation_kind": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "requirement_policy_revision_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "review_schema_revision_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "review_document_revision_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "review_document_digest": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "customer_review_digest": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "source_content_digest": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "document_count": {
+          "type": "integer",
+          "minimum": -2147483648,
+          "maximum": 2147483647
+        },
+        "validity_mode": {
+          "type": "string",
+          "maxLength": 24
+        },
+        "valid_from": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "(?:Z|[+-][0-9]{2}:[0-9]{2})$"
+        },
+        "valid_until": {
+          "oneOf": [
+            {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "(?:Z|[+-][0-9]{2}:[0-9]{2})$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "receipt_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "command_revision_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "command_code": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "idempotency_key": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "payload_digest": {
+          "type": "string",
+          "maxLength": 64
+        }
+      },
+      "required": [
+        "id",
+        "tenant_id",
+        "created_at",
+        "created_by",
+        "customer_id",
+        "legal_entity_id",
+        "spec_id",
+        "item_id",
+        "target_kind",
+        "spec_draft_revision_id",
+        "spec_revision_id",
+        "bundle_revision_id",
+        "scope_kind",
+        "sales_order_id",
+        "sales_order_line_id",
+        "confirmation_kind",
+        "requirement_policy_revision_id",
+        "review_schema_revision_id",
+        "review_document_revision_id",
+        "review_document_digest",
+        "customer_review_digest",
+        "source_content_digest",
+        "document_count",
+        "validity_mode",
+        "valid_from",
+        "valid_until",
+        "receipt_id",
+        "command_revision_id",
+        "command_code",
+        "idempotency_key",
+        "payload_digest"
+      ]
+    },
+    "ReviewArchive": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "schemaVersion": {
+          "const": "customer.review-archive.1"
+        },
+        "packageId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "target": {
+          "$ref": "#/$defs/Target"
+        },
+        "policyRevisionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "validity": {
+          "$ref": "#/$defs/Validity"
+        },
+        "canonicalProjection": {
+          "$ref": "#/$defs/Projection"
+        },
+        "customerReviewDigest": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "visibleAttachments": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Attachment"
+          },
+          "minItems": 0,
+          "maxItems": 500
+        },
+        "sourceContentDigest": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "sources": {
+          "$ref": "#/$defs/SourceSet"
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "packageId",
+        "target",
+        "policyRevisionId",
+        "validity",
+        "canonicalProjection",
+        "customerReviewDigest",
+        "visibleAttachments",
+        "sourceContentDigest",
+        "sources"
+      ]
+    },
+    "Target": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "spec_draft"
+            },
+            "draftRevisionId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "contentDigest": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            }
+          },
+          "required": [
+            "kind",
+            "draftRevisionId",
+            "contentDigest"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "spec_formal"
+            },
+            "specRevisionId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "contentDigest": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            }
+          },
+          "required": [
+            "kind",
+            "specRevisionId",
+            "contentDigest"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "engineering_bundle"
+            },
+            "bundleRevisionId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "contentDigest": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            }
+          },
+          "required": [
+            "kind",
+            "bundleRevisionId",
+            "contentDigest"
+          ]
+        }
+      ]
+    },
+    "Projection": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "projectionContract": {
+          "const": "customer.review-projection.1"
+        },
+        "customerId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "legalEntityId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "specId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "itemId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "orderScope": {
+          "$ref": "#/$defs/CanonicalOrderScope"
+        },
+        "confirmationKind": {
+          "enum": [
+            "specification",
+            "drawing",
+            "packaging",
+            "process",
+            "quality"
+          ]
+        },
+        "fields": {
+          "$ref": "#/$defs/VisibleSpecFields"
+        },
+        "documents": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CanonicalDocument"
+          },
+          "minItems": 0,
+          "maxItems": 500
+        },
+        "selectedBuiltinFieldCodes": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "alloyGrade",
+              "temper",
+              "surfaceCode",
+              "colorCode",
+              "lengthMm",
+              "lengthToleranceMm",
+              "linearMassKgM",
+              "pieceMassKg",
+              "coatingUm",
+              "hardnessRequirement",
+              "piecesPerPack",
+              "parameters"
+            ]
+          },
+          "minItems": 0,
+          "maxItems": 12,
+          "uniqueItems": true
+        },
+        "selectedDefinitionRevisionIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "minItems": 0,
+          "maxItems": 500,
+          "uniqueItems": true
+        },
+        "scopeQualifiers": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ScopeQualifier"
+          },
+          "minItems": 0,
+          "maxItems": 100
+        }
+      },
+      "required": [
+        "projectionContract",
+        "customerId",
+        "legalEntityId",
+        "specId",
+        "itemId",
+        "orderScope",
+        "confirmationKind",
+        "fields",
+        "documents",
+        "selectedBuiltinFieldCodes",
+        "selectedDefinitionRevisionIds",
+        "scopeQualifiers"
+      ]
+    },
+    "CanonicalOrderScope": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "product"
+            }
+          },
+          "required": [
+            "kind"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "order"
+            },
+            "salesOrderId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "salesOrderLineId": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "required": [
+            "kind",
+            "salesOrderId",
+            "salesOrderLineId"
+          ]
+        }
+      ]
+    },
+    "VisibleSpecFields": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "alloyGrade": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "合金牌号"
+        },
+        "temper": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "状态"
+        },
+        "surfaceCode": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "表面处理定义"
+        },
+        "colorCode": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "颜色定义"
+        },
+        "lengthMm": {
+          "type": "string",
+          "pattern": "^(?:0|[1-9][0-9]{0,13})(?:\\.[0-9]{1,6})?$",
+          "description": "长度mm；领域守卫要求严格大于0"
+        },
+        "lengthToleranceMm": {
+          "type": "string",
+          "pattern": "^(?:0|[1-9][0-9]{0,13})(?:\\.[0-9]{1,6})?$",
+          "description": "公差绝对值mm；非负，上限numeric(20,6)"
+        },
+        "linearMassKgM": {
+          "type": "string",
+          "pattern": "^(?:0|[1-9][0-9]{0,13})(?:\\.[0-9]{1,6})?$",
+          "description": "候选米重kg/m；非负，上限numeric(20,6)"
+        },
+        "pieceMassKg": {
+          "type": "string",
+          "pattern": "^(?:0|[1-9][0-9]{0,13})(?:\\.[0-9]{1,6})?$",
+          "description": "候选单件重kg；非负，上限numeric(20,6)"
+        },
+        "coatingUm": {
+          "type": "string",
+          "pattern": "^(?:0|[1-9][0-9]{0,13})(?:\\.[0-9]{1,6})?$",
+          "description": "涂层厚度μm；非负，上限numeric(20,6)"
+        },
+        "hardnessRequirement": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000,
+          "description": "受控硬度要求"
+        },
+        "piecesPerPack": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "包装件数",
+          "maximum": 2147483647
+        },
+        "parameters": {
+          "type": "array",
+          "minItems": 0,
+          "maxItems": 500,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "definitionId": {
+                "type": "string",
+                "format": "uuid",
+                "description": "受控工程参数定义"
+              },
+              "valueKind": {
+                "type": "string",
+                "enum": [
+                  "numeric",
+                  "text",
+                  "boolean"
+                ],
+                "description": "定义的参数类型"
+              },
+              "numberValue": {
+                "type": "string",
+                "pattern": "^-?(?:0|[1-9][0-9]{0,13})(?:\\.[0-9]{1,6})?$"
+              },
+              "uomId": {
+                "type": "string",
+                "format": "uuid",
+                "description": "数值参数单位"
+              },
+              "textValue": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000,
+                "description": "枚举/文本值"
+              },
+              "booleanValue": {
+                "type": "boolean"
+              },
+              "definitionRevisionId": {
+                "type": "string",
+                "format": "uuid",
+                "description": "同definition的固定已发布类型/单位/范围修订；不按当前头解释历史"
+              }
+            },
+            "required": [
+              "definitionId",
+              "valueKind",
+              "definitionRevisionId"
+            ],
+            "oneOf": [
+              {
+                "properties": {
+                  "valueKind": {
+                    "const": "numeric"
+                  }
+                },
+                "required": [
+                  "numberValue",
+                  "uomId"
+                ],
+                "not": {
+                  "anyOf": [
+                    {
+                      "required": [
+                        "textValue"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "booleanValue"
+                      ]
+                    }
+                  ]
+                }
+              },
+              {
+                "properties": {
+                  "valueKind": {
+                    "const": "text"
+                  }
+                },
+                "required": [
+                  "textValue"
+                ],
+                "not": {
+                  "anyOf": [
+                    {
+                      "required": [
+                        "numberValue"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "booleanValue"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "uomId"
+                      ]
+                    }
+                  ]
+                }
+              },
+              {
+                "properties": {
+                  "valueKind": {
+                    "const": "boolean"
+                  }
+                },
+                "required": [
+                  "booleanValue"
+                ],
+                "not": {
+                  "anyOf": [
+                    {
+                      "required": [
+                        "numberValue"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "textValue"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "uomId"
+                      ]
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          "description": "类型化工程参数，不开放任意requirements JSON"
+        }
+      },
+      "required": [
+        "parameters"
+      ]
+    },
+    "CanonicalDocument": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "roleCode": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$"
+        },
+        "purposeRevisionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "identityMode": {
+          "enum": [
+            "exact_revision",
+            "same_bytes"
+          ]
+        },
+        "documentRevisionId": {
+          "oneOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "roleCode",
+        "purposeRevisionId",
+        "displayName",
+        "sha256",
+        "identityMode",
+        "documentRevisionId"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "identityMode": {
+                "const": "exact_revision"
+              }
+            },
+            "required": [
+              "identityMode"
+            ]
+          },
+          "then": {
+            "properties": {
+              "documentRevisionId": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            "required": [
+              "documentRevisionId"
+            ]
+          },
+          "else": {
+            "properties": {
+              "documentRevisionId": {
+                "type": "null"
+              }
+            },
+            "required": [
+              "documentRevisionId"
+            ]
+          }
+        }
+      ]
+    },
+    "Attachment": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "document": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            }
+          },
+          "required": [
+            "id",
+            "sha256"
+          ]
+        },
+        "metadataSchemaRevisionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "roleCode": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$"
+        },
+        "purposeRevisionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "ordinal": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647
+        }
+      },
+      "required": [
+        "document",
+        "metadataSchemaRevisionId",
+        "roleCode",
+        "purposeRevisionId",
+        "displayName",
+        "ordinal"
+      ]
+    },
+    "Row__customer_engineering_package_document": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "tenant_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "(?:Z|[+-][0-9]{2}:[0-9]{2})$"
+        },
+        "created_by": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "package_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "document_revision_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "document_digest": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "document_role": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "ordinal": {
+          "type": "integer",
+          "minimum": -2147483648,
+          "maximum": 2147483647
+        },
+        "source_schema_revision_id": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "required": [
+        "id",
+        "tenant_id",
+        "created_at",
+        "created_by",
+        "package_id",
+        "document_revision_id",
+        "document_digest",
+        "document_role",
+        "ordinal",
+        "source_schema_revision_id"
+      ]
+    },
+    "Row__customer_engineering_confirmation_case": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "tenant_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "(?:Z|[+-][0-9]{2}:[0-9]{2})$"
+        },
+        "created_by": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "package_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "customer_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "legal_entity_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "lifecycle_version": {
+          "type": "string",
+          "pattern": "^-?(?:0|[1-9][0-9]{0,18})$",
+          "description": "原PG bigint十进制文本；真实SQL类型与后续语义核64位边界，不用JS number"
+        },
+        "state": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "current_fact_id": {
+          "oneOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "current_sequence_no": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": -2147483648,
+              "maximum": 2147483647
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "has_pending_adverse_signal": {
+          "type": "boolean"
+        },
+        "last_resolution_id": {
+          "oneOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "resolution_root_kind": {
+          "type": "string",
+          "maxLength": 16
+        },
+        "current_decision": {
+          "oneOf": [
+            {
+              "type": "string",
+              "maxLength": 32
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "tenant_id",
+        "created_at",
+        "created_by",
+        "package_id",
+        "customer_id",
+        "legal_entity_id",
+        "lifecycle_version",
+        "state",
+        "current_fact_id",
+        "current_sequence_no",
+        "has_pending_adverse_signal",
+        "last_resolution_id",
+        "resolution_root_kind",
+        "current_decision"
+      ]
+    },
+    "Row__customer_engineering_response_observation": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "tenant_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "(?:Z|[+-][0-9]{2}:[0-9]{2})$"
+        },
+        "created_by": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "case_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "package_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "customer_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "channel_kind": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "channel_account_key": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "source_event_key": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "claimed_decision": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "claimed_responded_at": {
+          "oneOf": [
+            {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "(?:Z|[+-][0-9]{2}:[0-9]{2})$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "received_at": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "(?:Z|[+-][0-9]{2}:[0-9]{2})$"
+        },
+        "raw_document_revision_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "raw_document_digest": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "capture_schema_revision_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "capture_document_revision_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "capture_document_digest": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "receipt_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "command_revision_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "command_code": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "idempotency_key": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "payload_digest": {
+          "type": "string",
+          "maxLength": 64
+        }
+      },
+      "required": [
+        "id",
+        "tenant_id",
+        "created_at",
+        "created_by",
+        "case_id",
+        "package_id",
+        "customer_id",
+        "channel_kind",
+        "channel_account_key",
+        "source_event_key",
+        "claimed_decision",
+        "claimed_responded_at",
+        "received_at",
+        "raw_document_revision_id",
+        "raw_document_digest",
+        "capture_schema_revision_id",
+        "capture_document_revision_id",
+        "capture_document_digest",
+        "receipt_id",
+        "command_revision_id",
+        "command_code",
+        "idempotency_key",
+        "payload_digest"
+      ]
+    },
+    "ObservationCapture": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "schemaVersion": {
+          "const": "customer.response-observation.1"
+        },
+        "observationId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "caseId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "candidatePackageId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "channel": {
+          "enum": [
+            "portal",
+            "signed_file",
+            "email",
+            "paper",
+            "api",
+            "registered_manual"
+          ]
+        },
+        "channelAccountKey": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "originalEventKey": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "eventKeyDigest": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "rawMessage": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            }
+          },
+          "required": [
+            "id",
+            "sha256"
+          ]
+        },
+        "claimedDecision": {
+          "enum": [
+            "accepted",
+            "conditional",
+            "rejected",
+            "revoked",
+            "unknown"
+          ]
+        },
+        "claimedRespondedAt": {
+          "oneOf": [
+            {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{6}Z$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "mentionedPackageIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "minItems": 0,
+          "maxItems": 100,
+          "uniqueItems": true
+        },
+        "receivedAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{6}Z$"
+        },
+        "sourceBindingState": {
+          "const": "candidate_only"
+        },
+        "sources": {
+          "$ref": "#/$defs/SourceSet"
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "observationId",
+        "caseId",
+        "candidatePackageId",
+        "channel",
+        "channelAccountKey",
+        "originalEventKey",
+        "eventKeyDigest",
+        "rawMessage",
+        "claimedDecision",
+        "claimedRespondedAt",
+        "mentionedPackageIds",
+        "receivedAt",
+        "sourceBindingState",
+        "sources"
+      ]
+    },
+    "Row__customer_engineering_verification": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "tenant_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "(?:Z|[+-][0-9]{2}:[0-9]{2})$"
+        },
+        "created_by": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "verification_kind": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "authority_revision_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "case_id": {
+          "oneOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "observation_id": {
+          "oneOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "package_id": {
+          "oneOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "customer_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "legal_entity_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "result": {
+          "type": "string",
+          "maxLength": 16
+        },
+        "interpreted_decision": {
+          "oneOf": [
+            {
+              "type": "string",
+              "maxLength": 32
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "referenced_fact_id": {
+          "oneOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "verified_responded_at": {
+          "oneOf": [
+            {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "(?:Z|[+-][0-9]{2}:[0-9]{2})$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "algorithm_revision_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "policy_revision_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "capture_schema_revision_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "capture_document_revision_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "capture_document_digest": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "comparison_digest": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "expires_at": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "(?:Z|[+-][0-9]{2}:[0-9]{2})$"
+        },
+        "receipt_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "command_revision_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "command_code": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "idempotency_key": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "payload_digest": {
+          "type": "string",
+          "maxLength": 64
+        }
+      },
+      "required": [
+        "id",
+        "tenant_id",
+        "created_at",
+        "created_by",
+        "verification_kind",
+        "authority_revision_id",
+        "case_id",
+        "observation_id",
+        "package_id",
+        "customer_id",
+        "legal_entity_id",
+        "result",
+        "interpreted_decision",
+        "referenced_fact_id",
+        "verified_responded_at",
+        "algorithm_revision_id",
+        "policy_revision_id",
+        "capture_schema_revision_id",
+        "capture_document_revision_id",
+        "capture_document_digest",
+        "comparison_digest",
+        "expires_at",
+        "receipt_id",
+        "command_revision_id",
+        "command_code",
+        "idempotency_key",
+        "payload_digest"
+      ]
+    },
+    "VerificationCapture": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "schemaVersion": {
+          "const": "customer.verification-capture.1"
+        },
+        "verificationId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "verificationKind": {
+          "enum": [
+            "authority_qualification",
+            "response_binding"
+          ]
+        },
+        "authorityRevisionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "caseId": {
+          "oneOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "observationId": {
+          "oneOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "packageId": {
+          "oneOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "algorithmRevisionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "policyRevisionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "result": {
+          "enum": [
+            "passed",
+            "failed",
+            "incomplete"
+          ]
+        },
+        "qualifiedFacts": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/QualifiedFacts"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "comparisonDigest": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "expiresAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{6}Z$"
+        },
+        "sources": {
+          "$ref": "#/$defs/SourceSet"
+        },
+        "issueCodes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$"
+          },
+          "minItems": 0,
+          "maxItems": 100,
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "verificationId",
+        "verificationKind",
+        "authorityRevisionId",
+        "caseId",
+        "observationId",
+        "packageId",
+        "algorithmRevisionId",
+        "policyRevisionId",
+        "result",
+        "qualifiedFacts",
+        "comparisonDigest",
+        "expiresAt",
+        "sources",
+        "issueCodes"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "verificationKind": {
+                "const": "authority_qualification"
+              }
+            },
+            "required": [
+              "verificationKind"
+            ]
+          },
+          "then": {
+            "properties": {
+              "caseId": {
+                "type": "null"
+              },
+              "observationId": {
+                "type": "null"
+              },
+              "packageId": {
+                "type": "null"
+              }
+            },
+            "required": [
+              "caseId",
+              "observationId",
+              "packageId"
+            ]
+          },
+          "else": {
+            "properties": {
+              "caseId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "observationId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "packageId": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            "required": [
+              "caseId",
+              "observationId",
+              "packageId"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "result": {
+                "const": "passed"
+              }
+            },
+            "required": [
+              "result"
+            ]
+          },
+          "then": {
+            "properties": {
+              "qualifiedFacts": {
+                "$ref": "#/$defs/QualifiedFacts"
+              },
+              "sources": {
+                "properties": {
+                  "completeness": {
+                    "const": "complete"
+                  },
+                  "records": {
+                    "minItems": 1
+                  }
+                }
+              },
+              "issueCodes": {
+                "maxItems": 0
+              }
+            },
+            "required": [
+              "qualifiedFacts",
+              "sources",
+              "issueCodes"
+            ]
+          },
+          "else": {
+            "properties": {
+              "qualifiedFacts": {
+                "type": "null"
+              },
+              "issueCodes": {
+                "minItems": 1
+              }
+            },
+            "required": [
+              "qualifiedFacts",
+              "issueCodes"
+            ]
+          }
+        },
+        {
+          "if": {
+            "allOf": [
+              {
+                "properties": {
+                  "result": {
+                    "const": "passed"
+                  }
+                },
+                "required": [
+                  "result"
+                ]
+              },
+              {
+                "properties": {
+                  "verificationKind": {
+                    "const": "authority_qualification"
+                  }
+                },
+                "required": [
+                  "verificationKind"
+                ]
+              }
+            ]
+          },
+          "then": {
+            "properties": {
+              "qualifiedFacts": {
+                "properties": {
+                  "kind": {
+                    "const": "authority_qualification"
+                  }
+                }
+              }
+            },
+            "required": [
+              "qualifiedFacts"
+            ]
+          }
+        },
+        {
+          "if": {
+            "allOf": [
+              {
+                "properties": {
+                  "result": {
+                    "const": "passed"
+                  }
+                },
+                "required": [
+                  "result"
+                ]
+              },
+              {
+                "properties": {
+                  "verificationKind": {
+                    "const": "response_binding"
+                  }
+                },
+                "required": [
+                  "verificationKind"
+                ]
+              }
+            ]
+          },
+          "then": {
+            "properties": {
+              "qualifiedFacts": {
+                "properties": {
+                  "kind": {
+                    "const": "response_binding"
+                  }
+                }
+              }
+            },
+            "required": [
+              "qualifiedFacts"
+            ]
+          }
+        }
+      ]
+    },
+    "QualifiedFacts": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "authority_qualification"
+            },
+            "purpose": {
+              "enum": [
+                "grant_binding",
+                "authority_revocation",
+                "authority_replacement"
+              ]
+            },
+            "assessedStatus": {
+              "enum": [
+                "active",
+                "revoked",
+                "superseded"
+              ]
+            },
+            "successorAuthorityRevisionId": {
+              "oneOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "originalEvidence": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                }
+              },
+              "required": [
+                "id",
+                "sha256"
+              ]
+            },
+            "appliedScopeQualifierDigests": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              },
+              "minItems": 0,
+              "maxItems": 100,
+              "uniqueItems": true
+            }
+          },
+          "required": [
+            "kind",
+            "purpose",
+            "assessedStatus",
+            "successorAuthorityRevisionId",
+            "originalEvidence",
+            "appliedScopeQualifierDigests"
+          ],
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "purpose": {
+                    "const": "grant_binding"
+                  }
+                },
+                "required": [
+                  "purpose"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "assessedStatus": {
+                    "const": "active"
+                  },
+                  "successorAuthorityRevisionId": {
+                    "type": "null"
+                  }
+                },
+                "required": [
+                  "assessedStatus",
+                  "successorAuthorityRevisionId"
+                ]
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "purpose": {
+                    "const": "authority_revocation"
+                  }
+                },
+                "required": [
+                  "purpose"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "assessedStatus": {
+                    "const": "revoked"
+                  },
+                  "successorAuthorityRevisionId": {
+                    "type": "null"
+                  }
+                },
+                "required": [
+                  "assessedStatus",
+                  "successorAuthorityRevisionId"
+                ]
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "purpose": {
+                    "const": "authority_replacement"
+                  }
+                },
+                "required": [
+                  "purpose"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "assessedStatus": {
+                    "const": "superseded"
+                  },
+                  "successorAuthorityRevisionId": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                },
+                "required": [
+                  "assessedStatus",
+                  "successorAuthorityRevisionId"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "response_binding"
+            },
+            "decision": {
+              "enum": [
+                "accepted",
+                "conditional",
+                "rejected",
+                "revoked"
+              ]
+            },
+            "respondedAt": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{6}Z$"
+            },
+            "explicitPackageId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "supersedesFactIds": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "minItems": 0,
+              "maxItems": 100,
+              "uniqueItems": true
+            },
+            "revokedFactId": {
+              "oneOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "conditions": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Condition"
+              },
+              "minItems": 0,
+              "maxItems": 500
+            },
+            "principalEvidence": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                }
+              },
+              "required": [
+                "id",
+                "sha256"
+              ]
+            },
+            "appliedScopeQualifierDigests": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              },
+              "minItems": 0,
+              "maxItems": 100,
+              "uniqueItems": true
+            }
+          },
+          "required": [
+            "kind",
+            "decision",
+            "respondedAt",
+            "explicitPackageId",
+            "supersedesFactIds",
+            "revokedFactId",
+            "conditions",
+            "principalEvidence",
+            "appliedScopeQualifierDigests"
+          ],
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "decision": {
+                    "const": "conditional"
+                  }
+                },
+                "required": [
+                  "decision"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "conditions": {
+                    "minItems": 1
+                  }
+                },
+                "required": [
+                  "conditions"
+                ]
+              },
+              "else": {
+                "properties": {
+                  "conditions": {
+                    "maxItems": 0
+                  }
+                },
+                "required": [
+                  "conditions"
+                ]
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "decision": {
+                    "const": "revoked"
+                  }
+                },
+                "required": [
+                  "decision"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "revokedFactId": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                },
+                "required": [
+                  "revokedFactId"
+                ]
+              },
+              "else": {
+                "properties": {
+                  "revokedFactId": {
+                    "type": "null"
+                  }
+                },
+                "required": [
+                  "revokedFactId"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "Condition": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "conditionKey": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$"
+        },
+        "bodySchemaRevisionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "body": {
+          "$ref": "#/$defs/ConditionBody"
+        },
+        "dischargeMode": {
+          "enum": [
+            "customer_followup",
+            "verified_object_predicate"
+          ]
+        },
+        "source": {
+          "$ref": "#/$defs/SourcePointer"
+        }
+      },
+      "required": [
+        "conditionKey",
+        "bodySchemaRevisionId",
+        "body",
+        "dischargeMode",
+        "source"
+      ]
+    },
+    "ConditionBody": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "schemaVersion": {
+              "const": "customer.condition.1"
+            },
+            "kind": {
+              "const": "field_compare"
+            },
+            "selector": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "builtin"
+                    },
+                    "fieldCode": {
+                      "enum": [
+                        "alloyGrade",
+                        "temper",
+                        "surfaceCode",
+                        "colorCode",
+                        "lengthMm",
+                        "lengthToleranceMm",
+                        "linearMassKgM",
+                        "pieceMassKg",
+                        "coatingUm",
+                        "hardnessRequirement",
+                        "piecesPerPack"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "fieldCode"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "parameter"
+                    },
+                    "definitionId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "definitionRevisionId": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "definitionId",
+                    "definitionRevisionId"
+                  ]
+                }
+              ]
+            },
+            "operator": {
+              "const": "eq"
+            },
+            "value": {
+              "$ref": "#/$defs/TypedValue"
+            }
+          },
+          "required": [
+            "schemaVersion",
+            "kind",
+            "selector",
+            "operator",
+            "value"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "schemaVersion": {
+              "const": "customer.condition.1"
+            },
+            "kind": {
+              "const": "field_compare"
+            },
+            "selector": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "builtin"
+                    },
+                    "fieldCode": {
+                      "enum": [
+                        "alloyGrade",
+                        "temper",
+                        "surfaceCode",
+                        "colorCode",
+                        "lengthMm",
+                        "lengthToleranceMm",
+                        "linearMassKgM",
+                        "pieceMassKg",
+                        "coatingUm",
+                        "hardnessRequirement",
+                        "piecesPerPack"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "fieldCode"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "parameter"
+                    },
+                    "definitionId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "definitionRevisionId": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "definitionId",
+                    "definitionRevisionId"
+                  ]
+                }
+              ]
+            },
+            "operator": {
+              "const": "in"
+            },
+            "values": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/TypedValue"
+              },
+              "minItems": 1,
+              "maxItems": 100,
+              "uniqueItems": true
+            }
+          },
+          "required": [
+            "schemaVersion",
+            "kind",
+            "selector",
+            "operator",
+            "values"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "schemaVersion": {
+              "const": "customer.condition.1"
+            },
+            "kind": {
+              "const": "field_compare"
+            },
+            "selector": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "builtin"
+                    },
+                    "fieldCode": {
+                      "enum": [
+                        "alloyGrade",
+                        "temper",
+                        "surfaceCode",
+                        "colorCode",
+                        "lengthMm",
+                        "lengthToleranceMm",
+                        "linearMassKgM",
+                        "pieceMassKg",
+                        "coatingUm",
+                        "hardnessRequirement",
+                        "piecesPerPack"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "fieldCode"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "parameter"
+                    },
+                    "definitionId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "definitionRevisionId": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "definitionId",
+                    "definitionRevisionId"
+                  ]
+                }
+              ]
+            },
+            "operator": {
+              "const": "range"
+            },
+            "minimum": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "kind": {
+                  "const": "numeric"
+                },
+                "value": {
+                  "type": "string",
+                  "pattern": "^-?(?:0|[1-9][0-9]{0,13})(?:\\.[0-9]{1,6})?$"
+                },
+                "uomId": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              },
+              "required": [
+                "kind",
+                "value",
+                "uomId"
+              ]
+            },
+            "maximum": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "kind": {
+                  "const": "numeric"
+                },
+                "value": {
+                  "type": "string",
+                  "pattern": "^-?(?:0|[1-9][0-9]{0,13})(?:\\.[0-9]{1,6})?$"
+                },
+                "uomId": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              },
+              "required": [
+                "kind",
+                "value",
+                "uomId"
+              ]
+            },
+            "minimumInclusive": {
+              "type": "boolean"
+            },
+            "maximumInclusive": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "schemaVersion",
+            "kind",
+            "selector",
+            "operator",
+            "minimum",
+            "maximum",
+            "minimumInclusive",
+            "maximumInclusive"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "schemaVersion": {
+              "const": "customer.condition.1"
+            },
+            "kind": {
+              "const": "attachment"
+            },
+            "roleCode": {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$"
+            },
+            "requiredDocument": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                }
+              },
+              "required": [
+                "id",
+                "sha256"
+              ]
+            },
+            "identityMode": {
+              "enum": [
+                "exact_revision",
+                "same_bytes"
+              ]
+            }
+          },
+          "required": [
+            "schemaVersion",
+            "kind",
+            "roleCode",
+            "requiredDocument",
+            "identityMode"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "schemaVersion": {
+              "const": "customer.condition.1"
+            },
+            "kind": {
+              "const": "customer_followup"
+            },
+            "requiredResponseKind": {
+              "enum": [
+                "explicit_release",
+                "explicit_acceptance"
+              ]
+            },
+            "originalRequirement": {
+              "$ref": "#/$defs/SourcePointer"
+            }
+          },
+          "required": [
+            "schemaVersion",
+            "kind",
+            "requiredResponseKind",
+            "originalRequirement"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "schemaVersion": {
+              "const": "customer.condition.1"
+            },
+            "kind": {
+              "const": "registered_predicate"
+            },
+            "predicateDefinitionRevisionId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "algorithmRevisionId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "parameterSchemaRevisionId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "parameterDocument": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                }
+              },
+              "required": [
+                "id",
+                "sha256"
+              ]
+            }
+          },
+          "required": [
+            "schemaVersion",
+            "kind",
+            "predicateDefinitionRevisionId",
+            "algorithmRevisionId",
+            "parameterSchemaRevisionId",
+            "parameterDocument"
+          ]
+        }
+      ]
+    },
+    "TypedValue": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "numeric"
+            },
+            "value": {
+              "type": "string",
+              "pattern": "^-?(?:0|[1-9][0-9]{0,13})(?:\\.[0-9]{1,6})?$"
+            },
+            "uomId": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "required": [
+            "kind",
+            "value",
+            "uomId"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "text"
+            },
+            "value": {
+              "type": "string",
+              "maxLength": 2000
+            }
+          },
+          "required": [
+            "kind",
+            "value"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "boolean"
+            },
+            "value": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "kind",
+            "value"
+          ]
+        }
+      ]
+    },
+    "SourcePointer": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "document": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            }
+          },
+          "required": [
+            "id",
+            "sha256"
+          ]
+        },
+        "locationKind": {
+          "enum": [
+            "page",
+            "text_span",
+            "message_part"
+          ]
+        },
+        "locator": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        }
+      },
+      "required": [
+        "document",
+        "locationKind",
+        "locator"
+      ]
+    },
+    "Row__customer_engineering_confirmation_fact": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "tenant_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "(?:Z|[+-][0-9]{2}:[0-9]{2})$"
+        },
+        "created_by": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "case_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "package_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "customer_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "legal_entity_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "sequence_no": {
+          "type": "integer",
+          "minimum": -2147483648,
+          "maximum": 2147483647
+        },
+        "previous_fact_id": {
+          "oneOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "observation_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "verification_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "authority_revision_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "decision": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "customer_responded_at": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "(?:Z|[+-][0-9]{2}:[0-9]{2})$"
+        },
+        "customer_review_digest": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "condition_count": {
+          "type": "integer",
+          "minimum": -2147483648,
+          "maximum": 2147483647
+        },
+        "acceptance_approval_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "receipt_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "previous_sequence_no": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": -2147483648,
+              "maximum": 2147483647
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "verification_kind": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "verification_result": {
+          "type": "string",
+          "maxLength": 16
+        },
+        "command_revision_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "command_code": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "idempotency_key": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "payload_digest": {
+          "type": "string",
+          "maxLength": 64
+        }
+      },
+      "required": [
+        "id",
+        "tenant_id",
+        "created_at",
+        "created_by",
+        "case_id",
+        "package_id",
+        "customer_id",
+        "legal_entity_id",
+        "sequence_no",
+        "previous_fact_id",
+        "observation_id",
+        "verification_id",
+        "authority_revision_id",
+        "decision",
+        "customer_responded_at",
+        "customer_review_digest",
+        "condition_count",
+        "acceptance_approval_id",
+        "receipt_id",
+        "previous_sequence_no",
+        "verification_kind",
+        "verification_result",
+        "command_revision_id",
+        "command_code",
+        "idempotency_key",
+        "payload_digest"
+      ]
+    },
+    "Row__customer_engineering_confirmation_condition": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "tenant_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "(?:Z|[+-][0-9]{2}:[0-9]{2})$"
+        },
+        "created_by": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "confirmation_fact_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "condition_key": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "condition_schema_revision_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "condition_body": {
+          "type": "string",
+          "minLength": 2,
+          "description": "原JSONB规范文本；必须按真实owner/可信Schema二次解码，不直接执行或当资格"
+        },
+        "discharge_mode": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "source_evidence_pointer": {
+          "type": "string"
+        },
+        "condition_digest": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "source_fact_decision": {
+          "type": "string",
+          "maxLength": 32
+        }
+      },
+      "required": [
+        "id",
+        "tenant_id",
+        "created_at",
+        "created_by",
+        "confirmation_fact_id",
+        "condition_key",
+        "condition_schema_revision_id",
+        "condition_body",
+        "discharge_mode",
+        "source_evidence_pointer",
+        "condition_digest",
+        "source_fact_decision"
+      ]
+    },
+    "Row__customer_engineering_condition_evaluation": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "tenant_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "(?:Z|[+-][0-9]{2}:[0-9]{2})$"
+        },
+        "created_by": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "condition_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "confirmation_fact_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "target_spec_revision_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "result": {
+          "type": "string",
+          "maxLength": 16
+        },
+        "source_customer_followup_fact_id": {
+          "oneOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "algorithm_revision_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "capture_schema_revision_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "capture_document_revision_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "capture_document_digest": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "comparison_digest": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "expires_at": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "(?:Z|[+-][0-9]{2}:[0-9]{2})$"
+        },
+        "receipt_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "discharge_mode": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "customer_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "legal_entity_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "command_revision_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "command_code": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "idempotency_key": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "payload_digest": {
+          "type": "string",
+          "maxLength": 64
+        }
+      },
+      "required": [
+        "id",
+        "tenant_id",
+        "created_at",
+        "created_by",
+        "condition_id",
+        "confirmation_fact_id",
+        "target_spec_revision_id",
+        "result",
+        "source_customer_followup_fact_id",
+        "algorithm_revision_id",
+        "capture_schema_revision_id",
+        "capture_document_revision_id",
+        "capture_document_digest",
+        "comparison_digest",
+        "expires_at",
+        "receipt_id",
+        "discharge_mode",
+        "customer_id",
+        "legal_entity_id",
+        "command_revision_id",
+        "command_code",
+        "idempotency_key",
+        "payload_digest"
+      ]
+    },
+    "ConditionEvaluation": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "schemaVersion": {
+          "const": "customer.condition-evaluation.1"
+        },
+        "evaluationId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "conditionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "confirmationFactId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "targetSpecRevisionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "dischargeMode": {
+          "enum": [
+            "customer_followup",
+            "verified_object_predicate"
+          ]
+        },
+        "customerFollowupFactId": {
+          "oneOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "result": {
+          "enum": [
+            "satisfied",
+            "failed",
+            "incomplete"
+          ]
+        },
+        "algorithmRevisionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "expiresAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{6}Z$"
+        },
+        "comparisonDigest": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "sources": {
+          "$ref": "#/$defs/SourceSet"
+        },
+        "issueCodes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$"
+          },
+          "minItems": 0,
+          "maxItems": 100,
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "evaluationId",
+        "conditionId",
+        "confirmationFactId",
+        "targetSpecRevisionId",
+        "dischargeMode",
+        "customerFollowupFactId",
+        "result",
+        "algorithmRevisionId",
+        "expiresAt",
+        "comparisonDigest",
+        "sources",
+        "issueCodes"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "dischargeMode": {
+                "const": "customer_followup"
+              }
+            },
+            "required": [
+              "dischargeMode"
+            ]
+          },
+          "then": {
+            "properties": {
+              "customerFollowupFactId": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            "required": [
+              "customerFollowupFactId"
+            ]
+          },
+          "else": {
+            "properties": {
+              "customerFollowupFactId": {
+                "type": "null"
+              }
+            },
+            "required": [
+              "customerFollowupFactId"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "result": {
+                "const": "satisfied"
+              }
+            },
+            "required": [
+              "result"
+            ]
+          },
+          "then": {
+            "properties": {
+              "sources": {
+                "properties": {
+                  "completeness": {
+                    "const": "complete"
+                  },
+                  "records": {
+                    "minItems": 1
+                  }
+                }
+              },
+              "issueCodes": {
+                "maxItems": 0
+              }
+            },
+            "required": [
+              "sources",
+              "issueCodes"
+            ]
+          }
+        }
+      ]
+    },
+    "Row__customer_engineering_resolution": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "tenant_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "(?:Z|[+-][0-9]{2}:[0-9]{2})$"
+        },
+        "created_by": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "root_kind": {
+          "type": "string",
+          "maxLength": 16
+        },
+        "authority_control_id": {
+          "oneOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "case_id": {
+          "oneOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "action": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "from_state": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "to_state": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "from_version": {
+          "type": "string",
+          "pattern": "^-?(?:0|[1-9][0-9]{0,18})$",
+          "description": "原PG bigint十进制文本；真实SQL类型与后续语义核64位边界，不用JS number"
+        },
+        "to_version": {
+          "type": "string",
+          "pattern": "^-?(?:0|[1-9][0-9]{0,18})$",
+          "description": "原PG bigint十进制文本；真实SQL类型与后续语义核64位边界，不用JS number"
+        },
+        "verification_id": {
+          "oneOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "confirmation_fact_id": {
+          "oneOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "governing_approval_id": {
+          "oneOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "effective_at": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "(?:Z|[+-][0-9]{2}:[0-9]{2})$"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "impact_schema_revision_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "impact_document_revision_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "impact_document_digest": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "receipt_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "root_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "hold_id": {
+          "oneOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "correcting_verification_id": {
+          "oneOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "command_revision_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "command_code": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "idempotency_key": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "payload_digest": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "authority_revision_id": {
+          "oneOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "correcting_observation_id": {
+          "oneOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "closed_hold_id": {
+          "oneOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "tenant_id",
+        "created_at",
+        "created_by",
+        "root_kind",
+        "authority_control_id",
+        "case_id",
+        "action",
+        "from_state",
+        "to_state",
+        "from_version",
+        "to_version",
+        "verification_id",
+        "confirmation_fact_id",
+        "governing_approval_id",
+        "effective_at",
+        "reason",
+        "impact_schema_revision_id",
+        "impact_document_revision_id",
+        "impact_document_digest",
+        "receipt_id",
+        "root_id",
+        "hold_id",
+        "correcting_verification_id",
+        "command_revision_id",
+        "command_code",
+        "idempotency_key",
+        "payload_digest",
+        "authority_revision_id",
+        "correcting_observation_id",
+        "closed_hold_id"
+      ]
+    },
+    "Impact": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "schemaVersion": {
+          "const": "customer.resolution-impact.1"
+        },
+        "resolutionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "rootKind": {
+          "enum": [
+            "authority",
+            "case"
+          ]
+        },
+        "rootId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "fromVersion": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 19,
+          "pattern": "^(?:[1-9][0-9]{0,17}|9223372036854775807|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6])$",
+          "description": "实际正BIGINT业务CAS的十进制字符串，不JS number"
+        },
+        "toVersion": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 19,
+          "pattern": "^(?:[1-9][0-9]{0,17}|9223372036854775807|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6])$",
+          "description": "实际正BIGINT业务CAS的十进制字符串，不JS number"
+        },
+        "action": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$"
+        },
+        "originalReasonHoldId": {
+          "oneOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "verificationId": {
+          "oneOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "correctingVerificationId": {
+          "oneOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "correctingObservationId": {
+          "oneOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "approvalInstanceId": {
+          "oneOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "impactCompleteness": {
+          "enum": [
+            "complete",
+            "incomplete"
+          ]
+        },
+        "expectedImpactCount": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2147483647
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "impacts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ImpactItem"
+          },
+          "minItems": 0,
+          "maxItems": 5000
+        },
+        "openHoldIdsAfter": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "minItems": 0,
+          "maxItems": 5000,
+          "uniqueItems": true
+        },
+        "sources": {
+          "$ref": "#/$defs/SourceSet"
+        },
+        "incompleteReasonCodes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$"
+          },
+          "minItems": 0,
+          "maxItems": 100,
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "resolutionId",
+        "rootKind",
+        "rootId",
+        "fromVersion",
+        "toVersion",
+        "action",
+        "originalReasonHoldId",
+        "verificationId",
+        "correctingVerificationId",
+        "correctingObservationId",
+        "approvalInstanceId",
+        "impactCompleteness",
+        "expectedImpactCount",
+        "impacts",
+        "openHoldIdsAfter",
+        "sources",
+        "incompleteReasonCodes"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "impactCompleteness": {
+                "const": "complete"
+              }
+            },
+            "required": [
+              "impactCompleteness"
+            ]
+          },
+          "then": {
+            "properties": {
+              "expectedImpactCount": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 2147483647
+              },
+              "incompleteReasonCodes": {
+                "maxItems": 0
+              },
+              "sources": {
+                "properties": {
+                  "completeness": {
+                    "const": "complete"
+                  },
+                  "records": {
+                    "minItems": 1
+                  }
+                }
+              }
+            },
+            "required": [
+              "expectedImpactCount",
+              "incompleteReasonCodes",
+              "sources"
+            ]
+          },
+          "else": {
+            "properties": {
+              "incompleteReasonCodes": {
+                "minItems": 1
+              }
+            },
+            "required": [
+              "incompleteReasonCodes"
+            ]
+          }
+        }
+      ]
+    },
+    "ImpactItem": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "tableCode": {
+          "enum": [
+            "product_spec_revision",
+            "engineering_bundle_revision",
+            "sales_order",
+            "sales_order_line",
+            "production_order",
+            "work_operation",
+            "delivery",
+            "delivery_line"
+          ]
+        },
+        "objectId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "observedVersion": {
+          "oneOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 19,
+              "pattern": "^(?:[1-9][0-9]{0,17}|9223372036854775807|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6])$",
+              "description": "实际正BIGINT业务CAS的十进制字符串，不JS number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "impactKind": {
+          "enum": [
+            "new_use_blocked",
+            "pending_release",
+            "in_progress_review",
+            "historical_reference"
+          ]
+        },
+        "requiredAction": {
+          "enum": [
+            "review",
+            "hold_new_release",
+            "customer_clarification",
+            "no_rewrite_history"
+          ]
+        },
+        "dispositionReceiptId": {
+          "oneOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "tableCode",
+        "objectId",
+        "observedVersion",
+        "impactKind",
+        "requiredAction",
+        "dispositionReceiptId"
+      ]
+    },
+    "Row__customer_engineering_confirmation_application": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "tenant_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "(?:Z|[+-][0-9]{2}:[0-9]{2})$"
+        },
+        "created_by": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "case_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "confirmation_fact_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "package_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "customer_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "legal_entity_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "spec_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "target_spec_revision_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "application_kind": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "source_package_kind": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "confirmed_formal_revision_id": {
+          "oneOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "confirmed_spec_draft_revision_id": {
+          "oneOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "confirmed_bundle_revision_id": {
+          "oneOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "bundle_conversion_id": {
+          "oneOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "bundle_revision_id": {
+          "oneOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "spec_member_id": {
+          "oneOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "spec_member_role": {
+          "oneOf": [
+            {
+              "type": "string",
+              "maxLength": 16
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "spec_member_draft_revision_id": {
+          "oneOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "source_case_version": {
+          "type": "string",
+          "pattern": "^-?(?:0|[1-9][0-9]{0,18})$",
+          "description": "原PG bigint十进制文本；真实SQL类型与后续语义核64位边界，不用JS number"
+        },
+        "customer_review_digest": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "condition_result_digest": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "policy_revision_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "equivalence_schema_revision_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "equivalence_document_revision_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "equivalence_document_digest": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "receipt_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "source_fact_decision": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "command_revision_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "command_code": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "idempotency_key": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "payload_digest": {
+          "type": "string",
+          "maxLength": 64
+        }
+      },
+      "required": [
+        "id",
+        "tenant_id",
+        "created_at",
+        "created_by",
+        "case_id",
+        "confirmation_fact_id",
+        "package_id",
+        "customer_id",
+        "legal_entity_id",
+        "spec_id",
+        "target_spec_revision_id",
+        "application_kind",
+        "source_package_kind",
+        "confirmed_formal_revision_id",
+        "confirmed_spec_draft_revision_id",
+        "confirmed_bundle_revision_id",
+        "bundle_conversion_id",
+        "bundle_revision_id",
+        "spec_member_id",
+        "spec_member_role",
+        "spec_member_draft_revision_id",
+        "source_case_version",
+        "customer_review_digest",
+        "condition_result_digest",
+        "policy_revision_id",
+        "equivalence_schema_revision_id",
+        "equivalence_document_revision_id",
+        "equivalence_document_digest",
+        "receipt_id",
+        "source_fact_decision",
+        "command_revision_id",
+        "command_code",
+        "idempotency_key",
+        "payload_digest"
+      ]
+    },
+    "Equivalence": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "schemaVersion": {
+          "const": "customer.application-equivalence.1"
+        },
+        "applicationId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "caseId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "sourceCaseVersion": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 19,
+          "pattern": "^(?:[1-9][0-9]{0,17}|9223372036854775807|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6])$",
+          "description": "实际正BIGINT业务CAS的十进制字符串，不JS number"
+        },
+        "confirmationFactId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "packageId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "mapping": {
+          "$ref": "#/$defs/FormalMapping"
+        },
+        "policyRevisionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "originalProjection": {
+          "$ref": "#/$defs/Projection"
+        },
+        "targetProjection": {
+          "$ref": "#/$defs/Projection"
+        },
+        "originalCustomerReviewDigest": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "normalizedTargetReviewDigest": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "allConditionsDigest": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "conditionEvaluationIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "minItems": 0,
+          "maxItems": 500,
+          "uniqueItems": true
+        },
+        "sources": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/SourceSet"
+            },
+            {
+              "properties": {
+                "completeness": {
+                  "const": "complete"
+                },
+                "records": {
+                  "minItems": 1
+                }
+              },
+              "required": [
+                "completeness",
+                "records"
+              ]
+            }
+          ]
+        },
+        "caller": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "commandRevisionId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "commandCode": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "idempotencyKey": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "payloadDigest": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "receiptId": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "required": [
+            "commandRevisionId",
+            "commandCode",
+            "idempotencyKey",
+            "payloadDigest",
+            "receiptId"
+          ]
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "applicationId",
+        "caseId",
+        "sourceCaseVersion",
+        "confirmationFactId",
+        "packageId",
+        "mapping",
+        "policyRevisionId",
+        "originalProjection",
+        "targetProjection",
+        "originalCustomerReviewDigest",
+        "normalizedTargetReviewDigest",
+        "allConditionsDigest",
+        "conditionEvaluationIds",
+        "sources",
+        "caller"
+      ]
+    },
+    "FormalMapping": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "direct_formal"
+            },
+            "confirmedFormalRevisionId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "targetSpecRevisionId": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "required": [
+            "kind",
+            "confirmedFormalRevisionId",
+            "targetSpecRevisionId"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "conversion_equivalent"
+            },
+            "bundleConversionId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "bundleRevisionId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "specMemberId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "specMemberRole": {
+              "const": "spec"
+            },
+            "specMemberDraftRevisionId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "targetSpecRevisionId": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "required": [
+            "kind",
+            "bundleConversionId",
+            "bundleRevisionId",
+            "specMemberId",
+            "specMemberRole",
+            "specMemberDraftRevisionId",
+            "targetSpecRevisionId"
+          ]
+        }
+      ]
+    },
+    "Row__customer_engineering_hold": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "tenant_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "(?:Z|[+-][0-9]{2}:[0-9]{2})$"
+        },
+        "created_by": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "root_kind": {
+          "type": "string",
+          "maxLength": 16
+        },
+        "root_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "authority_control_id": {
+          "oneOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "case_id": {
+          "oneOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "reason_kind": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "source_verification_id": {
+          "oneOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "source_verification_kind": {
+          "oneOf": [
+            {
+              "type": "string",
+              "maxLength": 32
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "source_verification_result": {
+          "oneOf": [
+            {
+              "type": "string",
+              "maxLength": 16
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "open_action": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "opened_resolution_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "opened_at": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "(?:Z|[+-][0-9]{2}:[0-9]{2})$"
+        },
+        "closed_resolution_id": {
+          "oneOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "close_action": {
+          "oneOf": [
+            {
+              "type": "string",
+              "maxLength": 32
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "closed_at": {
+          "oneOf": [
+            {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "(?:Z|[+-][0-9]{2}:[0-9]{2})$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "disposition": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "source_decision": {
+          "oneOf": [
+            {
+              "type": "string",
+              "maxLength": 32
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "tenant_id",
+        "created_at",
+        "created_by",
+        "root_kind",
+        "root_id",
+        "authority_control_id",
+        "case_id",
+        "reason_kind",
+        "source_verification_id",
+        "source_verification_kind",
+        "source_verification_result",
+        "open_action",
+        "opened_resolution_id",
+        "opened_at",
+        "closed_resolution_id",
+        "close_action",
+        "closed_at",
+        "disposition",
+        "source_decision"
+      ]
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:mrpmes:u21:customer-confirmation306:customerConfirmation.case.get.response.schema.json"
+}

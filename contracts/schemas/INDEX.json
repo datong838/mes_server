@@ -1,7 +1,7 @@
 {
  "schema_version": "1",
  "generated_by": "scripts/export-contracts.py",
- "generated_at": "2026-11-25T15:05:51+08:00",
+ "generated_at": "2026-11-29T11:20:19+08:00",
  "note": "由冻结 schema 机械生成，只读不改；端按版本消费，云产出",
  "count": 594,
  "files": 1181,
@@ -403,7 +403,7 @@
    "request": "schemas/customerAuthority.revision.get.request.schema.json",
    "request_sha256": "88c91d6545d12340ffd872992a118b7bb7985bb959ac289a974ca49f523c8de5",
    "response": "schemas/customerAuthority.revision.get.response.schema.json",
-   "response_sha256": "1bb5a18145a10ba51730a242349ae4a4a4c90d39165c78ee8d6c631552b7fe7b"
+   "response_sha256": "2989b60f3cef3de5feb7424ec29ed16fe86cfc0d48785fd512c9b8e62ab73553"
   },
   {
    "api_id": "customerAuthority.verifyClaim",
@@ -431,7 +431,7 @@
    "request": "schemas/customerConfirmation.case.get.request.schema.json",
    "request_sha256": "c5cf7f7bcd3f8a444462413b4b5d9fd6d170b6486adbef2c2795a7e0f4bd54ee",
    "response": "schemas/customerConfirmation.case.get.response.schema.json",
-   "response_sha256": "31c3f50076ab9f1bdb33852f5659eafe0d54a26743675e0620ea8f14356d2568"
+   "response_sha256": "531d7a5ce901ba8680a689376f950aa6472d93c0c0c4863fa44af822afd252a1"
   },
   {
    "api_id": "customerConfirmation.changeCaseAvailability",
@@ -473,7 +473,7 @@
    "request": "schemas/customerConfirmation.package.get.request.schema.json",
    "request_sha256": "9a546983d7f690f8d11f832bbc9c2f530e034a6fb0f0f6bca5dde86a8c73e3ee",
    "response": "schemas/customerConfirmation.package.get.response.schema.json",
-   "response_sha256": "b6a3a3f111ab4976e444740be0ebc837d6a8b8fa972df5d2649a7d9144b20bf2"
+   "response_sha256": "3226a0a2db44100051be80c4c22e1fefba98c5eb8cf3259d713f8319d9c44fb7"
   },
   {
    "api_id": "customerConfirmation.recordResponse",
@@ -1225,7 +1225,7 @@
   {
    "api_id": "formula.createDraft",
    "request": "schemas/formula.createDraft.request.schema.json",
-   "request_sha256": "1d57f4be3d02d55de129f0cca34f3a84bbc42d234b7333b16d7903c79bcb6e0e",
+   "request_sha256": "6d8ab50c9e2802df055fd826d9372096bc60b64474f11f4983ee1d021e985f16",
    "response": "schemas/formula.createDraft.response.schema.json",
    "response_sha256": "d707480804608205815acec6c4d16ae78ed9cf9852811d83b62b5b3580eee400"
   },
@@ -1241,7 +1241,7 @@
    "request": "schemas/formula.program.get.request.schema.json",
    "request_sha256": "7f59edd2fb10e3c01392895a98c90cc89ce4b52a75c549cc6474f3915da01476",
    "response": "schemas/formula.program.get.response.schema.json",
-   "response_sha256": "8829f8872ec56e3aac988e69e0eb09a29baba05acac7e7dbc1f7112a2405b60b"
+   "response_sha256": "1d7ff31afb6e729e4e16bc0f6593c82930744571ad4eb451c5bdb9d4c587449e"
   },
   {
    "api_id": "formula.publishApproved",
@@ -1267,7 +1267,7 @@
   {
    "api_id": "formula.reviseDraft",
    "request": "schemas/formula.reviseDraft.request.schema.json",
-   "request_sha256": "45cead18a01ea63ea0c3d5056d1a1d25bd3af6aef60220ecdb9aed0f11cda20d",
+   "request_sha256": "67a6dd8dd34a81c1b98dc3241b8d4e5d0f1bdab27f833e7bbda7a2df68811072",
    "response": "schemas/formula.reviseDraft.response.schema.json",
    "response_sha256": "779bd936d1bfa176cfec43e86f8faa7ff5dec5cb3d1bee4e6ec3c6f6aa6f1434"
   },
@@ -1276,7 +1276,7 @@
    "request": "schemas/formula.revision.get.request.schema.json",
    "request_sha256": "1a94548b965d584c07a719d5ef9cafd7162ce843eface405324a06c7e0637c5c",
    "response": "schemas/formula.revision.get.response.schema.json",
-   "response_sha256": "c65a386837902ad176326620051ec1c4b2421f1adef318883fc6f6c41c9dde6c"
+   "response_sha256": "5edf7d8017804e796a35f8aeafde6157d1c80dd9ea20db1e998af1ad0e60c56f"
   },
   {
    "api_id": "formula.simulateDraft",
@@ -1421,14 +1421,14 @@
   {
    "api_id": "import.commitValidated",
    "request": "schemas/import.commitValidated.request.schema.json",
-   "request_sha256": "7d54dd2937ae8bb0eec8d6230fce6b5b835d2c56b0619bbec50c3f4fecf47748",
+   "request_sha256": "d78cca42e548b4159ed732b59642f501e5a488ed126c572197121d9058bdb08d",
    "response": "schemas/import.commitValidated.response.schema.json",
    "response_sha256": "6590fe763b21700868f3ca43fe41ee3e7fde318dc600b1e6fee2a03357dd71fb"
   },
   {
    "api_id": "import.preview",
    "request": "schemas/import.preview.request.schema.json",
-   "request_sha256": "5e5b32fee17ac8c443e2aaea89f1ee7523165f3d6cdd918e13527791778e68f3",
+   "request_sha256": "365421b8dbaea87444843705c95f9fc0b3df9d1ce08537085d0bb01d370ef574",
    "response": "schemas/import.preview.response.schema.json",
    "response_sha256": "f79aec3df19bd0a5138d80b982a699db550d1c4721fa59b9364e0f7999d3b34e"
   },
@@ -1554,7 +1554,7 @@
   {
    "api_id": "inspection.submitResult",
    "request": "schemas/inspection.submitResult.request.schema.json",
-   "request_sha256": "94b2668360098e5b0454b2f0b9311604456940b5fdadb6d8f2f7757267706c77",
+   "request_sha256": "ea0ae11856e0e2813fc46b7b56424e4ba8a42e23d9a12cd43af1fd1a1af8a113",
    "response": "schemas/inspection.submitResult.response.schema.json",
    "response_sha256": "4a4f7b5b191af5d2f680a3b6b38231ee89a19b7087bc62f1ccb4704dc5179fb5"
   },
@@ -1570,7 +1570,7 @@
    "request": "schemas/inventory.approveCount.request.schema.json",
    "request_sha256": "3ddff32b12d3ca3fd0ca13c5bf9dea799d63cfd890138dee592b8ca770c543d1",
    "response": "schemas/inventory.approveCount.response.schema.json",
-   "response_sha256": "ea1206a037576344a8b817eaaf6f1396efa6b715881412c6571e4b8dba953f60"
+   "response_sha256": "080006a2cfe53f1129094034b783c788f3cb7ac49e6d512232d3eed9f9bea9fc"
   },
   {
    "api_id": "inventory.count.createDraft",
@@ -1605,14 +1605,14 @@
    "request": "schemas/inventory.openCount.request.schema.json",
    "request_sha256": "4fc7a4e80cddfff7a8cc98b936257931a5de336e2dd5cc4aaedd9eebafccc1cd",
    "response": "schemas/inventory.openCount.response.schema.json",
-   "response_sha256": "8a898b2dd6578b5c9bb8b0e3a20ce634482a6d3b19a339927b2650edd22bbccc"
+   "response_sha256": "d9f8bdc3828d90e41a5d21c29efc3f5aadd15d75ac77a14fd2c4edb83ef306ff"
   },
   {
    "api_id": "inventory.postCountAdjustment",
    "request": "schemas/inventory.postCountAdjustment.request.schema.json",
-   "request_sha256": "7f56dc43ec928def41acf9e1ccca90a068c170665878dee073c00415027234aa",
+   "request_sha256": "ca8ac526997770e412b834fb9453c53458049a0e480f632853ebc127bf1b55e0",
    "response": "schemas/inventory.postCountAdjustment.response.schema.json",
-   "response_sha256": "32157bfe9d8cc96d1fa667075f5303a11c789e3dd908bfc07768ecc7874cfa8d"
+   "response_sha256": "ca8ac526997770e412b834fb9453c53458049a0e480f632853ebc127bf1b55e0"
   },
   {
    "api_id": "inventory.reconcileDimensionAvailability",
@@ -1624,30 +1624,30 @@
   {
    "api_id": "inventory.recordDiscoveredCountLine",
    "request": "schemas/inventory.recordDiscoveredCountLine.request.schema.json",
-   "request_sha256": "004dd30a5009dc37c50f1be46b6fb5173d41d3086f5181893327c0a4982b9c16",
+   "request_sha256": "124e38f88577e452652fc53a84f38201f85a29893ade2cb65ae7d37d0f094b52",
    "response": "schemas/inventory.recordDiscoveredCountLine.response.schema.json",
-   "response_sha256": "a67cb4c886e7fb9b66790796eb403263a488d15e29812eb54247beada2f0edb7"
+   "response_sha256": "124e38f88577e452652fc53a84f38201f85a29893ade2cb65ae7d37d0f094b52"
   },
   {
    "api_id": "inventory.recordPhysicalCount",
    "request": "schemas/inventory.recordPhysicalCount.request.schema.json",
-   "request_sha256": "3fc1f5363d685fbcb6440d7d27aef937fa5b04566ad9259d6b4fde3052846cdc",
+   "request_sha256": "a77d0ed783f9a10cc7af24bbb682ec4cbcfaedbd6cfcfaa6ff60268675adc1b3",
    "response": "schemas/inventory.recordPhysicalCount.response.schema.json",
-   "response_sha256": "e210e9de8f2bad252eec02594df869a6989442cfa3b784522ba3f21360e2f965"
+   "response_sha256": "a77d0ed783f9a10cc7af24bbb682ec4cbcfaedbd6cfcfaa6ff60268675adc1b3"
   },
   {
    "api_id": "inventory.recordRecount",
    "request": "schemas/inventory.recordRecount.request.schema.json",
-   "request_sha256": "e69068c9906f452078ef13216db25115dd679d5716c6692ae5ed973a59a7604f",
+   "request_sha256": "8981f946a8a4ac2220584b1e79347909af424c7592b92228376dcf9d96e7d266",
    "response": "schemas/inventory.recordRecount.response.schema.json",
-   "response_sha256": "ac3dbb2901c1aaeea486b8e01ab709a7401a9ea3f5fb519af6b4bb543f488008"
+   "response_sha256": "8981f946a8a4ac2220584b1e79347909af424c7592b92228376dcf9d96e7d266"
   },
   {
    "api_id": "inventory.releaseDimensionReservation",
    "request": "schemas/inventory.releaseDimensionReservation.request.schema.json",
    "request_sha256": "cf7a571f635026559fb2fbd6dbc43857250d05d6672c2b1fe11a059c68386fd5",
    "response": "schemas/inventory.releaseDimensionReservation.response.schema.json",
-   "response_sha256": "cdfe108d2281d527d61f98266d3b393466df57842eedaa0999ef9fd9e48156c1"
+   "response_sha256": "0aee342fe1f9c847040a31ca59297b49171f75ddef60c14ca9c7e8e39582003e"
   },
   {
    "api_id": "inventory.reserveDimensions",
@@ -2544,14 +2544,14 @@
   {
    "api_id": "production.report.createDraft",
    "request": "schemas/production.report.createDraft.request.schema.json",
-   "request_sha256": "e8fb17950d39c86005ca602d291bafe6f76794fefd438ff4473f5e2fdd7a5899",
+   "request_sha256": "d41b8bfcf96a9a81484f4eb5845f49aed5eb19bfa4f11149442bc5556d04c1fa",
    "response": "schemas/production.report.createDraft.response.schema.json",
    "response_sha256": "7348bb01722b3016bb860ead06521e55b44046ba19e237f93ceb5de1dc76be9c"
   },
   {
    "api_id": "production.report.reviseDraft",
    "request": "schemas/production.report.reviseDraft.request.schema.json",
-   "request_sha256": "b552d5a98d72a08017418ad77772e93cda29fc95615de33638a418c4f094881f",
+   "request_sha256": "3c7f4bda7d923d8b675089e7c71389e8ad9c1e80696b2c64e0e44a357fbf3ccd",
    "response": "schemas/production.report.reviseDraft.response.schema.json",
    "response_sha256": "c2eac76e79c3aeeb8bc13b5e23abee4907502c69deeab1ce75a2b06ef2e6b678"
   },
@@ -2679,7 +2679,7 @@
    "request": "schemas/quality.consumerSelection.get.request.schema.json",
    "request_sha256": "c2f4d3deae3ded7ca093d32668877717318d0741e59260f212c41e74f7c9934e",
    "response": "schemas/quality.consumerSelection.get.response.schema.json",
-   "response_sha256": "c29ce4257e06d13a6d0e40110440d709b26dcf97968b7d4a52759dee51e448a6"
+   "response_sha256": "d8da3729ed4fd64abeec4b6124d3c1c8638823473e5be808b3bda5e677032e4e"
   },
   {
    "api_id": "quality.exemptionBasis.createDraft",
@@ -2801,21 +2801,21 @@
   {
    "api_id": "quality.plan.createDraft",
    "request": "schemas/quality.plan.createDraft.request.schema.json",
-   "request_sha256": "713d5f2592a086fd0a089885cef1723f47563442065bf517d387acd5329284a1",
+   "request_sha256": "8b2b9f02f851878083040aaa1c0c1726b8a721bc1b742c113eb3487efa093725",
    "response": "schemas/quality.plan.createDraft.response.schema.json",
    "response_sha256": "8ffa2bf56bc69672c10191cb1cc2624412c5cb215daa05c9ac3d1c1047ac1989"
   },
   {
    "api_id": "quality.plan.reviseDraft",
    "request": "schemas/quality.plan.reviseDraft.request.schema.json",
-   "request_sha256": "1c9b1fcbf001807a94ce1ea98fbc8e122b5c802a2d06c80a338f2265f7d395b5",
+   "request_sha256": "46db693b9bca1e931bbf56dff8f7b831284dd18752cac79a47bb1fa962ba5215",
    "response": "schemas/quality.plan.reviseDraft.response.schema.json",
    "response_sha256": "84003f73cdd6485fce9733da26db6bbe7f7ceb0236b091c4ebe2fbece6b1b0ee"
   },
   {
    "api_id": "quality.prepareConsumerSelection",
    "request": "schemas/quality.prepareConsumerSelection.request.schema.json",
-   "request_sha256": "f5b3cff2ec5d32d6393231d19927cc094de251266720b122aa266da4f2ae08fd",
+   "request_sha256": "30829f4f9bb0c08e402aad5148962f01b5d1a8594dc62e1b427f96c2f3da4f22",
    "response": "schemas/quality.prepareConsumerSelection.response.schema.json",
    "response_sha256": "9291949280aa888b10aca27897743d04050a38e24794a75ae42fee998c9808ab"
   },
@@ -3700,7 +3700,7 @@
    "request": "schemas/rulePolicy.draft.get.request.schema.json",
    "request_sha256": "d32f5e4f871ef380142f408661691ea9313ba8af54eea03b02cabc781b9a6e11",
    "response": "schemas/rulePolicy.draft.get.response.schema.json",
-   "response_sha256": "486e0be16f0d5d06004fc1a0d3c461239d0d3f78134a5e063c6e63f2330c4a15"
+   "response_sha256": "c40aecd4fc08ed9c23b5d979585ed5ff352505d16dfd906db3679b16ed945cab"
   },
   {
    "api_id": "schedule.captureActionState",

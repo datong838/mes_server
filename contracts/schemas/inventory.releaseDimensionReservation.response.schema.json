@@ -1,1 +1,658 @@
-{"$schema": "https://json-schema.org/draft/2020-12/schema", "$id": "urn:mrpmes:u21:inventory.releaseDimensionReservation:response:versions", "oneOf": [{"type": "object", "additionalProperties": false, "properties": {"status": {"const": "completed"}, "receipt": {"type": "object", "additionalProperties": false, "properties": {"receiptId": {"type": "string", "format": "uuid", "description": "全时间稳定命令回执ID"}, "commandCode": {"const": "inventory.releaseDimensionReservation"}, "idempotencyKey": {"type": "string", "minLength": 1, "maxLength": 2000, "description": "原始命令键"}, "resultKind": {"const": "dimension_inventory"}, "completedAt": {"type": "string", "format": "date-time", "pattern": "(?:Z|[+-][0-9]{2}:[0-9]{2})$", "description": "服务端完成时间"}, "replayed": {"type": "boolean"}, "affectedObjects": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"oneOf": [{"type": "object", "additionalProperties": false, "properties": {"objectType": {"const": "inventory_reservation"}, "id": {"type": "string", "format": "uuid"}, "version": {"type": "string", "minLength": 1, "maxLength": 19, "pattern": "^(?:[1-9][0-9]{0,17}|9223372036854775807|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6])$", "description": "实际正BIGINT业务CAS的十进制字符串，不JS number"}}, "required": ["objectType", "id", "version"]}, {"type": "object", "additionalProperties": false, "properties": {"objectType": {"const": "inventory_dimension_reservation"}, "id": {"type": "string", "format": "uuid"}, "version": {"type": "string", "minLength": 1, "maxLength": 19, "pattern": "^(?:[1-9][0-9]{0,17}|9223372036854775807|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6])$", "description": "实际正BIGINT业务CAS的十进制字符串，不JS number"}}, "required": ["objectType", "id", "version"]}, {"type": "object", "additionalProperties": false, "properties": {"objectType": {"const": "inventory_dimension_availability_state"}, "id": {"type": "string", "format": "uuid"}, "version": {"type": "string", "minLength": 1, "maxLength": 19, "pattern": "^(?:[1-9][0-9]{0,17}|9223372036854775807|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6])$", "description": "实际正BIGINT业务CAS的十进制字符串，不JS number"}}, "required": ["objectType", "id", "version"]}]}, "description": "已有真实CAS对象一次推进，出生身份/版在result；request依赖去重/前后数学由服务核", "allOf": [{"contains": {"type": "object", "additionalProperties": false, "properties": {"objectType": {"const": "inventory_reservation"}, "id": {"type": "string", "format": "uuid"}, "version": {"type": "string", "minLength": 1, "maxLength": 19, "pattern": "^(?:[1-9][0-9]{0,17}|9223372036854775807|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6])$", "description": "实际正BIGINT业务CAS的十进制字符串，不JS number"}}, "required": ["objectType", "id", "version"]}, "minContains": 1, "maxContains": 1}, {"contains": {"type": "object", "additionalProperties": false, "properties": {"objectType": {"const": "inventory_dimension_reservation"}, "id": {"type": "string", "format": "uuid"}, "version": {"type": "string", "minLength": 1, "maxLength": 19, "pattern": "^(?:[1-9][0-9]{0,17}|9223372036854775807|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6])$", "description": "实际正BIGINT业务CAS的十进制字符串，不JS number"}}, "required": ["objectType", "id", "version"]}, "minContains": 1, "maxContains": 1}, {"contains": {"type": "object", "additionalProperties": false, "properties": {"objectType": {"const": "inventory_dimension_availability_state"}, "id": {"type": "string", "format": "uuid"}, "version": {"type": "string", "minLength": 1, "maxLength": 19, "pattern": "^(?:[1-9][0-9]{0,17}|9223372036854775807|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6])$", "description": "实际正BIGINT业务CAS的十进制字符串，不JS number"}}, "required": ["objectType", "id", "version"]}, "minContains": 1, "maxContains": 1}]}}, "required": ["receiptId", "commandCode", "idempotencyKey", "resultKind", "completedAt", "replayed", "affectedObjects"]}, "result": {"type": "object", "additionalProperties": false, "properties": {"parentReservationId": {"type": "string", "format": "uuid"}, "parentReservationVersion": {"type": "string", "minLength": 1, "maxLength": 19, "pattern": "^(?:[1-9][0-9]{0,17}|9223372036854775807|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6])$", "description": "实际正BIGINT业务CAS的十进制字符串，不JS number"}, "reservation": {"type": "object", "additionalProperties": false, "properties": {"id": {"type": "string", "format": "uuid"}, "version": {"type": "string", "minLength": 1, "maxLength": 19, "pattern": "^(?:[1-9][0-9]{0,17}|9223372036854775807|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6])$", "description": "实际正BIGINT业务CAS的十进制字符串，不JS number"}, "parentReservationId": {"type": "string", "format": "uuid"}, "parentBalanceId": {"type": "string", "format": "uuid"}, "dimensionBalanceId": {"type": "string", "format": "uuid"}, "dimensionGroupId": {"type": "string", "format": "uuid"}, "uomId": {"type": "string", "format": "uuid"}, "initialPieceCount": {"type": "string", "minLength": 1, "maxLength": 19, "pattern": "^(?:[1-9][0-9]{0,17}|9223372036854775807|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6])$", "description": "实际正BIGINT业务CAS的十进制字符串，不JS number"}, "fulfilledPieceCount": {"anyOf": [{"const": "0"}, {"type": "string", "minLength": 1, "maxLength": 19, "pattern": "^(?:[1-9][0-9]{0,17}|9223372036854775807|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6])$", "description": "实际正BIGINT业务CAS的十进制字符串，不JS number"}]}, "releasedPieceCount": {"anyOf": [{"const": "0"}, {"type": "string", "minLength": 1, "maxLength": 19, "pattern": "^(?:[1-9][0-9]{0,17}|9223372036854775807|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6])$", "description": "实际正BIGINT业务CAS的十进制字符串，不JS number"}]}, "initialNativeQty": {"type": "string", "pattern": "^(?:0|[1-9][0-9]{0,13})(?:\\.[0-9]{1,6})?$", "not": {"pattern": "^0(?:\\.0+)?$"}}, "fulfilledNativeQty": {"type": "string", "pattern": "^(?:0|[1-9][0-9]{0,13})(?:\\.[0-9]{1,6})?$"}, "releasedNativeQty": {"type": "string", "pattern": "^(?:0|[1-9][0-9]{0,13})(?:\\.[0-9]{1,6})?$"}, "remainingPieceCount": {"anyOf": [{"const": "0"}, {"type": "string", "minLength": 1, "maxLength": 19, "pattern": "^(?:[1-9][0-9]{0,17}|9223372036854775807|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6])$", "description": "实际正BIGINT业务CAS的十进制字符串，不JS number"}]}, "remainingNativeQty": {"type": "string", "pattern": "^(?:0|[1-9][0-9]{0,13})(?:\\.[0-9]{1,6})?$"}, "status": {"enum": ["active", "fulfilled", "released"]}, "lastResolutionId": {"type": "string", "format": "uuid"}, "restoredFromResolutionId": {"anyOf": [{"type": "string", "format": "uuid"}, {"type": "null"}]}}, "required": ["id", "version", "parentReservationId", "parentBalanceId", "dimensionBalanceId", "dimensionGroupId", "uomId", "initialPieceCount", "fulfilledPieceCount", "releasedPieceCount", "initialNativeQty", "fulfilledNativeQty", "releasedNativeQty", "remainingPieceCount", "remainingNativeQty", "status", "lastResolutionId", "restoredFromResolutionId"]}, "availability": {"type": "object", "additionalProperties": false, "properties": {"id": {"type": "string", "format": "uuid"}, "version": {"type": "string", "minLength": 1, "maxLength": 19, "pattern": "^(?:[1-9][0-9]{0,17}|9223372036854775807|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6])$", "description": "实际正BIGINT业务CAS的十进制字符串，不JS number"}, "parentBalanceId": {"type": "string", "format": "uuid"}, "dimensionBalanceId": {"type": "string", "format": "uuid"}, "sourceSetDigest": {"type": "string", "pattern": "^[0-9a-f]{64}$"}, "lastResolutionId": {"type": "string", "format": "uuid"}, "completeness": {"const": "complete"}, "reservedPieceCount": {"anyOf": [{"const": "0"}, {"type": "string", "minLength": 1, "maxLength": 19, "pattern": "^(?:[1-9][0-9]{0,17}|9223372036854775807|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6])$", "description": "实际正BIGINT业务CAS的十进制字符串，不JS number"}]}}, "required": ["id", "version", "parentBalanceId", "dimensionBalanceId", "sourceSetDigest", "lastResolutionId", "completeness", "reservedPieceCount"]}}, "required": ["parentReservationId", "parentReservationVersion", "reservation", "availability"]}, "schemaVersion": {"const": "u21-dimension-inventory.1"}}, "required": ["status", "receipt", "result", "schemaVersion"], "$schema": "https://json-schema.org/draft/2020-12/schema", "$id": "urn:mrpmes:u21:inventory.releaseDimensionReservation:response:dimension1", "title": "inventory.releaseDimensionReservation 群组 response", "description": "168群组双维/真实双CAS候选合同；完整源与库存控制由领域事务核，非运行许可"}, {"type": "object", "additionalProperties": false, "properties": {"status": {"const": "completed"}, "receipt": {"type": "object", "additionalProperties": false, "properties": {"receiptId": {"type": "string", "format": "uuid", "description": "全时间稳定命令回执ID"}, "commandCode": {"const": "inventory.releaseDimensionReservation"}, "idempotencyKey": {"type": "string", "minLength": 1, "maxLength": 2000, "description": "原始命令键"}, "resultKind": {"const": "dimension_inventory"}, "completedAt": {"type": "string", "format": "date-time", "pattern": "(?:Z|[+-][0-9]{2}:[0-9]{2})$", "description": "服务端完成时间"}, "replayed": {"type": "boolean"}, "affectedObjects": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"oneOf": [{"type": "object", "additionalProperties": false, "properties": {"objectType": {"const": "inventory_reservation"}, "id": {"type": "string", "format": "uuid"}, "version": {"type": "string", "minLength": 1, "maxLength": 19, "pattern": "^(?:[1-9][0-9]{0,17}|9223372036854775807|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6])$", "description": "实际正BIGINT业务CAS的十进制字符串，不JS number"}}, "required": ["objectType", "id", "version"]}, {"type": "object", "additionalProperties": false, "properties": {"objectType": {"const": "inventory_dimension_reservation"}, "id": {"type": "string", "format": "uuid"}, "version": {"type": "string", "minLength": 1, "maxLength": 19, "pattern": "^(?:[1-9][0-9]{0,17}|9223372036854775807|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6])$", "description": "实际正BIGINT业务CAS的十进制字符串，不JS number"}}, "required": ["objectType", "id", "version"]}, {"type": "object", "additionalProperties": false, "properties": {"objectType": {"const": "inventory_dimension_availability_state"}, "id": {"type": "string", "format": "uuid"}, "version": {"type": "string", "minLength": 1, "maxLength": 19, "pattern": "^(?:[1-9][0-9]{0,17}|9223372036854775807|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6])$", "description": "实际正BIGINT业务CAS的十进制字符串，不JS number"}}, "required": ["objectType", "id", "version"]}]}, "description": "已有真实CAS对象一次推进，出生身份/版在result；request依赖去重/前后数学由服务核", "allOf": [{"contains": {"type": "object", "additionalProperties": false, "properties": {"objectType": {"const": "inventory_reservation"}, "id": {"type": "string", "format": "uuid"}, "version": {"type": "string", "minLength": 1, "maxLength": 19, "pattern": "^(?:[1-9][0-9]{0,17}|9223372036854775807|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6])$", "description": "实际正BIGINT业务CAS的十进制字符串，不JS number"}}, "required": ["objectType", "id", "version"]}, "minContains": 1, "maxContains": 1}, {"contains": {"type": "object", "additionalProperties": false, "properties": {"objectType": {"const": "inventory_dimension_reservation"}, "id": {"type": "string", "format": "uuid"}, "version": {"type": "string", "minLength": 1, "maxLength": 19, "pattern": "^(?:[1-9][0-9]{0,17}|9223372036854775807|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6])$", "description": "实际正BIGINT业务CAS的十进制字符串，不JS number"}}, "required": ["objectType", "id", "version"]}, "minContains": 1, "maxContains": 1}, {"contains": {"type": "object", "additionalProperties": false, "properties": {"objectType": {"const": "inventory_dimension_availability_state"}, "id": {"type": "string", "format": "uuid"}, "version": {"type": "string", "minLength": 1, "maxLength": 19, "pattern": "^(?:[1-9][0-9]{0,17}|9223372036854775807|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6])$", "description": "实际正BIGINT业务CAS的十进制字符串，不JS number"}}, "required": ["objectType", "id", "version"]}, "minContains": 1, "maxContains": 1}]}}, "required": ["receiptId", "commandCode", "idempotencyKey", "resultKind", "completedAt", "replayed", "affectedObjects"]}, "result": {"type": "object", "additionalProperties": false, "properties": {"parentReservationId": {"type": "string", "format": "uuid"}, "parentReservationVersion": {"type": "string", "minLength": 1, "maxLength": 19, "pattern": "^(?:[1-9][0-9]{0,17}|9223372036854775807|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6])$", "description": "实际正BIGINT业务CAS的十进制字符串，不JS number"}, "reservation": {"type": "object", "additionalProperties": false, "properties": {"id": {"type": "string", "format": "uuid"}, "version": {"type": "string", "minLength": 1, "maxLength": 19, "pattern": "^(?:[1-9][0-9]{0,17}|9223372036854775807|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:mrpmes:u21:inventory.releaseDimensionReservation:event:versions",
+  "oneOf": [
+    {
+      "type": "object",
+      "properties": {
+        "eventId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "eventType": {
+          "const": "inventory.releaseDimensionReservation.completed"
+        },
+        "schemaVersion": {
+          "const": "u21-dimension-inventory.1"
+        },
+        "receiptId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "sequence": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "occurredAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "result": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "parentReservationId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "parentReservationVersion": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 19,
+              "pattern": "^(?:[1-9][0-9]{0,17}|9223372036854775807|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6])$",
+              "description": "实际正BIGINT业务CAS的十进制字符串，不JS number"
+            },
+            "reservation": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "version": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 19,
+                  "pattern": "^(?:[1-9][0-9]{0,17}|9223372036854775807|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6])$",
+                  "description": "实际正BIGINT业务CAS的十进制字符串，不JS number"
+                },
+                "parentReservationId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "parentBalanceId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "dimensionBalanceId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "dimensionGroupId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "uomId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "initialPieceCount": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 19,
+                  "pattern": "^(?:[1-9][0-9]{0,17}|9223372036854775807|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6])$",
+                  "description": "实际正BIGINT业务CAS的十进制字符串，不JS number"
+                },
+                "fulfilledPieceCount": {
+                  "anyOf": [
+                    {
+                      "const": "0"
+                    },
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 19,
+                      "pattern": "^(?:[1-9][0-9]{0,17}|9223372036854775807|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6])$",
+                      "description": "实际正BIGINT业务CAS的十进制字符串，不JS number"
+                    }
+                  ]
+                },
+                "releasedPieceCount": {
+                  "anyOf": [
+                    {
+                      "const": "0"
+                    },
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 19,
+                      "pattern": "^(?:[1-9][0-9]{0,17}|9223372036854775807|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6])$",
+                      "description": "实际正BIGINT业务CAS的十进制字符串，不JS number"
+                    }
+                  ]
+                },
+                "initialNativeQty": {
+                  "type": "string",
+                  "pattern": "^(?:0|[1-9][0-9]{0,13})(?:\\.[0-9]{1,6})?$",
+                  "not": {
+                    "pattern": "^0(?:\\.0+)?$"
+                  }
+                },
+                "fulfilledNativeQty": {
+                  "type": "string",
+                  "pattern": "^(?:0|[1-9][0-9]{0,13})(?:\\.[0-9]{1,6})?$"
+                },
+                "releasedNativeQty": {
+                  "type": "string",
+                  "pattern": "^(?:0|[1-9][0-9]{0,13})(?:\\.[0-9]{1,6})?$"
+                },
+                "remainingPieceCount": {
+                  "anyOf": [
+                    {
+                      "const": "0"
+                    },
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 19,
+                      "pattern": "^(?:[1-9][0-9]{0,17}|9223372036854775807|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6])$",
+                      "description": "实际正BIGINT业务CAS的十进制字符串，不JS number"
+                    }
+                  ]
+                },
+                "remainingNativeQty": {
+                  "type": "string",
+                  "pattern": "^(?:0|[1-9][0-9]{0,13})(?:\\.[0-9]{1,6})?$"
+                },
+                "status": {
+                  "enum": [
+                    "active",
+                    "fulfilled",
+                    "released"
+                  ]
+                },
+                "lastResolutionId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "restoredFromResolutionId": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "version",
+                "parentReservationId",
+                "parentBalanceId",
+                "dimensionBalanceId",
+                "dimensionGroupId",
+                "uomId",
+                "initialPieceCount",
+                "fulfilledPieceCount",
+                "releasedPieceCount",
+                "initialNativeQty",
+                "fulfilledNativeQty",
+                "releasedNativeQty",
+                "remainingPieceCount",
+                "remainingNativeQty",
+                "status",
+                "lastResolutionId",
+                "restoredFromResolutionId"
+              ]
+            },
+            "availability": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "version": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 19,
+                  "pattern": "^(?:[1-9][0-9]{0,17}|9223372036854775807|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6])$",
+                  "description": "实际正BIGINT业务CAS的十进制字符串，不JS number"
+                },
+                "parentBalanceId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "dimensionBalanceId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "sourceSetDigest": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                },
+                "lastResolutionId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "completeness": {
+                  "const": "complete"
+                },
+                "reservedPieceCount": {
+                  "anyOf": [
+                    {
+                      "const": "0"
+                    },
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 19,
+                      "pattern": "^(?:[1-9][0-9]{0,17}|9223372036854775807|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6])$",
+                      "description": "实际正BIGINT业务CAS的十进制字符串，不JS number"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "version",
+                "parentBalanceId",
+                "dimensionBalanceId",
+                "sourceSetDigest",
+                "lastResolutionId",
+                "completeness",
+                "reservedPieceCount"
+              ]
+            }
+          },
+          "required": [
+            "parentReservationId",
+            "parentReservationVersion",
+            "reservation",
+            "availability"
+          ]
+        }
+      },
+      "required": [
+        "eventId",
+        "eventType",
+        "schemaVersion",
+        "receiptId",
+        "sequence",
+        "occurredAt",
+        "result"
+      ],
+      "additionalProperties": false,
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "title": "inventory.releaseDimensionReservation 群组 event",
+      "$id": "urn:mrpmes:u21:inventory.releaseDimensionReservation:event:dimension1",
+      "description": "168群组双维/真实双CAS候选合同；完整源与库存控制由领域事务核，非运行许可"
+    },
+    {
+      "type": "object",
+      "properties": {
+        "eventId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "eventType": {
+          "const": "inventory.releaseDimensionReservation.completed"
+        },
+        "schemaVersion": {
+          "const": "u21-dimension-inventory.2"
+        },
+        "receiptId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "sequence": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "occurredAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "result": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "parentReservationId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "parentReservationVersion": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 19,
+              "pattern": "^(?:[1-9][0-9]{0,17}|9223372036854775807|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6])$",
+              "description": "实际正BIGINT业务CAS的十进制字符串，不JS number"
+            },
+            "reservation": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "version": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 19,
+                  "pattern": "^(?:[1-9][0-9]{0,17}|9223372036854775807|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6])$",
+                  "description": "实际正BIGINT业务CAS的十进制字符串，不JS number"
+                },
+                "parentReservationId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "parentBalanceId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "dimensionBalanceId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "dimensionGroupId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "uomId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "initialPieceCount": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 19,
+                  "pattern": "^(?:[1-9][0-9]{0,17}|9223372036854775807|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6])$",
+                  "description": "实际正BIGINT业务CAS的十进制字符串，不JS number"
+                },
+                "fulfilledPieceCount": {
+                  "anyOf": [
+                    {
+                      "const": "0"
+                    },
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 19,
+                      "pattern": "^(?:[1-9][0-9]{0,17}|9223372036854775807|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6])$",
+                      "description": "实际正BIGINT业务CAS的十进制字符串，不JS number"
+                    }
+                  ]
+                },
+                "releasedPieceCount": {
+                  "anyOf": [
+                    {
+                      "const": "0"
+                    },
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 19,
+                      "pattern": "^(?:[1-9][0-9]{0,17}|9223372036854775807|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6])$",
+                      "description": "实际正BIGINT业务CAS的十进制字符串，不JS number"
+                    }
+                  ]
+                },
+                "initialNativeQty": {
+                  "type": "string",
+                  "pattern": "^(?:0|[1-9][0-9]{0,13})(?:\\.[0-9]{1,6})?$",
+                  "not": {
+                    "pattern": "^0(?:\\.0+)?$"
+                  }
+                },
+                "fulfilledNativeQty": {
+                  "type": "string",
+                  "pattern": "^(?:0|[1-9][0-9]{0,13})(?:\\.[0-9]{1,6})?$"
+                },
+                "releasedNativeQty": {
+                  "type": "string",
+                  "pattern": "^(?:0|[1-9][0-9]{0,13})(?:\\.[0-9]{1,6})?$"
+                },
+                "remainingPieceCount": {
+                  "anyOf": [
+                    {
+                      "const": "0"
+                    },
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 19,
+                      "pattern": "^(?:[1-9][0-9]{0,17}|9223372036854775807|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6])$",
+                      "description": "实际正BIGINT业务CAS的十进制字符串，不JS number"
+                    }
+                  ]
+                },
+                "remainingNativeQty": {
+                  "type": "string",
+                  "pattern": "^(?:0|[1-9][0-9]{0,13})(?:\\.[0-9]{1,6})?$"
+                },
+                "status": {
+                  "enum": [
+                    "active",
+                    "fulfilled",
+                    "released"
+                  ]
+                },
+                "lastResolutionId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "restoredFromResolutionId": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "availabilityResolutionId": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              },
+              "required": [
+                "id",
+                "version",
+                "parentReservationId",
+                "parentBalanceId",
+                "dimensionBalanceId",
+                "dimensionGroupId",
+                "uomId",
+                "initialPieceCount",
+                "fulfilledPieceCount",
+                "releasedPieceCount",
+                "initialNativeQty",
+                "fulfilledNativeQty",
+                "releasedNativeQty",
+                "remainingPieceCount",
+                "remainingNativeQty",
+                "status",
+                "lastResolutionId",
+                "restoredFromResolutionId",
+                "availabilityResolutionId"
+              ]
+            },
+            "availability": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "version": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 19,
+                  "pattern": "^(?:[1-9][0-9]{0,17}|9223372036854775807|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6])$",
+                  "description": "实际正BIGINT业务CAS的十进制字符串，不JS number"
+                },
+                "parentBalanceId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "dimensionBalanceId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "sourceSetDigest": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                },
+                "completeness": {
+                  "const": "complete"
+                },
+                "reservedPieceCount": {
+                  "anyOf": [
+                    {
+                      "const": "0"
+                    },
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 19,
+                      "pattern": "^(?:[1-9][0-9]{0,17}|9223372036854775807|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6])$",
+                      "description": "实际正BIGINT业务CAS的十进制字符串，不JS number"
+                    }
+                  ]
+                },
+                "lastCommitFact": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "availability_resolution"
+                    },
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "id"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "version",
+                "parentBalanceId",
+                "dimensionBalanceId",
+                "sourceSetDigest",
+                "lastCommitFact",
+                "completeness",
+                "reservedPieceCount"
+              ]
+            },
+            "availabilityRoots": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 500,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "availabilityStateId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "version": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 19,
+                    "pattern": "^(?:[1-9][0-9]{0,17}|9223372036854775807|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6])$",
+                    "description": "实际正BIGINT业务CAS的十进制字符串，不JS number"
+                  },
+                  "operation": {
+                    "enum": [
+                      "hold_change",
+                      "reconcile",
+                      "composite"
+                    ]
+                  },
+                  "sourceSetDigest": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$"
+                  },
+                  "memberResolutionIds": {
+                    "type": "array",
+                    "maxItems": 10000,
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                },
+                "required": [
+                  "id",
+                  "availabilityStateId",
+                  "version",
+                  "operation",
+                  "sourceSetDigest",
+                  "memberResolutionIds"
+                ],
+                "allOf": [
+                  {
+                    "if": {
+                      "properties": {
+                        "operation": {
+                          "const": "reconcile"
+                        }
+                      }
+                    },
+                    "then": {
+                      "properties": {
+                        "memberResolutionIds": {
+                          "maxItems": 0
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "if": {
+                      "properties": {
+                        "operation": {
+                          "enum": [
+                            "hold_change",
+                            "composite"
+                          ]
+                        }
+                      }
+                    },
+                    "then": {
+                      "properties": {
+                        "memberResolutionIds": {
+                          "minItems": 1
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          "required": [
+            "parentReservationId",
+            "parentReservationVersion",
+            "reservation",
+            "availability",
+            "availabilityRoots"
+          ]
+        }
+      },
+      "required": [
+        "eventId",
+        "eventType",
+        "schemaVersion",
+        "receiptId",
+        "sequence",
+        "occurredAt",
+        "result"
+      ],
+      "additionalProperties": false,
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "title": "inventory.releaseDimensionReservation 群组 event",
+      "$id": "urn:mrpmes:u21:inventory.releaseDimensionReservation:event:dimension2",
+      "description": "174多成员一group提交根；.1旧形状保留，新提交根/当前指针不可伪旧UUID"
+    }
+  ]
+}

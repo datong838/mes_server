@@ -1,1 +1,569 @@
-{"$schema": "https://json-schema.org/draft/2020-12/schema", "$id": "urn:mrpmes:u21:inspection.submitResult:request:union", "oneOf": [{"type": "object", "additionalProperties": false, "properties": {"schemaVersion": {"const": "u21-core.1"}, "idempotencyKey": {"type": "string", "minLength": 1, "maxLength": 128}, "businessDate": {"type": "string", "format": "date", "description": "主体经营日历业务日；不会决定created_at分区"}, "reason": {"type": "string", "minLength": 1, "maxLength": 2000, "description": "原因；审批和审计用途"}, "approvalRef": {"type": "string", "format": "uuid", "description": "服务端核验的批准身份"}, "dependencySnapshotId": {"type": "string", "format": "uuid", "description": "跨对象读取快照身份"}, "payload": {"type": "object", "additionalProperties": false, "properties": {"inspection": {"type": "object", "additionalProperties": false, "properties": {"id": {"type": "string", "format": "uuid", "description": "业务对象ID"}, "expectedVersion": {"type": "integer", "minimum": 1, "description": "读取时对象版本"}}, "required": ["id", "expectedVersion"]}, "planRevisionId": {"type": "string", "format": "uuid", "description": "冻结的适用质量标准版"}, "inspectedAt": {"type": "string", "format": "date-time", "pattern": "(?:Z|[+-][0-9]{2}:[0-9]{2})$", "description": "检验时间"}, "measurements": {"type": "array", "minItems": 0, "maxItems": 500, "items": {"type": "object", "additionalProperties": false, "properties": {"characteristicId": {"type": "string", "format": "uuid", "description": "质量项目"}, "sampleNo": {"type": "integer", "minimum": 1}, "valueKind": {"type": "string", "enum": ["numeric", "text", "boolean", "evidence"], "description": "与标准项目类型一致"}, "numericValue": {"type": "string", "pattern": "^(?:0|[1-9][0-9]{0,13})(?:\\.[0-9]{1,6})?$", "description": "非负测量值；负值项目使用专门signedNumericValue；非负，上限numeric(20,6)"}, "signedNumericValue": {"type": "string", "pattern": "^-?(?:0|[1-9][0-9]{0,13})(?:\\.[0-9]{1,6})?$"}, "textValue": {"type": "string", "minLength": 1, "maxLength": 2000, "description": "字符或枚举原值"}, "booleanValue": {"type": "boolean"}, "uomId": {"type": "string", "format": "uuid", "description": "数值单位"}, "measuredAt": {"type": "string", "format": "date-time", "pattern": "(?:Z|[+-][0-9]{2}:[0-9]{2})$", "description": "实际测量时间"}, "instrumentId": {"type": "string", "format": "uuid", "description": "仪器身份"}, "calibrationRevisionId": {"type": "string", "format": "uuid", "description": "测量当时有效校准证据"}, "evidenceRevisionIds": {"type": "array", "minItems": 1, "maxItems": 500, "items": {"type": "string", "format": "uuid", "description": "受权且已完成上传的文件修订ID"}, "description": "证据文件修订，服务器查摘要及访问范围"}, "actualMeasurerId": {"type": "string", "format": "uuid", "description": "可另声明真实测量员工；省略沿用actualInspectorId，绝不沿用登录账号"}}, "required": ["characteristicId", "sampleNo", "valueKind", "measuredAt"], "oneOf": [{"properties": {"valueKind": {"const": "numeric"}}, "required": ["uomId", "instrumentId", "calibrationRevisionId"], "oneOf": [{"required": ["numericValue"], "not": {"required": ["signedNumericValue"]}}, {"required": ["signedNumericValue"], "not": {"required": ["numericValue"]}}], "not": {"anyOf": [{"required": ["textValue"]}, {"required": ["booleanValue"]}]}}, {"properties": {"valueKind": {"const": "text"}}, "required": ["textValue"], "not": {"anyOf": [{"required": ["numericValue"]}, {"required": ["signedNumericValue"]}, {"required": ["booleanValue"]}]}}, {"properties": {"valueKind": {"const": "boolean"}}, "required": ["booleanValue"], "not": {"anyOf": [{"required": ["numericValue"]}, {"required": ["signedNumericValue"]}, {"required": ["textValue"]}]}}, {"properties": {"valueKind": {"const": "evidence"}}, "required": ["evidenceRevisionIds"], "not": {"anyOf": [{"required": ["numericValue"]}, {"required": ["signedNumericValue"]}, {"required": ["textValue"]}, {"required": ["booleanValue"]}]}}], "dependentRequired": {"instrumentId": ["calibrationRevisionId"], "calibrationRevisionId": ["instrumentId"]}}, "description": "项目/样本唯一组合，不覆盖原值"}, "missingItems": {"type": "array", "items": {"type": "object", "additionalProperties": false, "properties": {"characteristicId": {"type": "string", "format": "uuid"}, "reasonCode": {"type": "string", "enum": ["instrument_unavailable", "sample_unavailable", "measurement_failed", "evidence_unavailable", "other_controlled"]}, "reason": {"type": "string", "minLength": 1, "maxLength": 2000}, "attemptedAt": {"type": "string", "format": "date-time", "pattern": "(?:Z|[+-][0-9]{2}:[0-9]{2})$"}, "evidenceRevisionIds": {"type": "array", "items": {"type": "string", "format": "uuid"}, "minItems": 1, "maxItems": 500, "uniqueItems": true}, "scope": {"type": "string", "enum": ["whole_characteristic", "sample"]}, "sampleNo": {"type": "integer", "minimum": 1}}, "required": ["characteristicId", "reasonCode", "reason", "attemptedAt", "scope"], "oneOf": [{"properties": {"scope": {"const": "whole_characteristic"}}, "not": {"required": ["sampleNo"]}}, {"properties": {"scope": {"const": "sample"}}, "required": ["sampleNo"]}]}, "minItems": 0, "maxItems": 500}, "notApplicableItems": {"type": "array", "items": {"type": "object", "additionalProperties": false, "properties": {"characteristicId": {"type": "string", "format": "uuid"}, "reasonCode": {"type": "string", "enum": ["product_not_applicable", "process_not_applicable", "customer_scope_excluded"]}, "reason": {"type": "string", "minLength": 1, "maxLength": 2000}, "determinedAt": {"type": "string", "format": "date-time", "pattern": "(?:Z|[+-][0-9]{2}:[0-9]{2})$"}, "applicabilityPolicyRevisionId": {"type": "string", "format": "uuid"}, "evidenceRevisionIds": {"type": "array", "items": {"type": "string", "format": "uuid"}, "minItems": 1, "maxItems": 500, "uniqueItems": true}, "scope": {"type": "string", "enum": ["whole_characteristic", "sample"]}, "sampleNo": {"type": "integer", "minimum": 1}}, "required": ["characteristicId", "reasonCode", "reason", "determinedAt", "applicabilityPolicyRevisionId", "evidenceRevisionIds", "scope"], "oneOf": [{"properties": {"scope": {"const": "whole_characteristic"}}, "not": {"required": ["sampleNo"]}}, {"properties": {"scope": {"const": "sample"}}, "required": ["sampleNo"]}]}, "minItems": 0, "maxItems": 500}, "submissionMode": {"type": "string", "enum": ["initial", "correction"]}, "correctionRef": {"type": "object", "additionalProperties": false, "properties": {"originalResultSetRevisionId": {"type": "string", "format": "uuid"}, "impactSnapshotId": {"type": "string", "format": "uuid"}, "reason": {"type": "string", "minLength": 1, "maxLength": 2000}}, "required": ["originalResultSetRevisionId", "impactSnapshotId", "reason"]}, "actualInspectorId": {"type": "string", "format": "uuid", "description": "真实员工身份；代理执行账号独立核验"}}, "required": ["inspection", "planRevisionId", "inspectedAt", "measurements", "submissionMode", "actualInspectorId"], "allOf": [{"anyOf": [{"properties": {"measurements": {"minItems": 1}}, "required": ["measurements"]}, {"properties": {"missingItems": {"minItems": 1}}, "required": ["missingItems"]}, {"properties": {"notApplicableItems": {"minItems": 1}}, "required": ["notApplicableItems"]}]}, {"if": {"properties": {"submissionMode": {"const": "correction"}}, "required": ["submissionMode"]}, "then": {"required": ["correctionRef"]}, "else": {"not": {"required": ["correctionRef"]}}}]}}, "required": ["schemaVersion", "idempotencyKey", "businessDate", "reason", "payload"], "$schema": "https://json-schema.org/draft/2020-12/schema", "$id": "urn:mrpmes:u21:inspection.submitResult:request", "title": "提交原始检验结果请求"}, {"type": "object", "additionalProperties": false, "properties": {"schemaVersion": {"const": "u21-physical-result.1"}, "idempotencyKey": {"type": "string", "minLength": 1, "maxLength": 128}, "businessDate": {"type": "string", "format": "date", "description": "主体经营日历业务日；不会决定created_at分区"}, "reason": {"type": "string", "minLength": 1, "maxLength": 2000, "description": "原因；审批和审计用途"}, "payload": {"type": "object", "additionalProperties": false, "properties": {"inspection": {"type": "object", "additionalProperties": false, "properties": {"id": {"type": "string", "format": "uuid"}, "expectedVersion": {"type": "string", "minLength": 1, "maxLength": 19, "pattern": "^(?:[1-9][0-9]{0,17}|9223372036854775807|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6])$", "description": "实际正BIGINT业务CAS的十进制字符串，不JS number"}}, "required": ["id", "expectedVersion"]}, "planRevisionId": {"type": "string", "format": "uuid", "description": "冻结的适用质量标准版"}, "inspectedAt": {"type": "string", "format": "date-time", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{6}Z$"}, "measurements": {"type": "array", "minItems": 0, "maxItems": 500, "uniqueItems": true, "items": {"type": "object", "additionalProperties": false, "properties": {"characteristicId": {"type": "string", "format": "uuid", "description": "质量项目"}, "sampleNo": {"type": "integer", "minimum": 1}, "valueKind": {"type": "string", "enum": ["numeric", "text", "boolean", "evidence"], "description": "与标准项目类型一致"}, "numericValue": {"type": "string", "pattern": "^(?:0|[1-9][0-9]{0,13})(?:\\.[0-9]{1,6})?$", "description": "非负测量值；负值项目使用专门signedNumericValue；非负，上限numeric(20,6)"}, "signedNumericValue": {"type": "string", "pattern": "^-?(?:0|[1-9][0-9]{0,13})(?:\\.[0-9]{1,6})?$"}, "textValue": {"type": "string", "minLength": 1, "maxLength": 2000, "description": "字符或枚举原值"}, "booleanValue": {"type": "boolean"}, "uomId": {"type": "string", "format": "uuid", "description": "数值单位"}, "measuredAt": {"type": "string", "format": "date-time", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{6}Z$"}, "instrumentId": {"type": "string", "format": "uuid", "description": "仪器身份"}, "calibrationRevisionId": {"type": "string", "format": "uuid", "description": "测量当时有效校准证据"}, "evidenceRevisionIds": {"type": "array", "minItems": 1, "maxItems": 500, "items": {"type": "string", "format": "uuid", "description": "受权且已完成上传的文件修订ID"}, "description": "证据文件修订，服务器查摘要及访问范围"}, "actualMeasurerId": {"type": "string", "format": "uuid"}, "clientObservationKey": {"type": "string", "minLength": 1, "maxLength": 128}, "valueOrigin": {"oneOf": [{"type": "object", "additionalProperties": false, "properties": {"kind": {"const": "manual_entry"}}, "required": ["kind"]}, {"type": "object", "additionalProperties": false, "properties": {"kind": {"const": "received_input"}, "inputRevisionId": {"type": "string", "format": "uuid"}, "recordKey": {"type": "string", "minLength": 1, "maxLength": 128}}, "required": ["kind", "inputRevisionId", "recordKey"]}]}, "physicalOrigin": {"type": "object", "additionalProperties": false, "properties": {"attemptPieceId": {"type": "string", "format": "uuid"}, "pieceOutcomeId": {"type": "string", "format": "uuid"}, "attemptCoverageIds": {"type": "array", "minItems": 1, "maxItems": 1000, "uniqueItems": true, "items": {"type": "string", "format": "uuid"}}}, "required": ["attemptPieceId", "pieceOutcomeId", "attemptCoverageIds"]}}, "required": ["characteristicId", "sampleNo", "valueKind", "measuredAt", "clientObservationKey", "valueOrigin", "physicalOrigin", "actualMeasurerId"], "oneOf": [{"properties": {"valueKind": {"const": "numeric"}}, "required": ["uomId", "instrumentId", "calibrationRevisionId"], "oneOf": [{"required": ["numericValue"], "not": {"required": ["signedNumericValue"]}}, {"required": ["signedNumericValue"], "not": {"required": ["numericValue"]}}], "not": {"anyOf": [{"required": ["textValue"]}, {"required": ["booleanValue"]}]}}, {"properties": {"valueKind": {"const": "text"}}, "required": ["textValue"], "not": {"anyOf": [{"required": ["numericValue"]}, {"required": ["signedNumericValue"]}, {"required": ["booleanValue"]}]}}, {"properties": {"valueKind": {"const": "boolean"}}, "required": ["booleanValue"], "not": {"anyOf": [{"required": ["numericValue"]}, {"required": ["signedNumericValue"]}, {"required": ["textValue"]}]}}, {"properties": {"valueKind": {"const": "evidence"}}, "required": ["evidenceRevisionIds"], "not": {"anyOf": [{"required": ["numericValue"]}, {"required": ["signedNumericValue"]}, {"required": ["textValue"]}, {"required": ["booleanValue"]}]}}], "dependentRequired": {"instrumentId": ["calibrationRevisionId"], "calibrationRevisionId": ["instrumentId"]}, "$schema": "https://json-schema.org/draft/2020-12/schema", "$id": "urn:mrpmes:u21:engineering-policy-capabilities/sampling-source-design/physical-lifecycle-design/measurement-origin-design/modern_measurement.item.schema.json", "description": "271精确候选role，当前source/真实原身份/政策/批准/全文集合另核；非运行", "allOf": [{"if": {"properties": {"valueKind": {"enum": ["text", "boolean", "evidence"]}}}, "then": {"not": {"required": ["uomId"]}}}]}}, "missingItems": {"type": "array", "minItems": 0, "maxItems": 500, "uniqueItems": true, "items": {"type": "object", "additionalProperties": false, "properties": {"characteristicId": {"type": "string", "format": "uuid"}, "reasonCode": {"type": "string", "enum": ["instrument_unavailable", "sample_unavailable", "measurement_failed", "evidence_unavailable", "other_controlled"]}, "reason": {"type": "string", "minLength": 1, "maxLength": 2000}, "attemptedAt": {"type": "string", "format": "date-time", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{6}Z$"}, "evidenceRevisionIds": {"type": "array", "items": {"type": "string", "format": "uuid"}, "minItems": 1, "maxItems": 500, "uniqueItems": true}, "scope": {"type": "string", "enum": ["whole_characteristic", "sample"]}, "sampleNo": {"type": "integer", "minimum": 1}, "clientObservationKey": {"type": "string", "minLength": 1, "maxLength": 128}, "valueOrigin": {"oneOf": [{"type": "object", "additionalProperties": false, "properties": {"kind": {"const": "manual_entry"}}, "required": ["kind"]}, {"type": "object", "additionalProperties": false, "properties": {"kind": {"const": "received_input"}, "inputRevisionId": {"type": "string", "format": "uuid"}, "recordKey": {"type": "string", "minLength": 1, "maxLength": 128}}, "required": ["kind", "inputRevisionId", "recordKey"]}]}, "actualResponsibleEmployeeId": {"type": "string", "format": "uuid"}, "responsibleRoleId": {"type": "string", "format": "uuid"}, "unmeasuredOrigins": {"type": "array", "minItems": 1, "maxItems": 1000, "uniqueItems": true, "items": {"oneOf": [{"type": "object", "additionalProperties": false, "properties": {"kind": {"const": "linked"}, "criterionSourceId": {"type": "string", "format": "uuid"}, "sampleUseId": {"type": "string", "format": "uuid"}, "attemptCoverageId": {"anyOf": [{"type": "string", "format": "uuid"}, {"type": "null"}]}, "pieceOutcomeId": {"anyOf": [{"type": "string", "format": "uuid"}, {"type": "null"}]}}, "required": ["kind", "criterionSourceId", "sampleUseId", "attemptCoverageId", "pieceOutcomeId"], "allOf": [{"if": {"properties": {"attemptCoverageId": {"type": "null"}}}, "then": {"properties": {"pieceOutcomeId": {"type": "null"}}}}]}, {"type": "object", "additionalProperties": false, "properties": {"kind": {"const": "no_physical_sample"}, "criterionSourceId": {"type": "string", "format": "uuid"}}, "required": ["kind", "criterionSourceId"]}]}}}, "required": ["characteristicId", "reasonCode", "reason", "attemptedAt", "scope", "clientObservationKey", "valueOrigin", "actualResponsibleEmployeeId", "responsibleRoleId", "unmeasuredOrigins"], "oneOf": [{"properties": {"scope": {"const": "whole_characteristic"}}, "not": {"required": ["sampleNo"]}}, {"properties": {"scope": {"const": "sample"}}, "required": ["sampleNo"]}], "allOf": [{"if": {"properties": {"scope": {"const": "whole_characteristic"}}}, "then": {"properties": {"unmeasuredOrigins": {"items": {"type": "object", "additionalProperties": false, "properties": {"kind": {"const": "no_physical_sample"}, "criterionSourceId": {"type": "string", "format": "uuid"}}, "required": ["kind", "criterionSourceId"]}}}}}]}}, "notApplicableItems": {"type": "array", "minItems": 0, "maxItems": 500, "uniqueItems": true, "items": {"type": "object", "additionalProperties": false, "properties": {"characteristicId": {"type": "string", "format": "uuid"}, "reasonCode": {"type": "string", "enum": ["product_not_applicable", "process_not_applicable", "customer_scope_excluded"]}, "reason": {"type": "string", "minLength": 1, "maxLength": 2000}, "determinedAt": {"type": "string", "format": "date-time", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{6}Z$"}, "applicabilityPolicyRevisionId": {"type": "string", "format": "uuid"}, "evidenceRevisionIds": {"type": "array", "items": {"type": "string", "format": "uuid"}, "minItems": 1, "maxItems": 500, "uniqueItems": true}, "scope": {"type": "string", "enum": ["whole_characteristic", "sample"]}, "sampleNo": {"type": "integer", "minimum": 1}, "clientObservationKey": {"type": "string", "minLength": 1, "maxLength": 128}, "valueOrigin": {"oneOf": [{"type": "object", "additionalProperties": false, "properties": {"kind": {"const": "manual_entry"}}, "required": ["kind"]}, {"type": "object", "additionalProperties": false, "properties": {"kind": {"const": "received_input"}, "inputRevisionId": {"type": "string", "format": "uuid"}, "recordKey": {"type": "string", "minLength": 1, "maxLength": 128}}, "required": ["kind", "inputRevisionId", "recordKey"]}]}, "actualResponsibleEmployeeId": {"type": "string", "format": "uuid"}, "applicabilityApprovalRef": {"type": "string", "format": "uuid"}, "unmeasuredOrigins": {"type": "array", "minItems": 1, "maxItems": 1000, "uniqueItems": true, "items": {"type": "object", "additionalProperties": false, "properties": {"kind": {"const": "no_physical_sample"}, "criterionSourceId": {"type": "string", "format": "uuid"}}, "required": ["kind", "criterionSourceId"]}}}, "required": ["characteristicId", "reasonCode", "reason", "determinedAt", "applicabilityPolicyRevisionId", "evidenceRevisionIds", "scope", "clientObservationKey", "valueOrigin", "actualResponsibleEmployeeId", "applicabilityApprovalRef", "unmeasuredOrigins"], "oneOf": [{"properties": {"scope": {"const": "whole_characteristic"}}, "not": {"required": ["sampleNo"]}}, {"properties": {"scope": {"const": "sample"}}, "required": ["sampleNo"]}]}}, "submissionMode": {"type": "string", "enum": ["initial", "correction"]}, "correctionRef": {"type": "object", "additionalProperties": false, "properties": {"originalResultSetRevisionId": {"type": "string", "format": "uuid"}, "impactSnapshotId": {"type": "string", "format": "uuid"}, "reason": {"type": "string", "minLength": 1, "maxLength": 2000}}, "required": ["originalResultSetRevisionId", "impactSnapshotId", "reason"]}, "actualInspectorId": {"type": "string", "format": "uuid", "description": "真实员工身份；代理执行账号独立核验"}, "resultChoices": {"type": "array", "minItems": 0, "maxItems": 50000, "uniqueItems": true, "items": {"type": "object", "additionalProperties": false, "properties": {"sampleUseId": {"type": "string", "format": "uuid"}, "clientObservationKey": {"type": "string", "minLength": 1, "maxLength": 128}, "selectionAction": {"enum": ["initial", "retain_original", "replace_with_retest", "record_missing"]}, "selectionReason": {"type": "string", "minLength": 1, "maxLength": 2000}, "previousChoice": {"anyOf": [{"type": "object", "additionalProperties": false, "properties": {"id": {"type": "string", "format": "uuid"}, "resultSetRevisionId": {"type": "string", "format": "uuid"}}, "required": ["id", "resultSetRevisionId"]}, {"type": "null"}]}, "selectionApprovalBinding": {"anyOf": [{"type": "object", "additionalProperties": false, "properties": {"id": {"type": "string", "format": "uuid"}, "expectedVersion": {"type": "string", "minLength": 1, "maxLength": 19, "pattern": "^(?:[1-9][0-9]{0,17}|9223372036854775807|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:mrpmes:u21:inspection.submitResult:event:union",
+  "oneOf": [
+    {
+      "type": "object",
+      "properties": {
+        "eventId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "eventType": {
+          "const": "quality.inspection.recorded"
+        },
+        "schemaVersion": {
+          "const": "u21-core.1"
+        },
+        "receiptId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "sequence": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "occurredAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "result": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "inspectionId": {
+              "type": "string",
+              "format": "uuid",
+              "description": "本次生成或批准的稳定对象身份"
+            },
+            "resultIds": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 500,
+              "items": {
+                "type": "string",
+                "format": "uuid",
+                "description": "正式行身份"
+              },
+              "description": "统一quality_observation身份，非所有条目都是measurement"
+            },
+            "resultSetRevisionId": {
+              "type": "string",
+              "format": "uuid",
+              "description": "本次不可变结果集合修订，统一测量/缺测/不适用来源"
+            }
+          },
+          "required": [
+            "inspectionId",
+            "resultIds",
+            "resultSetRevisionId"
+          ]
+        }
+      },
+      "required": [
+        "eventId",
+        "eventType",
+        "schemaVersion",
+        "receiptId",
+        "sequence",
+        "occurredAt",
+        "result"
+      ],
+      "additionalProperties": false,
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "title": "inspection.submitResult提交事件"
+    },
+    {
+      "type": "object",
+      "properties": {
+        "eventId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "eventType": {
+          "const": "quality.inspection.recorded"
+        },
+        "schemaVersion": {
+          "const": "u21-physical-result.1"
+        },
+        "receiptId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "sequence": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 19,
+          "pattern": "^(?:[1-9][0-9]{0,17}|9223372036854775807|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6])$",
+          "description": "实际正BIGINT业务CAS的十进制字符串，不JS number"
+        },
+        "occurredAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{6}Z$"
+        },
+        "result": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "inspectionId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "inspectionVersion": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 19,
+              "pattern": "^(?:[1-9][0-9]{0,17}|9223372036854775807|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6])$",
+              "description": "实际正BIGINT业务CAS的十进制字符串，不JS number"
+            },
+            "resultSetRevisionId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "submissionInputRevisionId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "resultIds": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 500,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            "observationMappings": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 500,
+              "uniqueItems": true,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "clientObservationKey": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  },
+                  "observationId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "observationKind": {
+                    "enum": [
+                      "measured",
+                      "missing",
+                      "not_applicable"
+                    ]
+                  },
+                  "origins": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 1000,
+                    "uniqueItems": true,
+                    "items": {
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "properties": {
+                            "kind": {
+                              "const": "measured"
+                            },
+                            "criterionSourceId": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "sampleUseId": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "measuredLinkId": {
+                              "type": "string",
+                              "format": "uuid"
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "criterionSourceId",
+                            "sampleUseId",
+                            "measuredLinkId"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "properties": {
+                            "kind": {
+                              "const": "unmeasured"
+                            },
+                            "criterionSourceId": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "unmeasuredOriginId": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "sampleUseId": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "format": "uuid"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "samplingOriginKind": {
+                              "enum": [
+                                "linked",
+                                "no_physical_sample"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "criterionSourceId",
+                            "unmeasuredOriginId",
+                            "sampleUseId",
+                            "samplingOriginKind"
+                          ],
+                          "oneOf": [
+                            {
+                              "properties": {
+                                "samplingOriginKind": {
+                                  "const": "linked"
+                                },
+                                "sampleUseId": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                }
+                              }
+                            },
+                            {
+                              "properties": {
+                                "samplingOriginKind": {
+                                  "const": "no_physical_sample"
+                                },
+                                "sampleUseId": {
+                                  "type": "null"
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "clientObservationKey",
+                  "observationId",
+                  "observationKind",
+                  "origins"
+                ],
+                "allOf": [
+                  {
+                    "if": {
+                      "properties": {
+                        "observationKind": {
+                          "const": "measured"
+                        }
+                      }
+                    },
+                    "then": {
+                      "properties": {
+                        "origins": {
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "properties": {
+                              "kind": {
+                                "const": "measured"
+                              },
+                              "criterionSourceId": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "sampleUseId": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "measuredLinkId": {
+                                "type": "string",
+                                "format": "uuid"
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "criterionSourceId",
+                              "sampleUseId",
+                              "measuredLinkId"
+                            ]
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "if": {
+                      "properties": {
+                        "observationKind": {
+                          "const": "missing"
+                        }
+                      }
+                    },
+                    "then": {
+                      "properties": {
+                        "origins": {
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "properties": {
+                              "kind": {
+                                "const": "unmeasured"
+                              },
+                              "criterionSourceId": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "unmeasuredOriginId": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "sampleUseId": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "format": "uuid"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "samplingOriginKind": {
+                                "enum": [
+                                  "linked",
+                                  "no_physical_sample"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "criterionSourceId",
+                              "unmeasuredOriginId",
+                              "sampleUseId",
+                              "samplingOriginKind"
+                            ],
+                            "oneOf": [
+                              {
+                                "properties": {
+                                  "samplingOriginKind": {
+                                    "const": "linked"
+                                  },
+                                  "sampleUseId": {
+                                    "type": "string",
+                                    "format": "uuid"
+                                  }
+                                }
+                              },
+                              {
+                                "properties": {
+                                  "samplingOriginKind": {
+                                    "const": "no_physical_sample"
+                                  },
+                                  "sampleUseId": {
+                                    "type": "null"
+                                  }
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "if": {
+                      "properties": {
+                        "observationKind": {
+                          "const": "not_applicable"
+                        }
+                      }
+                    },
+                    "then": {
+                      "properties": {
+                        "origins": {
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "properties": {
+                              "kind": {
+                                "const": "unmeasured"
+                              },
+                              "criterionSourceId": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "unmeasuredOriginId": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "sampleUseId": {
+                                "type": "null"
+                              },
+                              "samplingOriginKind": {
+                                "const": "no_physical_sample"
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "criterionSourceId",
+                              "unmeasuredOriginId",
+                              "sampleUseId",
+                              "samplingOriginKind"
+                            ],
+                            "oneOf": [
+                              {
+                                "properties": {
+                                  "samplingOriginKind": {
+                                    "const": "linked"
+                                  },
+                                  "sampleUseId": {
+                                    "type": "string",
+                                    "format": "uuid"
+                                  }
+                                }
+                              },
+                              {
+                                "properties": {
+                                  "samplingOriginKind": {
+                                    "const": "no_physical_sample"
+                                  },
+                                  "sampleUseId": {
+                                    "type": "null"
+                                  }
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            "choiceMappings": {
+              "type": "array",
+              "minItems": 0,
+              "maxItems": 50000,
+              "uniqueItems": true,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "sampleUseId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "choiceId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "clientObservationKey": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  },
+                  "observationId": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                },
+                "required": [
+                  "sampleUseId",
+                  "choiceId",
+                  "clientObservationKey",
+                  "observationId"
+                ]
+              }
+            },
+            "sourceDeclarationState": {
+              "const": "complete"
+            },
+            "measurementEligibility": {
+              "enum": [
+                "complete",
+                "incomplete",
+                "none"
+              ]
+            }
+          },
+          "required": [
+            "inspectionId",
+            "inspectionVersion",
+            "resultSetRevisionId",
+            "submissionInputRevisionId",
+            "resultIds",
+            "observationMappings",
+            "choiceMappings",
+            "sourceDeclarationState",
+            "measurementEligibility"
+          ],
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "observationMappings": {
+                    "not": {
+                      "contains": {
+                        "type": "object",
+                        "properties": {
+                          "observationKind": {
+                            "const": "measured"
+                          }
+                        },
+                        "required": [
+                          "observationKind"
+                        ]
+                      }
+                    }
+                  }
+                }
+              },
+              "then": {
+                "properties": {
+                  "measurementEligibility": {
+                    "const": "none"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      "required": [
+        "eventId",
+        "eventType",
+        "schemaVersion",
+        "receiptId",
+        "sequence",
+        "occurredAt",
+        "result"
+      ],
+      "additionalProperties": false,
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "title": "inspection.submitResult提交事件",
+      "$id": "urn:mrpmes:u21:inspection.submitResult:event:physical-result1"
+    }
+  ],
+  "description": "271原分支语义保原，现代物理结果唯一新profile，实际准入不靠Shape"
+}

@@ -1,1 +1,273 @@
-{"$schema": "https://json-schema.org/draft/2020-12/schema", "oneOf": [{"type": "object", "additionalProperties": false, "properties": {"schemaVersion": {"const": "u21-core.1"}, "idempotencyKey": {"type": "string", "minLength": 1, "maxLength": 128}, "businessDate": {"type": "string", "format": "date", "description": "主体经营日历业务日；不会决定created_at分区"}, "reason": {"type": "string", "minLength": 1, "maxLength": 2000, "description": "原因；审批和审计用途"}, "approvalRef": {"type": "string", "format": "uuid", "description": "服务端核验的批准身份"}, "dependencySnapshotId": {"type": "string", "format": "uuid", "description": "跨对象读取快照身份"}, "payload": {"type": "object", "additionalProperties": false, "properties": {"fileRevisionId": {"type": "string", "format": "uuid", "description": "受权上传文件版"}, "fileDigest": {"type": "string", "pattern": "^[0-9a-f]{64}$", "description": "文件摘要"}, "datasetRevision": {"type": "object", "additionalProperties": false, "properties": {"id": {"type": "string", "format": "uuid", "description": "业务对象ID"}, "expectedVersion": {"type": "integer", "minimum": 1, "description": "读取时对象版本"}}, "required": ["id", "expectedVersion"]}, "templateRevisionId": {"type": "string", "format": "uuid", "description": "导入模板版"}, "schemaVersion": {"type": "string", "minLength": 1, "maxLength": 2000, "description": "输入结构版"}, "scope": {"type": "object", "additionalProperties": false, "properties": {"siteIds": {"type": "array", "minItems": 1, "maxItems": 500, "items": {"type": "string", "format": "uuid", "description": "工厂范围"}, "description": "工厂范围"}, "departmentIds": {"type": "array", "minItems": 1, "maxItems": 500, "items": {"type": "string", "format": "uuid", "description": "部门范围"}, "description": "部门范围"}, "subjectIds": {"type": "array", "minItems": 1, "maxItems": 500, "items": {"type": "string", "format": "uuid", "description": "有限业务对象桥身份"}, "description": "有限业务对象桥身份"}, "roleIds": {"type": "array", "minItems": 1, "maxItems": 500, "items": {"type": "string", "format": "uuid", "description": "岗位范围"}, "description": "岗位范围"}}, "required": [], "anyOf": [{"required": ["siteIds"]}, {"required": ["departmentIds"]}, {"required": ["subjectIds"]}, {"required": ["roleIds"]}]}, "atomicityMode": {"type": "string", "enum": ["whole_batch", "per_row"], "description": "整批或独立行"}, "targetCommandCode": {"type": "string", "enum": ["demand.createDraft", "dictionary.engineeringParameter.createDraft", "dictionary.itemUomConversion.createDraft", "dictionary.operationType.createDraft", "dictionary.qualityCharacteristic.createDraft", "energy.confirmReading", "engineering.bom.createDraft", "engineering.route.createDraft", "engineering.spec.createDraft", "expense.createDraft", "fundPlan.createDraft", "inspection.submitResult", "inventory.count.createDraft", "inventory.moveLocation", "maintenance.createDraft", "master.department.createDraft", "master.employee.createDraft", "master.equipment.createDraft", "master.item.createDraft", "master.legalEntity.createDraft", "master.location.createDraft", "master.mold.createDraft", "master.partner.createDraft", "master.productSpec.createDraft", "master.site.createDraft", "master.team.createDraft", "master.uom.createDraft", "master.warehouse.createDraft", "order.createDraft", "production.order.createDraft", "production.report.createDraft", "production.submitReport", "purchase.order.createDraft", "purchase.request.createDraft", "quality.case.createDraft", "quality.inspection.createDraft", "quality.nonconformance.createDraft", "quality.plan.createDraft", "quote.createDraft", "receipt.registerTemporary", "rule.approvalDelegation.createDraft", "rule.costAllocation.createDraft", "rule.countVariance.createDraft", "rule.credit.createDraft", "rule.cutting.createDraft", "rule.demand.createDraft", "rule.energyMeter.createDraft", "rule.equivalence.createDraft", "rule.interestCommission.createDraft", "rule.knowledgeAI.createDraft", "rule.moldLife.createDraft", "rule.partitionCapacity.createDraft", "rule.priceTax.createDraft", "rule.productionTolerance.createDraft", "rule.qualityConcession.createDraft", "rule.sharedAllocation.createDraft", "rule.subcontractLoss.createDraft", "rule.wageSharing.createDraft", "subcontract.order.createDraft", "supplier.agreement.createDraft"], "description": "IMPORT-TARGET-015：60允许/271禁止；成员有效期处置只专用审批/完整影响入口，不作通用导入"}, "importTargetManifestRevisionId": {"type": "string", "format": "uuid", "description": "服务注册的真实产品导入许可版，批准和规范行输入均冻结此版"}}, "required": ["fileRevisionId", "fileDigest", "datasetRevision", "templateRevisionId", "schemaVersion", "scope", "atomicityMode", "targetCommandCode", "importTargetManifestRevisionId"], "allOf": [{"if": {"properties": {"targetCommandCode": {"const": "demand.createDraft"}}, "required": ["targetCommandCode"]}, "then": {"properties": {"atomicityMode": {"enum": ["whole_batch", "per_row"]}}}}, {"if": {"properties": {"targetCommandCode": {"const": "dictionary.engineeringParameter.createDraft"}}, "required": ["targetCommandCode"]}, "then": {"properties": {"atomicityMode": {"enum": ["whole_batch", "per_row"]}}}}, {"if": {"properties": {"targetCommandCode": {"const": "dictionary.itemUomConversion.createDraft"}}, "required": ["targetCommandCode"]}, "then": {"properties": {"atomicityMode": {"enum": ["whole_batch", "per_row"]}}}}, {"if": {"properties": {"targetCommandCode": {"const": "dictionary.operationType.createDraft"}}, "required": ["targetCommandCode"]}, "then": {"properties": {"atomicityMode": {"enum": ["whole_batch", "per_row"]}}}}, {"if": {"properties": {"targetCommandCode": {"const": "dictionary.qualityCharacteristic.createDraft"}}, "required": ["targetCommandCode"]}, "then": {"properties": {"atomicityMode": {"enum": ["whole_batch", "per_row"]}}}}, {"if": {"properties": {"targetCommandCode": {"const": "energy.confirmReading"}}, "required": ["targetCommandCode"]}, "then": {"properties": {"atomicityMode": {"enum": ["whole_batch", "per_row"]}}}}, {"if": {"properties": {"targetCommandCode": {"const": "engineering.bom.createDraft"}}, "required": ["targetCommandCode"]}, "then": {"properties": {"atomicityMode": {"enum": ["whole_batch", "per_row"]}}}}, {"if": {"properties": {"targetCommandCode": {"const": "engineering.route.createDraft"}}, "required": ["targetCommandCode"]}, "then": {"properties": {"atomicityMode": {"enum": ["whole_batch", "per_row"]}}}}, {"if": {"properties": {"targetCommandCode": {"const": "engineering.spec.createDraft"}}, "required": ["targetCommandCode"]}, "then": {"properties": {"atomicityMode": {"enum": ["whole_batch", "per_row"]}}}}, {"if": {"properties": {"targetCommandCode": {"const": "expense.createDraft"}}, "required": ["targetCommandCode"]}, "then": {"properties": {"atomicityMode": {"enum": ["whole_batch", "per_row"]}}}}, {"if": {"properties": {"targetCommandCode": {"const": "fundPlan.createDraft"}}, "required": ["targetCommandCode"]}, "then": {"properties": {"atomicityMode": {"enum": ["whole_batch", "per_row"]}}}}, {"if": {"properties": {"targetCommandCode": {"const": "inspection.submitResult"}}, "required": ["targetCommandCode"]}, "then": {"properties": {"atomicityMode": {"enum": ["whole_batch", "per_row"]}}}}, {"if": {"properties": {"targetCommandCode": {"const": "inventory.count.createDraft"}}, "required": ["targetCommandCode"]}, "then": {"properties": {"atomicityMode": {"enum": ["whole_batch", "per_row"]}}}}, {"if": {"properties": {"targetCommandCode": {"const": "inventory.moveLocation"}}, "required": ["targetCommandCode"]}, "then": {"properties": {"atomicityMode": {"enum": ["whole_batch", "per_row"]}}}}, {"if": {"properties": {"targetCommandCode": {"const": "maintenance.createDraft"}}, "required": ["targetCommandCode"]}, "then": {"properties": {"atomicityMode": {"enum": ["whole_batch", "per_row"]}}}}, {"if": {"properties": {"targetCommandCode": {"const": "master.department.createDraft"}}, "required": ["targetCommandCode"]}, "then": {"properties": {"atomicityMode": {"enum": ["whole_batch", "per_row"]}}}}, {"if": {"properties": {"targetCommandCode": {"const": "master.employee.createDraft"}}, "required": ["targetCommandCode"]}, "then": {"properties": {"atomicityMode": {"enum": ["whole_batch", "per_row"]}}}}, {"if": {"properties": {"targetCommandCode": {"const": "master.equipment.createDraft"}}, "required": ["targetCommandCode"]}, "then": {"properties": {"atomicityMode": {"enum": ["whole_batch", "per_row"]}}}}, {"if": {"properties": {"targetCommandCode": {"const": "master.item.createDraft"}}, "required": ["targetCommandCode"]}, "then": {"properties": {"atomicityMode": {"enum": ["whole_batch", "per_row"]}}}}, {"if": {"properties": {"targetCommandCode": {"const": "master.legalEntity.createDraft"}}, "required": ["targetCommandCode"]}, "then": {"properties": {"atomicityMode": {"enum": ["whole_batch", "per_row"]}}}}, {"if": {"properties": {"targetCommandCode": {"const": "master.location.createDraft"}}, "required": ["targetCommandCode"]}, "then": {"properties": {"atomicityMode": {"enum": ["whole_batch", "per_row"]}}}}, {"if": {"properties": {"targetCommandCode": {"const": "master.mold.createDraft"}}, "required": ["targetCommandCode"]}, "then": {"properties": {"atomicityMode": {"enum": ["whole_batch", "per_row"]}}}}, {"if": {"properties": {"targetCommandCode": {"const": "master.partner.createDraft"}}, "required": ["targetCommandCode"]}, "then": {"properties": {"atomicityMode": {"enum": ["whole_batch", "per_row"]}}}}, {"if": {"properties": {"targetCommandCode": {"const": "master.productSpec.createDraft"}}, "required": ["targetCommandCode"]}, "then": {"properties": {"atomicityMode": {"enum": ["whole_batch", "per_row"]}}}}, {"if": {"properties": {"targetCommandCode": {"const": "master.site.createDraft"}}, "required": ["targetCommandCode"]}, "then": {"properties": {"atomicityMode": {"enum": ["whole_batch", "per_row"]}}}}, {"if": {"properties": {"targetCommandCode": {"const": "master.team.createDraft"}}, "required": ["targetCommandCode"]}, "then": {"properties": {"atomicityMode": {"enum": ["whole_batch", "per_row"]}}}}, {"if": {"properties": {"targetCommandCode": {"const": "master.uom.createDraft"}}, "required": ["targetCommandCode"]}, "then": {"properties": {"atomicityMode": {"enum": ["whole_batch", "per_row"]}}}}, {"if": {"properties": {"targetCommandCode": {"const": "master.warehouse.createDraft"}}, "required": ["targetCommandCode"]}, "then": {"properties": {"atomicityMode": {"enum": ["whole_batch", "per_row"]}}}}, {"if": {"properties": {"targetCommandCode": {"const": "order.createDraft"}}, "required": ["targetCommandCode"]}, "then": {"properties": {"atomicityMode": {"enum": ["whole_batch", "per_row"]}}}}, {"if": {"properties": {"targetCommandCode": {"const": "production.order.createDraft"}}, "required": ["targetCommandCode"]}, "then": {"properties": {"atomicityMode": {"enum": ["whole_batch", "per_row"]}}}}, {"if": {"properties": {"targetCommandCode": {"const": "production.report.createDraft"}}, "required": ["targetCommandCode"]}, "then": {"properties": {"atomicityMode": {"enum": ["whole_batch", "per_row"]}}}}, {"if": {"properties": {"targetCommandCode": {"const": "production.submitReport"}}, "required": ["targetCommandCode"]}, "then": {"properties": {"atomicityMode": {"enum": ["whole_batch", "per_row"]}}}}, {"if": {"properties": {"targetCommandCode": {"const": "purchase.order.createDraft"}}, "required": ["targetCommandCode"]}, "then": {"properties": {"atomicityMode": {"enum": ["whole_batch", "per_row"]}}}}, {"if": {"properties": {"targetCommandCode": {"const": "purchase.request.createDraft"}}, "required": ["targetCommandCode"]}, "then": {"properties": {"atomicityMode": {"enum": ["whole_batch", "per_row"]}}}}, {"if": {"properties": {"targetCommandCode": {"const": "quality.case.createDraft"}}, "required": ["targetCommandCode"]}, "then": {"properties": {"atomicityMode": {"enum": ["whole_batch", "per_row"]}}}}, {"if": {"properties": {"targetCommandCode": {"const": "quality.inspection.createDraft"}}, "required": ["targetCommandCode"]}, "then": {"properties": {"atomicityMode": {"enum": ["whole_batch", "per_row"]}}}}, {"if": {"properties": {"targetCommandCode": {"const": "quality.nonconformance.createDraft"}}, "required": ["targetCommandCode"]}, "then": {"properties": {"atomicityMode": {"enum": ["whole_batch", "per_row"]}}}}, {"if": {"properties": {"targetCommandCode": {"const": "quality.plan.createDraft"}}, "required": ["targetCommandCode"]}, "then": {"properties": {"atomicityMode": {"enum": ["whole_batch", "per_row"]}}}}, {"if": {"properties": {"targetCommandCode": {"const": "quote.createDraft"}}, "required": ["targetCommandCode"]}, "then": {"properties": {"atomicityMode": {"enum": ["whole_batch", "per_row"]}}}}, {"if": {"properties": {"targetCommandCode": {"const": "receipt.registerTemporary"}}, "required": ["targetCommandCode"]}, "then": {"properties": {"atomicityMode": {"enum": ["whole_batch", "per_row"]}}}}, {"if": {"properties": {"targetCommandCode": {"const": "rule.approvalDelegation.createDraft"}}, "required": ["targetCommandCode"]}, "then": {"properties": {"atomicityMode": {"enum": ["whole_batch", "per_row"]}}}}, {"if": {"properties": {"targetCommandCode": {"const": "rule.costAllocation.createDraft"}}, "required": ["targetCommandCode"]}, "then": {"properties": {"atomicityMode": {"enum": ["whole_batch", "per_row"]}}}}, {"if": {"properties": {"targetCommandCode": {"const": "rule.countVariance.createDraft"}}, "required": ["targetCommandCode"]}, "then": {"properties": {"atomicityMode": {"enum": ["whole_batch", "per_row"]}}}}, {"if": {"properties": {"targetCommandCode": {"const": "rule.credit.createDraft"}}, "required": ["targetCommandCode"]}, "then": {"properties": {"atomicityMode": {"enum": ["whole_batch", "per_row"]}}}}, {"if": {"properties": {"targetCommandCode": {"const": "rule.cutting.createDraft"}}, "required": ["targetCommandCode"]}, "then": {"properties": {"atomicityMode": {"enum": ["whole_batch", "per_row"]}}}}, {"if": {"properties": {"targetCommandCode": {"const": "rule.demand.createDraft"}}, "required": ["targetCommandCode"]}, "then": {"properties": {"atomicityMode": {"enum": ["whole_batch", "per_row"]}}}}, {"if": {"properties": {"targetCommandCode": {"const": "rule.energyMeter.createDraft"}}, "required": ["targetCommandCode"]}, "then": {"properties": {"atomicityMode": {"enum": ["whole_batch", "per_row"]}}}}, {"if": {"properties": {"targetCommandCode": {"const": "rule.equivalence.createDraft"}}, "required": ["targetCommandCode"]}, "then": {"properties": {"atomicityMode": {"enum": ["whole_batch", "per_row"]}}}}, {"if": {"properties": {"targetCommandCode": {"const": "rule.interestCommission.createDraft"}}, "required": ["targetCommandCode"]}, "then": {"properties": {"atomicityMode": {"enum": ["whole_batch", "per_row"]}}}}, {"if": {"properties": {"targetCommandCode": {"const": "rule.knowledgeAI.createDraft"}}, "required": ["targetCommandCode"]}, "then": {"properties": {"atomicityMode": {"enum": ["whole_batch", "per_row"]}}}}, {"if": {"properties": {"targetCommandCode": {"const": "rule.moldLife.createDraft"}}, "required": ["targetCommandCode"]}, "then": {"properties": {"atomicityMode": {"enum": ["whole_batch", "per_row"]}}}}, {"if": {"properties": {"targetCommandCode": {"const": "rule.partitionCapacity.createDraft"}}, "required": ["targetCommandCode"]}, "then": {"properties": {"atomicityMode": {"enum": ["whole_batch", "per_row"]}}}}, {"if": {"properties": {"targetCommandCode": {"const": "rule.priceTax.createDraft"}}, "required": ["targetCommandCode"]}, "then": {"properties": {"atomicityMode": {"enum": ["whole_batch", "per_row"]}}}}, {"if": {"properties": {"targetCommandCode": {"const": "rule.productionTolerance.createDraft"}}, "required": ["targetCommandCode"]}, "then": {"properties": {"atomicityMode": {"enum": ["whole_batch", "per_row"]}}}}, {"if": {"properties": {"targetCommandCode": {"const": "rule.qualityConcession.createDraft"}}, "required": ["targetCommandCode"]}, "then": {"properties": {"atomicityMode": {"enum": ["whole_batch", "per_row"]}}}}, {"if": {"properties": {"targetCommandCode": {"const": "rule.sharedAllocation.createDraft"}}, "required": ["targetCommandCode"]}, "then": {"properties": {"atomicityMode": {"enum": ["whole_batch", "per_row"]}}}}, {"if": {"properties": {"targetCommandCode": {"const": "rule.subcontractLoss.createDraft"}}, "required": ["targetCommandCode"]}, "then": {"properties": {"atomicityMode": {"enum": ["whole_batch", "per_row"]}}}}, {"if": {"properties": {"targetCommandCode": {"const": "rule.wageSharing.createDraft"}}, "required": ["targetCommandCode"]}, "then": {"properties": {"atomicityMode": {"enum": ["whole_batch", "per_row"]}}}}, {"if": {"properties": {"targetCommandCode": {"const": "subcontract.order.createDraft"}}, "required": ["targetCommandCode"]}, "then": {"properties": {"atomicityMode": {"enum": ["whole_batch", "per_row"]}}}}, {"if": {"properties": {"targetCommandCode": {"const": "supplier.agreement.createDraft"}}, "required": ["targetCommandCode"]}, "then": {"properties": {"atomicityMode": {"enum": ["whole_batch", "per_row"]}}}}]}}, "required": ["schemaVersion", "idempotencyKey", "businessDate", "reason", "payload"], "$schema": "https://json-schema.org/draft/2020-12/schema", "$id": "urn:mrpmes:u21:import.preview:request", "title": "预览通用受控导入请求"}, {"type": "object", "additionalProperties": false, "properties": {"schemaVersion": {"const": "u21-import-input.2"}, "idempotencyKey": {"type": "string", "minLength": 1, "maxLength": 128}, "businessDate": {"type": "string", "format": "date", "description": "主体经营日历业务日；不会决定created_at分区"}, "reason": {"type": "string", "minLength": 1, "maxLength": 2000, "description": "原因；审批和审计用途"}, "approvalRef": {"type": "string", "format": "uuid", "description": "服务端核验的批准身份"}, "dependencySnapshotId": {"type": "string", "format": "uuid", "description": "跨对象读取快照身份"}, "payload": {"type": "object", "additionalProperties": false, "properties": {"fileRevisionId": {"type": "string", "format": "uuid", "description": "受权上传文件版"}, "fileDigest": {"type": "string", "pattern": "^[0-9a-f]{64}$", "description": "文件摘要"}, "datasetRevision": {"type": "object", "additionalProperties": false, "properties": {"id": {"type": "string", "format": "uuid", "description": "业务对象ID"}, "expectedVersion": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$", "description": "精确BIGINT正版本，实际上界另核"}}, "required": ["id", "expectedVersion"]}, "templateRevisionId": {"type": "string", "format": "uuid", "description": "导入模板版"}, "schemaVersion": {"type": "string", "minLength": 1, "maxLength": 2000, "description": "输入结构版"}, "scope": {"type": "object", "additionalProperties": false, "properties": {"siteIds": {"type": "array", "minItems": 1, "maxItems": 500, "items": {"type": "string", "format": "uuid", "description": "工厂范围"}, "description": "工厂范围"}, "departmentIds": {"type": "array", "minItems": 1, "maxItems": 500, "items": {"type": "string", "format": "uuid", "description": "部门范围"}, "description": "部门范围"}, "subjectIds": {"type": "array", "minItems": 1, "maxItems": 500, "items": {"type": "string", "format": "uuid", "description": "有限业务对象桥身份"}, "description": "有限业务对象桥身份"}, "roleIds": {"type": "array", "minItems": 1, "maxItems": 500, "items": {"type": "string", "format": "uuid", "description": "岗位范围"}, "description": "岗位范围"}}, "required": [], "anyOf": [{"required": ["siteIds"]}, {"required": ["departmentIds"]}, {"required": ["subjectIds"]}, {"required": ["roleIds"]}]}, "atomicityMode": {"type": "string", "enum": ["whole_batch", "per_row"], "description": "整批或独立行"}, "targetCommandCode": {"type": "string", "enum": ["demand.createDraft", "dictionary.engineeringParameter.createDraft", "dictionary.itemUomConversion.createDraft", "dictionary.operationType.createDraft", "dictionary.qualityCharacteristic.createDraft", "energy.confirmReading", "engineering.bom.createDraft", "engineering.route.createDraft", "engineering.spec.createDraft", "expense.createDraft", "fundPlan.createDraft", "inspection.submitResult", "inventory.count.createDraft", "inventory.moveLocation", "maintenance.createDraft", "master.department.createDraft", "master.employee.createDraft", "master.equi
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "oneOf": [
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "eventId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "稳定事件ID"
+        },
+        "eventType": {
+          "const": "import.previewed"
+        },
+        "schemaVersion": {
+          "const": "u21-core.1"
+        },
+        "receiptId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "原命令回执"
+        },
+        "sequence": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "受控流内序号"
+        },
+        "occurredAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "(?:Z|[+-][0-9]{2}:[0-9]{2})$",
+          "description": "服务器提交事件时刻"
+        },
+        "result": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "previewBatchId": {
+              "type": "string",
+              "format": "uuid",
+              "description": "持久预览"
+            },
+            "validRowCount": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "invalidRowCount": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "sourceWatermarkDigest": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$",
+              "description": "全文件规范行摘要"
+            }
+          },
+          "required": [
+            "previewBatchId",
+            "validRowCount",
+            "invalidRowCount",
+            "sourceWatermarkDigest"
+          ]
+        }
+      },
+      "required": [
+        "eventId",
+        "eventType",
+        "schemaVersion",
+        "receiptId",
+        "sequence",
+        "occurredAt",
+        "result"
+      ],
+      "$schema": "https://json-schema.org/draft/2020-12/schema"
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "eventId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "稳定事件ID"
+        },
+        "eventType": {
+          "const": "import.previewed"
+        },
+        "schemaVersion": {
+          "const": "u21-import-input.2"
+        },
+        "receiptId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "原命令回执"
+        },
+        "sequence": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "受控流内序号"
+        },
+        "occurredAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "(?:Z|[+-][0-9]{2}:[0-9]{2})$",
+          "description": "服务器提交事件时刻"
+        },
+        "result": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "previewBatchId": {
+              "type": "string",
+              "format": "uuid",
+              "description": "持久预览"
+            },
+            "validRowCount": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "invalidRowCount": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "sourceWatermarkDigest": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$",
+              "description": "全文件规范行摘要"
+            },
+            "inputSetId": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "inputSetDigest": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "targetContract": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "commandRevisionId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "requestSchemaRevisionId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "fullSchemaDigest": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                },
+                "schemaVersion": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                "branchPointer": {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                "branchDigest": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                }
+              },
+              "required": [
+                "commandRevisionId",
+                "requestSchemaRevisionId",
+                "fullSchemaDigest",
+                "schemaVersion",
+                "branchPointer",
+                "branchDigest"
+              ]
+            },
+            "manifestItemId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "selectedRowCount": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 500
+            },
+            "freezeState": {
+              "enum": [
+                "frozen",
+                "not_ready"
+              ]
+            }
+          },
+          "required": [
+            "previewBatchId",
+            "validRowCount",
+            "invalidRowCount",
+            "sourceWatermarkDigest",
+            "inputSetId",
+            "inputSetDigest",
+            "targetContract",
+            "manifestItemId",
+            "selectedRowCount",
+            "freezeState"
+          ],
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "freezeState": {
+                    "const": "frozen"
+                  }
+                }
+              },
+              "then": {
+                "properties": {
+                  "inputSetId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "inputSetDigest": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$"
+                  },
+                  "invalidRowCount": {
+                    "const": 0
+                  },
+                  "validRowCount": {
+                    "minimum": 1
+                  }
+                }
+              },
+              "else": {
+                "properties": {
+                  "inputSetId": {
+                    "type": "null"
+                  },
+                  "inputSetDigest": {
+                    "type": "null"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      "required": [
+        "eventId",
+        "eventType",
+        "schemaVersion",
+        "receiptId",
+        "sequence",
+        "occurredAt",
+        "result"
+      ],
+      "$schema": "https://json-schema.org/draft/2020-12/schema"
+    }
+  ],
+  "description": "215旧合同结构保留；新提交/读取固定输入集合，运行采纳版本另验"
+}

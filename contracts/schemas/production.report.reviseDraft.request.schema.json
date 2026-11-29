@@ -1,1 +1,233 @@
-{"$schema": "https://json-schema.org/draft/2020-12/schema", "$id": "urn:mrpmes:u21:production.report.reviseDraft:request:published-versions", "oneOf": [{"type": "object", "additionalProperties": false, "properties": {"schemaVersion": {"const": "u21-core.1"}, "idempotencyKey": {"type": "string", "minLength": 1, "maxLength": 128}, "businessDate": {"type": "string", "format": "date", "description": "主体经营日历业务日；不会决定created_at分区"}, "reason": {"type": "string", "minLength": 1, "maxLength": 2000, "description": "原因；审批和审计用途"}, "approvalRef": {"type": "string", "format": "uuid", "description": "服务端核验的批准身份"}, "dependencySnapshotId": {"type": "string", "format": "uuid", "description": "跨对象读取快照身份"}, "payload": {"type": "object", "additionalProperties": false, "properties": {"site": {"type": "object", "additionalProperties": false, "properties": {"id": {"type": "string", "format": "uuid"}, "expectedVersion": {"type": "integer", "minimum": 1}}, "required": ["id", "expectedVersion"]}, "body": {"type": "object", "additionalProperties": false, "properties": {"workOperation": {"type": "object", "additionalProperties": false, "properties": {"id": {"type": "string", "format": "uuid", "description": "业务对象ID"}, "expectedVersion": {"type": "integer", "minimum": 1, "description": "读取时对象版本"}}, "required": ["id", "expectedVersion"]}, "equipmentId": {"type": "string", "format": "uuid", "description": "实用设备"}, "teamId": {"type": "string", "format": "uuid", "description": "班组"}, "shiftId": {"type": "string", "format": "uuid", "description": "班次"}, "occurredAt": {"type": "string", "format": "date-time", "pattern": "(?:Z|[+-][0-9]{2}:[0-9]{2})$", "description": "真实发生时刻，不是分区键"}, "outputs": {"type": "array", "minItems": 0, "maxItems": 500, "items": {"type": "object", "additionalProperties": false, "properties": {"clientLineKey": {"type": "string", "minLength": 1, "maxLength": 128}, "lotId": {"type": "string", "format": "uuid", "description": "已建立且适用于本任务的产出批次"}, "output": {"type": "object", "additionalProperties": false, "properties": {"value": {"type": "string", "pattern": "^(?:0|[1-9][0-9]{0,13})(?:\\.[0-9]{1,6})?$", "not": {"pattern": "^0(?:\\.0+)?$"}}, "uomId": {"type": "string", "format": "uuid"}}, "required": ["value", "uomId"]}, "pieceCount": {"type": "integer", "minimum": 0}, "weightKg": {"type": "string", "pattern": "^(?:0|[1-9][0-9]{0,13})(?:\\.[0-9]{1,6})?$", "description": "实测千克重量；非负，上限numeric(20,6)"}, "lengthMm": {"type": "string", "pattern": "^(?:0|[1-9][0-9]{0,13})(?:\\.[0-9]{1,6})?$", "description": "实测毫米长度；非负，上限numeric(20,6)"}, "qualityStatus": {"type": "string", "enum": ["pending", "qualified", "rework", "scrap"], "description": "原始产出分类；qualified不得绕过需检放行"}, "planLineId": {"type": "string", "format": "uuid"}}, "required": ["clientLineKey", "lotId", "output", "qualityStatus", "planLineId"]}, "description": "良返废分列，不以一个总数替代"}, "consumptions": {"type": "array", "minItems": 0, "maxItems": 500, "items": {"type": "object", "additionalProperties": false, "properties": {"inputLotId": {"type": "string", "format": "uuid", "description": "来源材料批"}, "balance": {"type": "object", "additionalProperties": false, "properties": {"id": {"type": "string", "format": "uuid", "description": "业务对象ID"}, "expectedVersion": {"type": "integer", "minimum": 1, "description": "读取时对象版本"}}, "required": ["id", "expectedVersion"]}, "quantity": {"type": "object", "additionalProperties": false, "properties": {"value": {"type": "string", "pattern": "^(?:0|[1-9][0-9]{0,13})(?:\\.[0-9]{1,6})?$", "not": {"pattern": "^0(?:\\.0+)?$"}}, "uomId": {"type": "string", "format": "uuid"}}, "required": ["value", "uomId"]}, "weightKg": {"type": "string", "pattern": "^(?:0|[1-9][0-9]{0,13})(?:\\.[0-9]{1,6})?$", "description": "消耗千克重量；非负，上限numeric(20,6)"}, "reservation": {"type": "object", "additionalProperties": false, "properties": {"id": {"type": "string", "format": "uuid", "description": "业务对象ID"}, "expectedVersion": {"type": "integer", "minimum": 1, "description": "读取时对象版本"}}, "required": ["id", "expectedVersion"]}}, "required": ["inputLotId", "balance", "quantity"]}, "description": "本次实际耗用；无耗用工序须批准的不适用理由"}, "laborEntries": {"type": "array", "minItems": 0, "maxItems": 500, "items": {"type": "object", "additionalProperties": false, "properties": {"employeeId": {"type": "string", "format": "uuid", "description": "实际生产人员，与代录主体分开"}, "startsAt": {"type": "string", "format": "date-time", "pattern": "(?:Z|[+-][0-9]{2}:[0-9]{2})$", "description": "工作开始"}, "endsAt": {"type": "string", "format": "date-time", "pattern": "(?:Z|[+-][0-9]{2}:[0-9]{2})$", "description": "工作结束"}, "actualMinutes": {"type": "string", "pattern": "^(?:0|[1-9][0-9]{0,13})(?:\\.[0-9]{1,6})?$", "description": "实际分钟；非负，上限numeric(20,6)"}, "allocatedMinutes": {"type": "string", "pattern": "^(?:0|[1-9][0-9]{0,13})(?:\\.[0-9]{1,6})?$", "description": "本报告分配分钟；非负，上限numeric(20,6)"}, "sharedGroupCode": {"type": "string", "minLength": 1, "maxLength": 64, "description": "共享工时组"}, "isLeader": {"type": "boolean"}}, "required": ["employeeId", "startsAt", "endsAt", "actualMinutes", "allocatedMinutes", "isLeader"]}, "description": "实际人员及工时"}, "orderOutputAllocations": {"type": "array", "minItems": 0, "maxItems": 500, "items": {"type": "object", "additionalProperties": false, "properties": {"clientOutputLineKey": {"type": "string", "minLength": 1, "maxLength": 128}, "salesOrderLine": {"type": "object", "additionalProperties": false, "properties": {"id": {"type": "string", "format": "uuid", "description": "业务对象ID"}, "expectedVersion": {"type": "integer", "minimum": 1, "description": "读取时对象版本"}}, "required": ["id", "expectedVersion"]}, "quantity": {"type": "object", "additionalProperties": false, "properties": {"value": {"type": "string", "pattern": "^(?:0|[1-9][0-9]{0,13})(?:\\.[0-9]{1,6})?$", "not": {"pattern": "^0(?:\\.0+)?$"}}, "uomId": {"type": "string", "format": "uuid"}}, "required": ["value", "uomId"]}, "allocationPolicyRevisionId": {"type": "string", "format": "uuid", "description": "批准分配政策版"}, "stockPurpose": {"type": "string", "enum": ["stock", "trial_mold", "sample"]}, "outputKind": {"type": "string", "enum": ["first_pass", "rework"]}}, "required": ["clientOutputLineKey", "quantity", "allocationPolicyRevisionId", "outputKind"], "oneOf": [{"required": ["salesOrderLine"], "not": {"required": ["stockPurpose"]}}, {"required": ["stockPurpose"], "not": {"required": ["salesOrderLine"]}}]}, "description": "产出全部去向分量，订单或明确备货/试模/样品目的；返工不重复首次履行"}, "taskKind": {"type": "string", "enum": ["production", "trial_mold", "sample", "rework"], "description": "任务类型必须与正式任务相符"}, "reworkSourceLotId": {"type": "string", "format": "uuid", "description": "返工来源批"}, "moldId": {"type": "string", "format": "uuid", "description": "实际使用模具"}, "sourceEvent": {"type": "object", "additionalProperties": false, "properties": {"originSystem": {"type": "string", "minLength": 1, "maxLength": 64, "description": "已绑定来源系统"}, "originEventKey": {"type": "string", "minLength": 1, "maxLength": 128, "description": "稳定来源键"}, "deviceId": {"type": "string", "format": "uuid", "description": "来源设备"}, "evidenceRevisionIds": {"type": "array", "minItems": 1, "maxItems": 500, "items": {"type": "string", "format": "uuid", "description": "受权且已完成上传的文件修订ID"}, "description": "证据文件修订，服务器查摘要及访问范围"}, "nativePayloadDigest": {"type": "string", "pattern": "^[0-9a-f]{64}$"}}, "required": ["originSystem", "originEventKey", "deviceId", "evidenceRevisionIds", "nativePayloadDigest"]}, "consumptionMode": {"type": "string", "enum": ["consumed", "not_applicable"], "description": "实际耗用或明确获准不适用，不根据省略耗用推断"}, "noConsumptionApprovalRef": {"type": "string", "format": "uuid"}, "noConsumptionReason": {"type": "string", "minLength": 1, "maxLength": 2000}, "outputPlanRevisionId": {"type": "string", "format": "uuid"}, "executionContext": {"type": "object", "additionalProperties": false, "properties": {"mode": {"enum": ["scheduled", "unscheduled"]}, "policyRevisionId": {"type": "string", "format": "uuid"}, "approvalRef": {"type": "string", "format": "uuid"}, "bindings": {"type": "array", "minItems": 1, "maxItems": 500, "uniqueItems": true, "items": {"type": "object", "additionalProperties": false, "properties": {"clientBindingKey": {"type": "string", "minLength": 1, "maxLength": 128}, "execution": {"type": "object", "additionalProperties": false, "properties": {"id": {"type": "string", "format": "uuid"}, "expectedVersion": {"type": "integer", "minimum": 1}}, "required": ["id", "expectedVersion"]}, "assignmentId": {"type": "string", "format": "uuid"}}, "required": ["clientBindingKey", "execution", "assignmentId"]}}}, "required": ["mode", "policyRevisionId"], "oneOf": [{"properties": {"mode": {"const": "scheduled"}}, "required": ["bindings"]}, {"properties": {"mode": {"const": "unscheduled"}}, "not": {"required": ["bindings"]}}]}, "completionAllocations": {"type": "array", "minItems": 0, "maxItems": 500, "uniqueItems": true, "items": {"type": "object", "additionalProperties": false, "properties": {"clientOutputLineKey": {"type": "string", "minLength": 1, "maxLength": 128}, "clientBindingKey": {"type": "string", "minLength": 1, "maxLength": 128}, "nativeQuantity": {"type": "object", "additionalProperties": false, "properties": {"value": {"type": "string", "pattern": "^(?:0|[1-9][0-9]{0,13})(?:\\.[0-9]{1,6})?$", "not": {"pattern": "^0(?:\\.0+)?$"}}, "uomId": {"type": "string", "format": "uuid"}}, "required": ["value", "uomId"]}, "conversionPolicyRevisionId": {"type": "string", "format": "uuid"}}, "required": ["clientOutputLineKey", "nativeQuantity", "conversionPolicyRevisionId"]}}, "laborMode": {"enum": ["recorded", "not_applicable"]}, "laborPolicyRevisionId": {"type": "string", "format": "uuid"}}, "required": ["workOperation"]}, "draft": {"type": "object", "additionalProperties": false, "properties": {"id": {"type": "string", "format": "uuid"}, "expectedVersion": {"type": "integer", "minimum": 1}}, "required": ["id", "expectedVersion"]}}, "required": ["site", "body", "draft"]}}, "required": ["schemaVersion", "idempotencyKey", "businessDate", "reason", "payload"], "$schema": "https://json-schema.org/draft/2020-12/schema", "$id": "urn:mrpmes:u21:production.report.reviseDraft:request", "title": "production.report.reviseDraft request", "description": "125：真实生产报工草稿，不过账；formal转换必须全body当前校验/独立绑定"}, {"type": "object", "additionalProperties": false, "properties": {"schemaVersion": {"const": "u21-staged-report.1"}, "idempotencyKey": {"type": "string", "minLength": 1, "maxLength": 128}, "businessDate": {"type": "string", "format": "date", "description": "主体经营日历业务日；不会决定created_at分区"}, "reason": {"type": "string", "minLength": 1, "maxLength": 2000, "description": "原因；审批和审计用途"}, "approvalRef": {"type": "string", "format": "uuid", "description": "服务端核验的批准身份"}, "dependencySnapshotId": {"type": "string", "format": "uuid", "description": "跨对象读取快照身份"}, "payload": {"type": "object", "additionalProperties": false, "properties": {"site": {"type": "object", "additionalProperties": false, "properties": {"id": {"type": "string", "format": "uuid"}, "expectedVersion": {"type": "integer", "minimum": 1}}, "required": ["id", "expectedVersion"]}, "body": {"type": "object", "additionalProperties": false, "properties": {"workOperation": {"type": "object", "additionalProperties": false, "properties": {"id": {"type": "string", "format": "uuid", "description": "业务对象ID"}, "expectedVersion": {"type": "integer", "minimum": 1, "description": "读取时对象版本"}}, "required": ["id", "expectedVersion"]}, "equipmentId": {"type": "string", "format": "uuid", "description": "实用设备"}, "teamId": {"type": "string", "format": "uuid", "description": "班组"}, "shiftId": {"type": "string", "format": "uuid", "description": "班次"}, "occurredAt": {"type": "string", "format": "date-time", "pattern": "(?:Z|[+-][0-9]{2}:[0-9]{2})$", "description": "真实发生时刻，不是分区键"}, "outputs": {"type": "array", "minItems": 0, "maxItems": 500, "items": {"type": "object", "additionalProperties": false, "properties": {"clientLineKey": {"type": "string", "minLength": 1, "maxLength": 128}, "lotId": {"type": "string", "format": "uuid", "description": "已建立且适用于本任务的产出批次"}, "output": {"type": "object", "additionalProperties": false, "properties": {"value": {"type": "string", "pattern": "^(?:0|[1-9][0-9]{0,13})(?:\\.[0-9]{1,6})?$", "not": {"pattern": "^0(?:\\.0+)?$"}}, "uomId": {"type": "string", "format": "uuid"}}, "required": ["value", "uomId"]}, "pieceCount": {"type": "integer", "minimum": 0}, "weightKg": {"type": "string", "pattern": "^(?:0|[1-9][0-9]{0,13})(?:\\.[0-9]{1,6})?$", "description": "实测千克重量；非负，上限numeric(20,6)"}, "lengthMm": {"type": "string", "pattern": "^(?:0|[1-9][0-9]{0,13})(?:\\.[0-9]{1,6})?$", "description": "实测毫米长度；非负，上限numeric(20,6)"}, "qualityStatus": {"type": "string", "enum": ["pending", "qualified", "rework", "scrap"], "description": "原始产出分类；qualified不得绕过需检放行"}, "planLineId": {"type": "string", "format": "uuid"}}, "required": ["clientLineKey", "lotId", "output", "qualityStatus", "planLineId"]}, "description": "良返废分列，不以一个总数替代"}, "consumptions": {"type": "array", "minItems": 0, "maxItems": 500, "items": {"oneOf": [{"type": "object", "additionalProperties": false, "properties": {"inputLotId": {"type": "string", "format": "uuid", "description": "来源材料批"}, "balance": {"type": "object", "additionalProperties": false, "properties": {"id": {"type": "string", "format": "uuid", "description": "业务对象ID"}, "expectedVersion": {"type": "integer", "minimum": 1, "description": "读取时对象版本"}}, "required": ["id", "expectedVersion"]}, "quantity": {"type": "object", "additionalProperties": false, "properties": {"value": {"type": "string", "pattern": "^(?:0|[1-9][0-9]{0,13})(?:\\.[0-9]{1,6})?$", "not": {"pattern": "^0(?:\\.0+)?$"}}, "uomId": {"type": "string", "format": "uuid"}}, "required": ["value", "uomId"]}, "weightKg": {"type": "string", "pattern": "^(?:0|[1-9][0-9]{0,13})(?:\\.[0-9]{1,6})?$", "description": "消耗千克重量；非负，上限numeric(20,6)"}, "reservation": {"type": "object", "additionalProperties": false, "properties": {"id": {"type": "string", "format": "uuid", "description": "业务对象ID"}, "expectedVersion": {"type": "integer", "minimum": 1, "description": "读取时对象版本"}}, "required": ["id", "expectedVersion"]}, "accountingRoute": {"const": "direct_issue"}, "clientUseKey": {"type": "string", "minLength": 1, "maxLength": 128}}, "required": ["inputLotId", "balance", "quantity", "accountingRoute", "clientUseKey"]}, {"type": "object", "additionalProperties": false, "properties": {"accountingRoute": {"const": "staged_use"}, "clientUseKey": {"type": "string", "minLength": 1, "maxLength": 128}, "issueLine": {"type": "object", "additionalProperties": false, "properties": {"id": {"type": "string", "format": "uuid"}, "createdAt": {"type": "string", "format": "date-time", "pattern": "(?:Z|[+-][0-9]{2}:[0-9]{2})$"}}, "required": ["id", "createdAt"]}, "custody": {"type": "object", "additionalProperties": false, "properties": {"id": {"type": "string", "format": "uuid"}, "sourceDigest": {"type": "string", "pattern": "^[0-9a-f]{64}$"}}, "required": ["id", "sourceDigest"]}, "inputLotId": {"type": "string", "format": "uuid"}, "quantity": {"type": "object", "additionalProperties": false, "properties": {"value": {"type": "string", "pattern": "^(?:0|[1-9][0-9]{0,13})(?:\\.[0-9]{1,6})?$", "not": {"pattern": "^0(?:\\.0+)?$"}}, "uomId": {"type": "string", "format": "uuid"}}, "required": ["value", "uomId"]}, "measurementEvidenceRef": {"type": "object", "additionalProperties": false, "properties": {"documentRevisionId": {"type": "string", "format": "uuid"}, "contentDigest": {"type": "string", "pattern": "^[0-9a-f]{64}$"}}, "required": ["documentRevisionId", "contentDigest"]}, "classification": {"oneOf": [{"type": "object", "additionalProperties": false, "properties": {"kind": {"const": "unclassified"}}, "required": ["kind"]}, {"type": "object", "additionalProperties": false, "properties": {"kind": {"const": "classified"}, "issueFlow": {"type": "object", "additionalProperties": false, "properties": {"id": {"type": "string", "format": "uuid"}, "scopeDigest": {"type": "string", "pattern": "^[0-9a-f]{64}$"}}, "required": ["id", "scopeDigest"]}, "originClassification": {"type": "object", "additionalProperties": false, "properties": {"id": {"type": "string", "format": "uuid"}, "scopeDigest": {"type": "string", "pattern": "^[0-9a-f]{64}$"}}, "required": ["id", "scopeDigest"]}, "physicalSelection": {"oneOf": [{"type": "object", "additionalProperties": false, "properties": {"selectionKind": {"const": "unit_set"}, "namespaceCode": {"type": "string", "minLength": 1, "maxLength": 128}, "unitKeys": {"type": "array", "minItems": 1, "maxItems": 10000, "uniqueItems": true, "items": {"type": "string", "minLength": 1, "maxLength": 128}}}, "required": ["selectionKind", "namespaceCode", "unitKeys"]}, {"type": "object", "additionalProperties": false, "properties": {"selectionKind": {"const": "exact_interval"}, "namespaceCode": {"type": "string", "minLength": 1, "maxLength": 128}, "packageKey": {"type": "string", "minLength": 1, "maxLength": 128}, "sealedFrameDigest": {"type": "string", "pattern": "^[0-9a-f]{64}$"}, "coordinateKind": {"enum": ["length_mm", "unit_index"]}, "fromInclusive": {"type": "string", "pattern": "^(?:0|[1-9][0-9]{0,13})(?:\\.[0-9]{1,6})?$"}, "toExclusive": {"type": "string", "pattern": "^(?:0|[1-9][0-9]{0,13})(?:\\.[0-9]{1,6})?$"}}, "required": ["selectionKind", "namespaceCode", "packageKey", "sealedFrameDigest", "coordinateKind", "fromInclusive", "toExclusive"]}]}, "rawUnitEffect": {"oneOf": [{"type": "object", "additionalProperties": false, "properties": {"effectKind": {"const": "known_units"}, "unitKeys": {"type": "array", "minItems": 1, "maxItems": 10000, "uniqueItems": true, "items": {"type": "string", "minLength": 1, "maxLength": 128}}, "evidence": {"type": "object", "additionalProperties": false, "properties": {"documentRevisionId": {"type": "string", "format": "uuid"}, "contentDigest": {"type": "string", "pattern": "^[0-9a-f]{64}$"}}, "required": ["documentRevisionId", "contentDigest"]}}, "required": ["effectKind", "unitKeys", "evidence"]}, {"type": "object", "additionalProperties": false, "properties": {"effectKind": {"const": "unresolved"}, "missingEvidenceCodes": {"type": "array", "minItems": 1, "maxItems": 50, "uniqueItems": true, "items": {"type": "string", "minLength": 1, "maxLength": 128}}}, "required": ["effectKind", "missingEvidenceCodes"]}]}}, "required": ["kind", "issueFlow", "originClassification", "physicalSelection", "rawUnitEffect"]}]}, "policyRevisionId": {"type": "string", "format": "uuid"}, "approvalRef": {"type": "string", "format": "uuid"}}, "required": ["accountingRoute", "clientUseKey", "issueLine", "custody", "inputLotId", "quantity", "measurementEvidenceRef", "classification", "policyRevisionId"]}]}, "description": "本次实际耗用；无耗用工序须批准的不适用理由"}, "laborEntries": {"type": "array", "minItems": 0, "maxItems": 500, "items": {"type": "object", "additionalProperties": false, "properties": {"employeeId": {"type": "string", "format": "uuid", "description": "实际生产人员，与代录主体分开"}, "startsAt": {"type": "string", "format": "date-time", "pattern": "(?:Z|[+-][0-9]{2}:[0-9]{2})$", "description": "工作开始"}, "endsAt": {"type": "string", "format": "date-time", "pattern": "(?:Z|[+-][0-9]{2}:[0-9]{2})$", "description": "工作结束"}, "actualMinutes": {"type": "string", "pattern": "^(?:0|[1-9][0-9]{0,13})(?:\\.[0-9]{1,6})?$", "description": "实际分钟；非负，上限numeric(20,6)"}, "allocatedMinutes": {"type": "string", "pattern": "^(?:0|[1-9][0-9]{0,13})(?:\\.[0-9]{1,6})?$", "description": "本报告分配分钟；非负，上限numeric(20,6)"}, "sharedGroupCode": {"type": "string", "minLength": 1, "maxLength": 64, "description": "共享工时组"}, "isLeader": {"type": "boolean"}}, "required": ["employeeId", "startsAt", "endsAt", "actualMinutes", "allocatedMinutes", "isLeader"]}, "description": "实际人员及工时"}, "orderOutputAllocations": {"type": "array", "minItems": 0, "maxItems": 500, "items": {"type": "object", "additionalProperties": false, "properties": {"clientOutputLineKey": {"type": "string", "minL
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:mrpmes:u21:production.report.reviseDraft:event:published-versions",
+  "oneOf": [
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "eventId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "稳定事件ID"
+        },
+        "eventType": {
+          "const": "production.report.reviseDraft.recorded"
+        },
+        "schemaVersion": {
+          "const": "u21-core.1"
+        },
+        "receiptId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "原命令回执"
+        },
+        "sequence": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "受控流内序号"
+        },
+        "occurredAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "(?:Z|[+-][0-9]{2}:[0-9]{2})$",
+          "description": "服务器提交事件时刻"
+        },
+        "result": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "draftId": {
+              "type": "string",
+              "format": "uuid",
+              "description": "领域草稿"
+            },
+            "draftVersion": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "当前草稿版"
+            },
+            "state": {
+              "const": "draft"
+            }
+          },
+          "required": [
+            "draftId",
+            "draftVersion",
+            "state"
+          ]
+        }
+      },
+      "required": [
+        "eventId",
+        "eventType",
+        "schemaVersion",
+        "receiptId",
+        "sequence",
+        "occurredAt",
+        "result"
+      ],
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "$id": "urn:mrpmes:u21:production.report.reviseDraft:event",
+      "title": "production.report.reviseDraft event",
+      "description": "125：真实生产报工草稿，不过账；formal转换必须全body当前校验/独立绑定"
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "eventId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "稳定事件ID"
+        },
+        "eventType": {
+          "const": "production.report.reviseDraft.recorded"
+        },
+        "schemaVersion": {
+          "const": "u21-staged-report.1"
+        },
+        "receiptId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "原命令回执"
+        },
+        "sequence": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "受控流内序号"
+        },
+        "occurredAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "(?:Z|[+-][0-9]{2}:[0-9]{2})$",
+          "description": "服务器提交事件时刻"
+        },
+        "result": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "draftId": {
+              "type": "string",
+              "format": "uuid",
+              "description": "领域草稿"
+            },
+            "draftVersion": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "当前草稿版"
+            },
+            "state": {
+              "const": "draft"
+            },
+            "consumptionContractVersion": {
+              "const": "u21-material-use.1"
+            }
+          },
+          "required": [
+            "draftId",
+            "draftVersion",
+            "state",
+            "consumptionContractVersion"
+          ]
+        }
+      },
+      "required": [
+        "eventId",
+        "eventType",
+        "schemaVersion",
+        "receiptId",
+        "sequence",
+        "occurredAt",
+        "result"
+      ],
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "$id": "urn:mrpmes:u21:production.report.reviseDraft:event:staged1",
+      "title": "production.report.reviseDraft event",
+      "description": "125：真实生产报工草稿，不过账；formal转换必须全body当前校验/独立绑定"
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "eventId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "稳定事件ID"
+        },
+        "eventType": {
+          "const": "production.report.reviseDraft.recorded"
+        },
+        "schemaVersion": {
+          "const": "u21-production-draft.2"
+        },
+        "receiptId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "原命令回执"
+        },
+        "sequence": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "受控流内序号"
+        },
+        "occurredAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "(?:Z|[+-][0-9]{2}:[0-9]{2})$",
+          "description": "服务器提交事件时刻"
+        },
+        "result": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "draftId": {
+              "type": "string",
+              "format": "uuid",
+              "description": "领域草稿"
+            },
+            "draftVersion": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "当前草稿版"
+            },
+            "state": {
+              "const": "draft"
+            },
+            "consumptionContractVersion": {
+              "const": "u21-material-use.1"
+            },
+            "productionBodyContract": {
+              "const": "u21-production-dimension.2"
+            },
+            "birthContractCode": {
+              "const": "report-content.staged.3"
+            }
+          },
+          "required": [
+            "draftId",
+            "draftVersion",
+            "state",
+            "consumptionContractVersion",
+            "productionBodyContract",
+            "birthContractCode"
+          ]
+        }
+      },
+      "required": [
+        "eventId",
+        "eventType",
+        "schemaVersion",
+        "receiptId",
+        "sequence",
+        "occurredAt",
+        "result"
+      ],
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "$id": "urn:mrpmes:u21:production.report.reviseDraft:event:production-draft2",
+      "title": "production.report.reviseDraft event",
+      "description": "125：真实生产报工草稿，不过账；formal转换必须全body当前校验/独立绑定"
+    }
+  ],
+  "description": "199旧完整分支保持；追加staged1候选，非运行producer验收"
+}

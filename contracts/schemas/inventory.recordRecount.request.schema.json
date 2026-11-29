@@ -1,1 +1,811 @@
-{"$schema": "https://json-schema.org/draft/2020-12/schema", "$id": "urn:mrpmes:u21:inventory.recordRecount:request:group-versions", "oneOf": [{"type": "object", "additionalProperties": false, "properties": {"schemaVersion": {"const": "u21-core.1"}, "idempotencyKey": {"type": "string", "minLength": 1, "maxLength": 128}, "businessDate": {"type": "string", "format": "date", "description": "主体经营日历业务日；不会决定created_at分区"}, "reason": {"type": "string", "minLength": 1, "maxLength": 2000, "description": "原因；审批和审计用途"}, "approvalRef": {"type": "string", "format": "uuid", "description": "服务端核验的批准身份"}, "dependencySnapshotId": {"type": "string", "format": "uuid", "description": "跨对象读取快照身份"}, "payload": {"type": "object", "additionalProperties": false, "properties": {"stockCount": {"type": "object", "additionalProperties": false, "properties": {"id": {"type": "string", "format": "uuid", "description": "业务对象ID"}, "expectedVersion": {"type": "integer", "minimum": 1, "description": "读取时对象版本"}}, "required": ["id", "expectedVersion"]}, "cutoffSnapshotId": {"type": "string", "format": "uuid", "description": "正式截点范围"}, "movementWatermark": {"type": "string", "minLength": 1, "maxLength": 2000, "description": "截至后移动核对水位"}, "lines": {"type": "array", "minItems": 1, "maxItems": 500, "items": {"type": "object", "additionalProperties": false, "properties": {"countLine": {"type": "object", "additionalProperties": false, "properties": {"id": {"type": "string", "format": "uuid", "description": "业务对象ID"}, "expectedVersion": {"type": "integer", "minimum": 1, "description": "读取时对象版本"}}, "required": ["id", "expectedVersion"]}, "measuredQuantity": {"type": "object", "additionalProperties": false, "properties": {"value": {"type": "string", "pattern": "^(?:0|[1-9][0-9]{0,13})(?:\\.[0-9]{1,6})?$", "description": "真实实盘数量，允许0；未观察不得伪填0"}, "uomId": {"type": "string", "format": "uuid", "description": "计量单位；必须与对象量纲兼容"}}, "required": ["value", "uomId"]}, "measuredWeightKg": {"type": "string", "pattern": "^(?:0|[1-9][0-9]{0,13})(?:\\.[0-9]{1,6})?$", "description": "实际称重，允许0；非负，上限numeric(20,6)"}, "countedAt": {"type": "string", "format": "date-time", "pattern": "(?:Z|[+-][0-9]{2}:[0-9]{2})$", "description": "真实计数时刻"}, "evidenceRevisionIds": {"type": "array", "minItems": 1, "maxItems": 500, "items": {"type": "string", "format": "uuid", "description": "受权且已完成上传的文件修订ID"}, "description": "证据文件修订，服务器查摘要及访问范围"}, "countedByEmployeeId": {"type": "string", "format": "uuid"}}, "required": ["countLine", "measuredQuantity", "countedAt", "evidenceRevisionIds", "countedByEmployeeId"]}, "description": "实际计数行"}, "countingPolicyRevisionId": {"type": "string", "format": "uuid", "description": "计数复盘规则"}}, "required": ["stockCount", "cutoffSnapshotId", "movementWatermark", "lines", "countingPolicyRevisionId"]}}, "required": ["schemaVersion", "idempotencyKey", "businessDate", "reason", "payload"], "$schema": "https://json-schema.org/draft/2020-12/schema", "$id": "urn:mrpmes:u21:inventory.recordRecount:request", "title": "独立复盘请求"}, {"type": "object", "additionalProperties": false, "properties": {"schemaVersion": {"const": "u21-dimension-count.1"}, "idempotencyKey": {"type": "string", "minLength": 1, "maxLength": 128}, "businessDate": {"type": "string", "format": "date", "description": "主体经营日历业务日；不会决定created_at分区"}, "reason": {"type": "string", "minLength": 1, "maxLength": 2000, "description": "原因；审批和审计用途"}, "approvalRef": {"type": "string", "format": "uuid", "description": "服务端核验的批准身份"}, "dependencySnapshotId": {"type": "string", "format": "uuid", "description": "跨对象读取快照身份"}, "payload": {"type": "object", "additionalProperties": false, "properties": {"stockCount": {"type": "object", "additionalProperties": false, "properties": {"id": {"type": "string", "format": "uuid"}, "expectedVersion": {"type": "string", "minLength": 1, "maxLength": 19, "pattern": "^(?:[1-9][0-9]{0,17}|9223372036854775807|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6])$", "description": "实际正BIGINT业务CAS的十进制字符串，不JS number"}}, "required": ["id", "expectedVersion"]}, "countRevisionId": {"type": "string", "format": "uuid"}, "cutoffSnapshotId": {"type": "string", "format": "uuid"}, "movementWatermark": {"type": "string", "minLength": 1, "maxLength": 2000}, "countingPolicyRevisionId": {"type": "string", "format": "uuid"}, "lines": {"type": "array", "minItems": 1, "maxItems": 100, "items": {"type": "object", "additionalProperties": false, "properties": {"clientLineKey": {"type": "string", "minLength": 1, "maxLength": 128}, "countLine": {"type": "object", "additionalProperties": false, "properties": {"id": {"type": "string", "format": "uuid"}, "expectedVersion": {"type": "string", "minLength": 1, "maxLength": 19, "pattern": "^(?:[1-9][0-9]{0,17}|9223372036854775807|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6])$", "description": "实际正BIGINT业务CAS的十进制字符串，不JS number"}}, "required": ["id", "expectedVersion"]}, "measuredQuantity": {"type": "object", "additionalProperties": false, "properties": {"value": {"type": "string", "pattern": "^(?:0|[1-9][0-9]{0,13})(?:\\.[0-9]{1,6})?$"}, "uomId": {"type": "string", "format": "uuid"}}, "required": ["value", "uomId"]}, "measuredWeightKg": {"anyOf": [{"type": "string", "pattern": "^(?:0|[1-9][0-9]{0,13})(?:\\.[0-9]{1,6})?$"}, {"type": "null"}]}, "countedAt": {"type": "string", "format": "date-time", "pattern": "(?:Z|[+-][0-9]{2}:[0-9]{2})$"}, "countedByEmployeeId": {"type": "string", "format": "uuid"}, "evidenceRevisionIds": {"type": "array", "minItems": 1, "maxItems": 500, "uniqueItems": true, "items": {"type": "string", "format": "uuid"}}, "groupObservations": {"type": "array", "minItems": 1, "maxItems": 100, "items": {"oneOf": [{"type": "object", "additionalProperties": false, "properties": {"countedPieceCount": {"anyOf": [{"anyOf": [{"const": "0"}, {"type": "string", "minLength": 1, "maxLength": 19, "pattern": "^(?:[1-9][0-9]{0,17}|9223372036854775807|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6])$", "description": "实际正BIGINT业务CAS的十进制字符串，不JS number"}]}, {"type": "null"}]}, "countedNativeQty": {"anyOf": [{"type": "string", "pattern": "^(?:0|[1-9][0-9]{0,13})(?:\\.[0-9]{1,6})?$"}, {"type": "null"}]}, "uomId": {"type": "string", "format": "uuid"}, "sourceEvidenceRevisionId": {"anyOf": [{"type": "string", "format": "uuid"}, {"type": "null"}]}, "sourceScopeKind": {"const": "recognized_existing"}, "dimensionGroupId": {"type": "string", "format": "uuid"}, "cutoffDimensionId": {"type": "string", "format": "uuid"}}, "required": ["countedPieceCount", "countedNativeQty", "uomId", "sourceEvidenceRevisionId", "sourceScopeKind", "dimensionGroupId", "cutoffDimensionId"]}, {"type": "object", "additionalProperties": false, "properties": {"countedPieceCount": {"anyOf": [{"anyOf": [{"const": "0"}, {"type": "string", "minLength": 1, "maxLength": 19, "pattern": "^(?:[1-9][0-9]{0,17}|9223372036854775807|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6])$", "description": "实际正BIGINT业务CAS的十进制字符串，不JS number"}]}, {"type": "null"}]}, "countedNativeQty": {"anyOf": [{"type": "string", "pattern": "^(?:0|[1-9][0-9]{0,13})(?:\\.[0-9]{1,6})?$"}, {"type": "null"}]}, "uomId": {"type": "string", "format": "uuid"}, "sourceEvidenceRevisionId": {"type": "string", "format": "uuid"}, "sourceScopeKind": {"const": "recognized_discovered"}, "dimensionGroupId": {"type": "string", "format": "uuid"}}, "required": ["countedPieceCount", "countedNativeQty", "uomId", "sourceEvidenceRevisionId", "sourceScopeKind", "dimensionGroupId"]}, {"type": "object", "additionalProperties": false, "properties": {"countedPieceCount": {"anyOf": [{"anyOf": [{"const": "0"}, {"type": "string", "minLength": 1, "maxLength": 19, "pattern": "^(?:[1-9][0-9]{0,17}|9223372036854775807|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6])$", "description": "实际正BIGINT业务CAS的十进制字符串，不JS number"}]}, {"type": "null"}]}, "countedNativeQty": {"anyOf": [{"type": "string", "pattern": "^(?:0|[1-9][0-9]{0,13})(?:\\.[0-9]{1,6})?$"}, {"type": "null"}]}, "uomId": {"type": "string", "format": "uuid"}, "sourceEvidenceRevisionId": {"anyOf": [{"type": "string", "format": "uuid"}, {"type": "null"}]}, "sourceScopeKind": {"const": "unclassified"}}, "required": ["countedPieceCount", "countedNativeQty", "uomId", "sourceEvidenceRevisionId", "sourceScopeKind"]}]}}, "previousObservationId": {"type": "string", "format": "uuid"}}, "required": ["clientLineKey", "countLine", "measuredQuantity", "measuredWeightKg", "countedAt", "countedByEmployeeId", "evidenceRevisionIds", "groupObservations", "previousObservationId"]}}}, "required": ["stockCount", "countRevisionId", "cutoffSnapshotId", "movementWatermark", "countingPolicyRevisionId", "lines"]}}, "required": ["schemaVersion", "idempotencyKey", "businessDate", "reason", "payload"], "$schema": "https://json-schema.org/draft/2020-12/schema", "$id": "urn:mrpmes:u21:inventory.recordRecount:request:dimension1", "title": "独立复盘请求", "description": "177group公开分支，固定cutoff/实际观察/选择scope与员工来源由服务核，非runtime"}, {"type": "object", "additionalProperties": false, "properties": {"schemaVersion": {"const": "u21-count-capture.1"}, "idempotencyKey": {"type": "string", "minLength": 1, "maxLength": 128}, "businessDate": {"type": "string", "format": "date", "description": "主体经营日历业务日；不会决定created_at分区"}, "reason": {"type": "string", "minLength": 1, "maxLength": 2000, "description": "原因；审批和审计用途"}, "approvalRef": {"type": "string", "format": "uuid", "description": "服务端核验的批准身份"}, "dependencySnapshotId": {"type": "string", "format": "uuid", "description": "跨对象读取快照身份"}, "payload": {"type": "object", "additionalProperties": false, "properties": {"stockCount": {"type": "object", "additionalProperties": false, "properties": {"id": {"type": "string", "format": "uuid"}, "expectedVersion": {"type": "string", "minLength": 1, "maxLength": 19, "pattern": "^(?:[1-9][0-9]{0,17}|9223372036854775807|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6])$", "description": "实际正BIGINT业务CAS的十进制字符串，不JS number"}}, "required": ["id", "expectedVersion"]}, "countRevisionId": {"type": "string", "format": "uuid"}, "cutoffSnapshotId": {"type": "string", "format": "uuid"}, "movementWatermark": {"type": "string", "minLength": 1, "maxLength": 2000}, "countingPolicyRevisionId": {"type": "string", "format": "uuid"}, "lines": {"type": "array", "minItems": 1, "maxItems": 100, "items": {"type": "object", "additionalProperties": false, "properties": {"clientLineKey": {"type": "string", "minLength": 1, "maxLength": 128}, "countLine": {"type": "object", "additionalProperties": false, "properties": {"id": {"type": "string", "format": "uuid"}, "expectedVersion": {"type": "string", "minLength": 1, "maxLength": 19, "pattern": "^(?:[1-9][0-9]{0,17}|9223372036854775807|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6])$", "description": "实际正BIGINT业务CAS的十进制字符串，不JS number"}}, "required": ["id", "expectedVersion"]}, "measuredQuantity": {"type": "object", "additionalProperties": false, "properties": {"value": {"type": "string", "pattern": "^(?:0|[1-9][0-9]{0,13})(?:\\.[0-9]{1,6})?$"}, "uomId": {"type": "string", "format": "uuid"}}, "required": ["value", "uomId"]}, "measuredWeightKg": {"anyOf": [{"type": "string", "pattern": "^(?:0|[1-9][0-9]{0,13})(?:\\.[0-9]{1,6})?$"}, {"type": "null"}]}, "countedAt": {"type": "string", "format": "date-time", "pattern": "(?:Z|[+-][0-9]{2}:[0-9]{2})$"}, "countedByEmployeeId": {"type": "string", "format": "uuid"}, "evidenceRevisionIds": {"type": "array", "minItems": 1, "maxItems": 500, "uniqueItems": true, "items": {"type": "string", "format": "uuid"}}, "groupObservations": {"type": "array", "minItems": 1, "maxItems": 100, "items": {"oneOf": [{"type": "object", "additionalProperties": false, "properties": {"countedPieceCount": {"anyOf": [{"anyOf": [{"const": "0"}, {"type": "string", "minLength": 1, "maxLength": 19, "pattern": "^(?:[1-9][0-9]{0,17}|9223372036854775807|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6])$", "description": "实际正BIGINT业务CAS的十进制字符串，不JS number"}]}, {"type": "null"}]}, "countedNativeQty": {"anyOf": [{"type": "string", "pattern": "^(?:0|[1-9][0-9]{0,13})(?:\\.[0-9]{1,6})?$"}, {"type": "null"}]}, "uomId": {"type": "string", "format": "uuid"}, "sourceEvidenceRevisionId": {"anyOf": [{"type": "string", "format": "uuid"}, {"type": "null"}]}, "sourceScopeKind": {"const": "recognized_existing"}, "dimensionGroupId": {"type": "string", "format": "uuid"}, "cutoffDimensionId": {"type": "string", "format": "uuid"}}, "required": ["countedPieceCount", "countedNativeQty", "uomId", "sourceEvidenceRevisionId", "sourceScopeKind", "dimensionGroupId", "cutoffDimensionId"]}, {"type": "object", "additionalProperties": false, "properties": {"countedPieceCount": {"anyOf": [{"anyOf": [{"const": "0"}, {"type": "string", "minLength": 1, "maxLength": 19, "pattern": "^(?:[1-9][0-9]{0,17}|9223372036854775807|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6])$", "description": "实际正BIGINT业务CAS的十进制字符串，不JS number"}]}, {"type": "null"}]}, "countedNativeQty": {"anyOf": [{"type": "string", "pattern": "^(?:0|[1-9][0-9]{0,13})(?:\\.[0-9]{1,6})?$"}, {"type": "null"}]}, "uomId": {"type": "string", "format": "uuid"}, "sourceEvidenceRevisionId": {"type": "string", "format": "uuid"}, "sourceScopeKind": {"const": "recognized_discovered"}, "dimensionGroupId": {"type": "string", "format": "uuid"}}, "required": ["countedPieceCount", "countedNativeQty", "uomId", "sourceEvidenceRevisionId", "sourceScopeKind", "dimensionGroupId"]}, {"type": "object", "additionalProperties": false, "properties": {"countedPieceCount": {"anyOf": [{"anyOf": [{"const": "0"}, {"type": "string", "minLength": 1, "maxLength": 19, "pattern": "^(?:[1-9][0-9]{0,17}|9223372036854775807|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6])$", "description": "实际正BIGINT业务CAS的十进制字符串，不JS number"}]}, {"type": "null"}]}, "countedNativeQty": {"anyOf": [{"type": "string", "pattern": "^(?:0|[1-9][0-9]{0,13})(?:\\.[0-9]{1,6})?$"}, {"type": "null"}]}, "uomId": {"type": "string", "format": "uuid"}, "sourceEvidenceRevisionId": {"anyOf": [{"type": "string", "format": "uuid"}, {"type": "null"}]}, "sourceScopeKind": {"const": "unclassified"}}, "required": ["countedPieceCount", "countedNativeQty", "uomId", "sourceEvidenceRevisionId", "sourceScopeKind"]}]}}, "previousObservationId": {"type": "string", "format": "uuid"}}, "required": ["clientLineKey", "countLine", "measuredQuantity", "measuredWeightKg", "countedAt", "countedByEmployeeId", "evidenceRevisionIds", "groupObservations", "previousObservationId"]}}, "cutoffCapture": {"type": "object", "additionalProperties": false, "properties": {"id": {"type": "string", "format": "uuid"}, "captureKind": {"const": "cutoff"}, "sourceDigest": {"type": "string", "pattern": "^[0-9a-f]{64}$"}, "schemaCode": {"const": "count-source-capture.body.1"}, "schemaDigest": {"type": "string", "pattern": "^[0-9a-f]{64}$"}}, "required": ["id", "captureKind", "sourceDigest", "schemaCode", "schemaDigest"]}}, "required": ["stockCount", "countRevisionId", "cutoffSnapshotId", "movementWatermark", "countingPolicyRevisionId", "lines", "cutoffCapture"]}}, "required": ["schemaVersion", "idempotencyKey", "businessDate", "reason", "payload"], "$schema": "https://json-schema.org/draft/2020-12/schema", "$id": "urn:mrpmes:u21:inventory.recordRecount:request:count-capture1", "title": "独立复盘请求", "description": "177group公开分支，固定cutoff/实际观察/选择scope与员工来源由服务核，非runtime"}, {"type": "object", "additionalProperties": false, "properties": {"schemaVersion": {"const": "u21-count-audit.1"}, "idempotencyKey": {"type": "string", "minLength": 1, "maxLength": 128}, "businessDate": {"type": "string", "format": "date", "description": "主体经营日历业务日；不会决定created_at分区"}, "reason": {"type": "string", "minLength": 1, "maxLength": 2000, "description": "原因；审批和审计用途"}, "approvalRef": {"type": "string", "format": "uuid", "description": "服务端核验的批准身份"}, "dependencySnapshotId": {"type": "string", "format": "uuid", "description": "跨对象读取快照身份"}, "payload": {"type": "object", "additionalProperties": false, "properties": {"stockCount": {"type": "object", "additionalProperties": false, "properties": {"id": {"type": "string", "format": "uuid"}, "expectedVersion": {"type": "string", "minLength": 1, "maxLength": 19, "pattern": "^(?:[1-9][0-9]{0,17}|9223372036854775807|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6])$", "description": "实际正BIGINT业务CAS的十进制字符串，不JS number"}}, "required": [
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:mrpmes:u21:inventory.recordRecount:event:group-versions",
+  "oneOf": [
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "eventId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "稳定事件ID"
+        },
+        "eventType": {
+          "const": "inventory.count.recount.recorded"
+        },
+        "schemaVersion": {
+          "const": "u21-core.1"
+        },
+        "receiptId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "原命令回执"
+        },
+        "sequence": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "受控流内序号"
+        },
+        "occurredAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "(?:Z|[+-][0-9]{2}:[0-9]{2})$",
+          "description": "服务器提交事件时刻"
+        },
+        "result": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "stockCountId": {
+              "type": "string",
+              "format": "uuid",
+              "description": "原盘点"
+            },
+            "countObservationIds": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 500,
+              "items": {
+                "type": "string",
+                "format": "uuid",
+                "description": "实际计数证据"
+              },
+              "description": "实际计数证据"
+            },
+            "stage": {
+              "const": "recount"
+            }
+          },
+          "required": [
+            "stockCountId",
+            "countObservationIds",
+            "stage"
+          ]
+        }
+      },
+      "required": [
+        "eventId",
+        "eventType",
+        "schemaVersion",
+        "receiptId",
+        "sequence",
+        "occurredAt",
+        "result"
+      ],
+      "$schema": "https://json-schema.org/draft/2020-12/schema"
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "eventId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "稳定事件ID"
+        },
+        "eventType": {
+          "const": "inventory.count.recount.recorded"
+        },
+        "schemaVersion": {
+          "const": "u21-dimension-count.1"
+        },
+        "receiptId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "原命令回执"
+        },
+        "sequence": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "受控流内序号"
+        },
+        "occurredAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "(?:Z|[+-][0-9]{2}:[0-9]{2})$",
+          "description": "服务器提交事件时刻"
+        },
+        "result": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "stockCountId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "countRevisionId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "cutoffSnapshotId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "movementWatermark": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2000
+            },
+            "sourceDigest": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "observationIds": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 100,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            "dimensionObservationIds": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 10000,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          },
+          "required": [
+            "stockCountId",
+            "countRevisionId",
+            "cutoffSnapshotId",
+            "movementWatermark",
+            "sourceDigest",
+            "observationIds",
+            "dimensionObservationIds"
+          ]
+        }
+      },
+      "required": [
+        "eventId",
+        "eventType",
+        "schemaVersion",
+        "receiptId",
+        "sequence",
+        "occurredAt",
+        "result"
+      ],
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "$id": "urn:mrpmes:u21:inventory.recordRecount:event:dimension1",
+      "description": "177group公开分支，固定cutoff/实际观察/选择scope与员工来源由服务核，非runtime"
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "eventId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "稳定事件ID"
+        },
+        "eventType": {
+          "const": "inventory.count.recount.recorded"
+        },
+        "schemaVersion": {
+          "const": "u21-count-capture.1"
+        },
+        "receiptId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "原命令回执"
+        },
+        "sequence": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "受控流内序号"
+        },
+        "occurredAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "(?:Z|[+-][0-9]{2}:[0-9]{2})$",
+          "description": "服务器提交事件时刻"
+        },
+        "result": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "stockCountId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "countRevisionId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "cutoffSnapshotId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "movementWatermark": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2000
+            },
+            "sourceDigest": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "observationIds": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 100,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            "dimensionObservationIds": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 10000,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            "cutoffCapture": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "captureKind": {
+                  "const": "cutoff"
+                },
+                "sourceDigest": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                },
+                "schemaCode": {
+                  "const": "count-source-capture.body.1"
+                },
+                "schemaDigest": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                }
+              },
+              "required": [
+                "id",
+                "captureKind",
+                "sourceDigest",
+                "schemaCode",
+                "schemaDigest"
+              ]
+            },
+            "cutoffMovementVector": {
+              "type": "array",
+              "maxItems": 500,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "periodId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "scopeStateId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "scopeCode": {
+                    "enum": [
+                      "inventory",
+                      "receivable",
+                      "payable",
+                      "payroll",
+                      "cost",
+                      "general_ledger"
+                    ]
+                  },
+                  "sourceWatermark": {
+                    "anyOf": [
+                      {
+                        "const": "0"
+                      },
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 19,
+                        "pattern": "^(?:[1-9][0-9]{0,17}|9223372036854775807|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6])$",
+                        "description": "实际正BIGINT业务CAS的十进制字符串，不JS number"
+                      }
+                    ]
+                  },
+                  "fenceVersion": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 19,
+                    "pattern": "^(?:[1-9][0-9]{0,17}|9223372036854775807|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6])$",
+                    "description": "实际正BIGINT业务CAS的十进制字符串，不JS number"
+                  }
+                },
+                "required": [
+                  "periodId",
+                  "scopeStateId",
+                  "scopeCode",
+                  "sourceWatermark",
+                  "fenceVersion"
+                ]
+              },
+              "minItems": 1
+            }
+          },
+          "required": [
+            "stockCountId",
+            "countRevisionId",
+            "cutoffSnapshotId",
+            "movementWatermark",
+            "sourceDigest",
+            "observationIds",
+            "dimensionObservationIds",
+            "cutoffCapture",
+            "cutoffMovementVector"
+          ]
+        }
+      },
+      "required": [
+        "eventId",
+        "eventType",
+        "schemaVersion",
+        "receiptId",
+        "sequence",
+        "occurredAt",
+        "result"
+      ],
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "$id": "urn:mrpmes:u21:inventory.recordRecount:event:count-capture1",
+      "description": "177group公开分支，固定cutoff/实际观察/选择scope与员工来源由服务核，非runtime"
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "eventId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "稳定事件ID"
+        },
+        "eventType": {
+          "const": "inventory.count.recount.recorded"
+        },
+        "schemaVersion": {
+          "const": "u21-count-audit.1"
+        },
+        "receiptId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "原命令回执"
+        },
+        "sequence": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "受控流内序号"
+        },
+        "occurredAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "(?:Z|[+-][0-9]{2}:[0-9]{2})$",
+          "description": "服务器提交事件时刻"
+        },
+        "result": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "stockCountId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "countRevisionId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "cutoffSnapshotId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "movementWatermark": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2000
+            },
+            "sourceDigest": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "observationIds": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 100,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            "dimensionObservationIds": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 10000,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            "cutoffCapture": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "captureKind": {
+                  "const": "cutoff"
+                },
+                "sourceDigest": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                },
+                "schemaCode": {
+                  "const": "count-source-capture.body.1"
+                },
+                "schemaDigest": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                }
+              },
+              "required": [
+                "id",
+                "captureKind",
+                "sourceDigest",
+                "schemaCode",
+                "schemaDigest"
+              ]
+            },
+            "cutoffMovementVector": {
+              "type": "array",
+              "maxItems": 500,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "periodId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "scopeStateId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "scopeCode": {
+                    "enum": [
+                      "inventory",
+                      "receivable",
+                      "payable",
+                      "payroll",
+                      "cost",
+                      "general_ledger"
+                    ]
+                  },
+                  "sourceWatermark": {
+                    "anyOf": [
+                      {
+                        "const": "0"
+                      },
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 19,
+                        "pattern": "^(?:[1-9][0-9]{0,17}|9223372036854775807|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6])$",
+                        "description": "实际正BIGINT业务CAS的十进制字符串，不JS number"
+                      }
+                    ]
+                  },
+                  "fenceVersion": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 19,
+                    "pattern": "^(?:[1-9][0-9]{0,17}|9223372036854775807|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6])$",
+                    "description": "实际正BIGINT业务CAS的十进制字符串，不JS number"
+                  }
+                },
+                "required": [
+                  "periodId",
+                  "scopeStateId",
+                  "scopeCode",
+                  "sourceWatermark",
+                  "fenceVersion"
+                ]
+              },
+              "minItems": 1
+            },
+            "comparisonAudit": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "eventId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "eventCreatedAt": {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "(?:Z|[+-][0-9]{2}:[0-9]{2})$"
+                },
+                "schemaCode": {
+                  "const": "count-comparison-audit.1"
+                },
+                "changesDigest": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                }
+              },
+              "required": [
+                "eventId",
+                "eventCreatedAt",
+                "schemaCode",
+                "changesDigest"
+              ]
+            }
+          },
+          "required": [
+            "stockCountId",
+            "countRevisionId",
+            "cutoffSnapshotId",
+            "movementWatermark",
+            "sourceDigest",
+            "observationIds",
+            "dimensionObservationIds",
+            "cutoffCapture",
+            "cutoffMovementVector",
+            "comparisonAudit"
+          ]
+        }
+      },
+      "required": [
+        "eventId",
+        "eventType",
+        "schemaVersion",
+        "receiptId",
+        "sequence",
+        "occurredAt",
+        "result"
+      ],
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "$id": "urn:mrpmes:u21:inventory.recordRecount:event:count-audit1",
+      "description": "177group公开分支，固定cutoff/实际观察/选择scope与员工来源由服务核，非runtime"
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "eventId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "稳定事件ID"
+        },
+        "eventType": {
+          "const": "inventory.count.recount.recorded"
+        },
+        "schemaVersion": {
+          "const": "u21-count-capture.2"
+        },
+        "receiptId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "原命令回执"
+        },
+        "sequence": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "受控流内序号"
+        },
+        "occurredAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "(?:Z|[+-][0-9]{2}:[0-9]{2})$",
+          "description": "服务器提交事件时刻"
+        },
+        "result": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "stockCountId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "countRevisionId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "cutoffSnapshotId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "movementWatermark": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2000
+            },
+            "sourceDigest": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "observationIds": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 100,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            "dimensionObservationIds": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 10000,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            "cutoffCapture": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "captureKind": {
+                  "const": "cutoff"
+                },
+                "sourceDigest": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                },
+                "schemaCode": {
+                  "const": "count-source-capture.body.3"
+                },
+                "schemaDigest": {
+                  "const": "62040897f71e892d0cd9e5ab2ee0ee868b60fa4c85363a7f4c8e2eba6115deb9"
+                }
+              },
+              "required": [
+                "id",
+                "captureKind",
+                "sourceDigest",
+                "schemaCode",
+                "schemaDigest"
+              ]
+            },
+            "cutoffMovementVector": {
+              "type": "array",
+              "maxItems": 500,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "periodId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "scopeStateId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "scopeCode": {
+                    "enum": [
+                      "inventory",
+                      "receivable",
+                      "payable",
+                      "payroll",
+                      "cost",
+                      "general_ledger"
+                    ]
+                  },
+                  "sourceWatermark": {
+                    "anyOf": [
+                      {
+                        "const": "0"
+                      },
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 19,
+                        "pattern": "^(?:[1-9][0-9]{0,17}|9223372036854775807|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6])$",
+                        "description": "实际正BIGINT业务CAS的十进制字符串，不JS number"
+                      }
+                    ]
+                  },
+                  "fenceVersion": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 19,
+                    "pattern": "^(?:[1-9][0-9]{0,17}|9223372036854775807|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6])$",
+                    "description": "实际正BIGINT业务CAS的十进制字符串，不JS number"
+                  }
+                },
+                "required": [
+                  "periodId",
+                  "scopeStateId",
+                  "scopeCode",
+                  "sourceWatermark",
+                  "fenceVersion"
+                ]
+              },
+              "minItems": 1
+            },
+            "comparisonAudit": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "eventId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "eventCreatedAt": {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "(?:Z|[+-][0-9]{2}:[0-9]{2})$"
+                },
+                "schemaCode": {
+                  "const": "count-comparison-audit.1"
+                },
+                "changesDigest": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                }
+              },
+              "required": [
+                "eventId",
+                "eventCreatedAt",
+                "schemaCode",
+                "changesDigest"
+              ]
+            }
+          },
+          "required": [
+            "stockCountId",
+            "countRevisionId",
+            "cutoffSnapshotId",
+            "movementWatermark",
+            "sourceDigest",
+            "observationIds",
+            "dimensionObservationIds",
+            "cutoffCapture",
+            "cutoffMovementVector",
+            "comparisonAudit"
+          ]
+        }
+      },
+      "required": [
+        "eventId",
+        "eventType",
+        "schemaVersion",
+        "receiptId",
+        "sequence",
+        "occurredAt",
+        "result"
+      ],
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "$id": "urn:mrpmes:u21:inventory.recordRecount:event:count-capture2",
+      "description": "177group公开分支，固定cutoff/实际观察/选择scope与员工来源由服务核，非runtime"
+    }
+  ],
+  "description": "195保所有旧分支，capture.2绑定body.3固定签发摘要，继承audit.1；非完整producer/运行证明"
+}

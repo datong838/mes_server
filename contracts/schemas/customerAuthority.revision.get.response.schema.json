@@ -1,1 +1,2470 @@
-{"type": "object", "additionalProperties": false, "properties": {"authority": {"$ref": "#/$defs/Row__customer_engineering_authority_revision"}, "control": {"$ref": "#/$defs/Row__customer_engineering_authority_control"}, "selectedQualification": {"oneOf": [{"$ref": "#/$defs/Row__customer_engineering_verification"}, {"type": "null"}]}, "contentAvailability": {"enum": ["not_requested", "available"]}, "authorityCapture": {"oneOf": [{"$ref": "#/$defs/AuthorityCapture"}, {"type": "null"}]}, "qualificationCapture": {"oneOf": [{"$ref": "#/$defs/VerificationCapture"}, {"type": "null"}]}, "readAt": {"type": "string", "format": "date-time", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{6}Z$"}}, "required": ["authority", "control", "selectedQualification", "contentAvailability", "authorityCapture", "qualificationCapture", "readAt"], "allOf": [{"if": {"properties": {"selectedQualification": {"type": "null"}}, "required": ["selectedQualification"]}, "then": {"properties": {"qualificationCapture": {"type": "null"}}, "required": ["qualificationCapture"]}}, {"if": {"allOf": [{"properties": {"contentAvailability": {"const": "available"}}, "required": ["contentAvailability"]}, {"properties": {"selectedQualification": {"type": "object"}}, "required": ["selectedQualification"]}]}, "then": {"properties": {"qualificationCapture": {"$ref": "#/$defs/VerificationCapture"}}, "required": ["qualificationCapture"]}}, {"if": {"properties": {"contentAvailability": {"const": "available"}}, "required": ["contentAvailability"]}, "then": {"properties": {"authorityCapture": {"$ref": "#/$defs/AuthorityCapture"}}, "required": ["authorityCapture"]}, "else": {"properties": {"authorityCapture": {"type": "null"}, "qualificationCapture": {"type": "null"}}, "required": ["authorityCapture", "qualificationCapture"]}}], "$defs": {"Row__customer_engineering_authority_revision": {"type": "object", "additionalProperties": false, "properties": {"id": {"type": "string", "format": "uuid"}, "tenant_id": {"type": "string", "format": "uuid"}, "created_at": {"type": "string", "format": "date-time", "pattern": "(?:Z|[+-][0-9]{2}:[0-9]{2})$"}, "created_by": {"type": "string", "format": "uuid"}, "customer_id": {"type": "string", "format": "uuid"}, "legal_entity_id": {"type": "string", "format": "uuid"}, "authority_code": {"type": "string", "maxLength": 64}, "revision_no": {"type": "integer", "minimum": -2147483648, "maximum": 2147483647}, "previous_revision_id": {"oneOf": [{"type": "string", "format": "uuid"}, {"type": "null"}]}, "principal_kind": {"type": "string", "maxLength": 32}, "contact_id": {"oneOf": [{"type": "string", "format": "uuid"}, {"type": "null"}]}, "principal_key_digest": {"type": "string", "maxLength": 64}, "scope_kind": {"type": "string", "maxLength": 32}, "item_id": {"oneOf": [{"type": "string", "format": "uuid"}, {"type": "null"}]}, "spec_id": {"oneOf": [{"type": "string", "format": "uuid"}, {"type": "null"}]}, "sales_order_id": {"oneOf": [{"type": "string", "format": "uuid"}, {"type": "null"}]}, "permitted_actions": {"type": "string", "minLength": 2, "description": "原JSONB规范文本；必须按真实owner/可信Schema二次解码，不直接执行或当资格"}, "validity_mode": {"type": "string", "maxLength": 24}, "valid_from": {"type": "string", "format": "date-time", "pattern": "(?:Z|[+-][0-9]{2}:[0-9]{2})$"}, "valid_until": {"oneOf": [{"type": "string", "format": "date-time", "pattern": "(?:Z|[+-][0-9]{2}:[0-9]{2})$"}, {"type": "null"}]}, "source_document_revision_id": {"type": "string", "format": "uuid"}, "source_document_digest": {"type": "string", "maxLength": 64}, "capture_schema_revision_id": {"type": "string", "format": "uuid"}, "capture_document_revision_id": {"type": "string", "format": "uuid"}, "capture_document_digest": {"type": "string", "maxLength": 64}, "qualification_policy_revision_id": {"type": "string", "format": "uuid"}, "receipt_id": {"type": "string", "format": "uuid"}, "command_revision_id": {"type": "string", "format": "uuid"}, "command_code": {"type": "string", "maxLength": 128}, "idempotency_key": {"type": "string", "maxLength": 128}, "payload_digest": {"type": "string", "maxLength": 64}}, "required": ["id", "tenant_id", "created_at", "created_by", "customer_id", "legal_entity_id", "authority_code", "revision_no", "previous_revision_id", "principal_kind", "contact_id", "principal_key_digest", "scope_kind", "item_id", "spec_id", "sales_order_id", "permitted_actions", "validity_mode", "valid_from", "valid_until", "source_document_revision_id", "source_document_digest", "capture_schema_revision_id", "capture_document_revision_id", "capture_document_digest", "qualification_policy_revision_id", "receipt_id", "command_revision_id", "command_code", "idempotency_key", "payload_digest"]}, "Row__customer_engineering_authority_control": {"type": "object", "additionalProperties": false, "properties": {"id": {"type": "string", "format": "uuid"}, "tenant_id": {"type": "string", "format": "uuid"}, "created_at": {"type": "string", "format": "date-time", "pattern": "(?:Z|[+-][0-9]{2}:[0-9]{2})$"}, "created_by": {"type": "string", "format": "uuid"}, "authority_revision_id": {"type": "string", "format": "uuid"}, "lifecycle_version": {"type": "string", "pattern": "^-?(?:0|[1-9][0-9]{0,18})$", "description": "原PG bigint十进制文本；真实SQL类型与后续语义核64位边界，不用JS number"}, "state": {"type": "string", "maxLength": 32}, "accepted_verification_id": {"oneOf": [{"type": "string", "format": "uuid"}, {"type": "null"}]}, "activation_approval_id": {"oneOf": [{"type": "string", "format": "uuid"}, {"type": "null"}]}, "effective_revoked_at": {"oneOf": [{"type": "string", "format": "date-time", "pattern": "(?:Z|[+-][0-9]{2}:[0-9]{2})$"}, {"type": "null"}]}, "last_resolution_id": {"oneOf": [{"type": "string", "format": "uuid"}, {"type": "null"}]}, "accepted_verification_kind": {"oneOf": [{"type": "string", "maxLength": 32}, {"type": "null"}]}, "accepted_verification_result": {"oneOf": [{"type": "string", "maxLength": 16}, {"type": "null"}]}, "resolution_root_kind": {"type": "string", "maxLength": 16}}, "required": ["id", "tenant_id", "created_at", "created_by", "authority_revision_id", "lifecycle_version", "state", "accepted_verification_id", "activation_approval_id", "effective_revoked_at", "last_resolution_id", "accepted_verification_kind", "accepted_verification_result", "resolution_root_kind"]}, "Row__customer_engineering_verification": {"type": "object", "additionalProperties": false, "properties": {"id": {"type": "string", "format": "uuid"}, "tenant_id": {"type": "string", "format": "uuid"}, "created_at": {"type": "string", "format": "date-time", "pattern": "(?:Z|[+-][0-9]{2}:[0-9]{2})$"}, "created_by": {"type": "string", "format": "uuid"}, "verification_kind": {"type": "string", "maxLength": 32}, "authority_revision_id": {"type": "string", "format": "uuid"}, "case_id": {"oneOf": [{"type": "string", "format": "uuid"}, {"type": "null"}]}, "observation_id": {"oneOf": [{"type": "string", "format": "uuid"}, {"type": "null"}]}, "package_id": {"oneOf": [{"type": "string", "format": "uuid"}, {"type": "null"}]}, "customer_id": {"type": "string", "format": "uuid"}, "legal_entity_id": {"type": "string", "format": "uuid"}, "result": {"type": "string", "maxLength": 16}, "interpreted_decision": {"oneOf": [{"type": "string", "maxLength": 32}, {"type": "null"}]}, "referenced_fact_id": {"oneOf": [{"type": "string", "format": "uuid"}, {"type": "null"}]}, "verified_responded_at": {"oneOf": [{"type": "string", "format": "date-time", "pattern": "(?:Z|[+-][0-9]{2}:[0-9]{2})$"}, {"type": "null"}]}, "algorithm_revision_id": {"type": "string", "format": "uuid"}, "policy_revision_id": {"type": "string", "format": "uuid"}, "capture_schema_revision_id": {"type": "string", "format": "uuid"}, "capture_document_revision_id": {"type": "string", "format": "uuid"}, "capture_document_digest": {"type": "string", "maxLength": 64}, "comparison_digest": {"type": "string", "maxLength": 64}, "expires_at": {"type": "string", "format": "date-time", "pattern": "(?:Z|[+-][0-9]{2}:[0-9]{2})$"}, "receipt_id": {"type": "string", "format": "uuid"}, "command_revision_id": {"type": "string", "format": "uuid"}, "command_code": {"type": "string", "maxLength": 128}, "idempotency_key": {"type": "string", "maxLength": 128}, "payload_digest": {"type": "string", "maxLength": 64}}, "required": ["id", "tenant_id", "created_at", "created_by", "verification_kind", "authority_revision_id", "case_id", "observation_id", "package_id", "customer_id", "legal_entity_id", "result", "interpreted_decision", "referenced_fact_id", "verified_responded_at", "algorithm_revision_id", "policy_revision_id", "capture_schema_revision_id", "capture_document_revision_id", "capture_document_digest", "comparison_digest", "expires_at", "receipt_id", "command_revision_id", "command_code", "idempotency_key", "payload_digest"]}, "AuthorityCapture": {"type": "object", "additionalProperties": false, "properties": {"schemaVersion": {"const": "customer.authority-capture.1"}, "authorityRevisionId": {"type": "string", "format": "uuid"}, "claim": {"$ref": "#/$defs/Claim"}, "principalKeyDigest": {"type": "string", "pattern": "^[0-9a-f]{64}$"}, "sources": {"$ref": "#/$defs/SourceSet"}, "capturedAt": {"type": "string", "format": "date-time", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{6}Z$"}}, "required": ["schemaVersion", "authorityRevisionId", "claim", "principalKeyDigest", "sources", "capturedAt"]}, "Claim": {"type": "object", "additionalProperties": false, "properties": {"customerId": {"type": "string", "format": "uuid"}, "legalEntityId": {"type": "string", "format": "uuid"}, "authorityCode": {"type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$"}, "revisionNo": {"type": "integer", "minimum": 1, "maximum": 2147483647}, "previousRevisionId": {"oneOf": [{"type": "string", "format": "uuid"}, {"type": "null"}]}, "principal": {"$ref": "#/$defs/Principal"}, "scope": {"$ref": "#/$defs/AuthorityScope"}, "permittedActions": {"$ref": "#/$defs/PermittedActions"}, "validity": {"$ref": "#/$defs/Validity"}, "originalGrant": {"type": "object", "additionalProperties": false, "properties": {"id": {"type": "string", "format": "uuid"}, "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}}, "required": ["id", "sha256"]}, "scopeQualifiers": {"type": "array", "items": {"$ref": "#/$defs/ScopeQualifier"}, "minItems": 0, "maxItems": 100}}, "required": ["customerId", "legalEntityId", "authorityCode", "revisionNo", "previousRevisionId", "principal", "scope", "permittedActions", "validity", "originalGrant", "scopeQualifiers"]}, "Principal": {"oneOf": [{"type": "object", "additionalProperties": false, "properties": {"kind": {"const": "contact"}, "contactId": {"type": "string", "format": "uuid"}, "principalEvidence": {"type": "object", "additionalProperties": false, "properties": {"id": {"type": "string", "format": "uuid"}, "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}}, "required": ["id", "sha256"]}}, "required": ["kind", "contactId", "principalEvidence"]}, {"type": "object", "additionalProperties": false, "properties": {"kind": {"const": "organization_channel"}, "channelRegistrationRevisionId": {"type": "string", "format": "uuid"}, "principalEvidence": {"type": "object", "additionalProperties": false, "properties": {"id": {"type": "string", "format": "uuid"}, "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}}, "required": ["id", "sha256"]}}, "required": ["kind", "channelRegistrationRevisionId", "principalEvidence"]}]}, "AuthorityScope": {"oneOf": [{"type": "object", "additionalProperties": false, "properties": {"kind": {"const": "customer_wide"}}, "required": ["kind"]}, {"type": "object", "additionalProperties": false, "properties": {"kind": {"const": "item"}, "itemId": {"type": "string", "format": "uuid"}}, "required": ["kind", "itemId"]}, {"type": "object", "additionalProperties": false, "properties": {"kind": {"const": "spec"}, "itemId": {"type": "string", "format": "uuid"}, "specId": {"type": "string", "format": "uuid"}}, "required": ["kind", "itemId", "specId"]}, {"type": "object", "additionalProperties": false, "properties": {"kind": {"const": "order"}, "salesOrder": {"type": "object", "additionalProperties": false, "properties": {"id": {"type": "string", "format": "uuid"}, "expectedVersion": {"type": "string", "minLength": 1, "maxLength": 19, "pattern": "^(?:[1-9][0-9]{0,17}|9223372036854775807|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6])$", "description": "实际正BIGINT业务CAS的十进制字符串，不JS number"}}, "required": ["id", "expectedVersion"]}}, "required": ["kind", "salesOrder"]}]}, "PermittedActions": {"type": "array", "items": {"enum": ["confirm", "revoke"]}, "minItems": 1, "maxItems": 2, "uniqueItems": true}, "Validity": {"oneOf": [{"type": "object", "additionalProperties": false, "properties": {"mode": {"const": "finite"}, "from": {"type": "string", "format": "date-time", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{6}Z$"}, "until": {"type": "string", "format": "date-time", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{6}Z$"}}, "required": ["mode", "from", "until"]}, {"type": "object", "additionalProperties": false, "properties": {"mode": {"const": "until_revoked"}, "from": {"type": "string", "format": "date-time", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{6}Z$"}, "until": {"type": "null"}}, "required": ["mode", "from", "until"]}, {"type": "object", "additionalProperties": false, "properties": {"mode": {"const": "unknown"}, "from": {"type": "string", "format": "date-time", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{6}Z$"}, "until": {"type": "null"}}, "required": ["mode", "from", "until"]}]}, "ScopeQualifier": {"type": "object", "additionalProperties": false, "properties": {"ruleRevisionId": {"type": "string", "format": "uuid"}, "parameterSchemaRevisionId": {"type": "string", "format": "uuid"}, "parameters": {"type": "object", "additionalProperties": false, "properties": {"id": {"type": "string", "format": "uuid"}, "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}}, "required": ["id", "sha256"]}, "qualifierDigest": {"type": "string", "pattern": "^[0-9a-f]{64}$"}}, "required": ["ruleRevisionId", "parameterSchemaRevisionId", "parameters", "qualifierDigest"]}, "SourceSet": {"type": "object", "additionalProperties": false, "properties": {"completeness": {"enum": ["complete", "incomplete"]}, "observedCount": {"type": "integer", "minimum": 0, "maximum": 2147483647}, "expectedCount": {"oneOf": [{"type": "integer", "minimum": 0, "maximum": 2147483647}, {"type": "null"}]}, "manifestDigest": {"type": "string", "pattern": "^[0-9a-f]{64}$"}, "records": {"type": "array", "items": {"$ref": "#/$defs/SourceRecord"}, "minItems": 0, "maxItems": 5000}, "incompleteReasonCodes": {"type": "array", "items": {"type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$"}, "minItems": 0, "maxItems": 100, "uniqueItems": true}}, "required": ["completeness", "observedCount", "expectedCount", "manifestDigest", "records", "incompleteReasonCodes"], "allOf": [{"if": {"properties": {"completeness": {"const": "complete"}}, "required": ["completeness"]}, "then": {"properties": {"expectedCount": {"type": "integer", "minimum": 0, "maximum": 2147483647}, "incompleteReasonCodes": {"maxItems": 0}}, "required": ["expectedCount", "incompleteReasonCodes"]}}]}, "SourceRecord": {"type": "object", "additionalProperties": false, "properties": {"tableCode": {"enum": ["customer_engineering_authority_revision", "customer_engineering_authority_control", "customer_engineering_review_package", "customer_engineering_package_document", "customer_engineering_confirmation_case", "customer_engineering_response_observation", "customer_engineering_verification", "customer_engineering_confirmation_fact", "customer_engineering_confirmation_condition", "customer_engineering_condition_evaluation", "customer_engineering_resolution", "customer_engineering_confirmation_application", "customer_engineering_hold", "business_partner", "partner_contact", "legal_entity", "product_spec", "product_spec_revision", "domain_draft_revision", "engineering_bundle_revision", "engineering_bundle_member", "engineering_bundle_conversion", "sales_order", "sales_order_line", "document_revision", "business_rule_revision", "business_rule_binding", "approval_instance", "product_algorithm_revision", "contract_schema_revision", "command_receipt", "command_receipt_snapshot", "contract_command_revision", "business_rule_definition", "approval_step", "approval_route_node", "approval_command_binding", "user_account", "role", "permission", "role_permission", "user_role", "access_policy_revision", "authorization_delegation", "read_context_scope_snapshot", "rule_definition_profile_adoption", "rule_trust_governance_execution", "engineering_parameter_definition", "engineering_parameter_definition_revision", "engineering_parameter_value", "uom", "item", "production_order", "work_operation", "delivery", "delivery_line", "delivery_notice", "delivery_notice_line", "customer_quote", "customer_quote_revision", "customer_quote_line", "quote_customer_condition", "quote_order_acceptance"]}, "sourceId": {"type": "string", "format": "uuid"}, "sourceVersion": {"oneOf": [{"type": "string", "minLength": 1, "maxLength": 19, "pattern": "^(?:[1-9][0-9]{0,17}|9223372036854775807|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6])$", "description": "实际正BIGINT业务CAS的十进制字符串，不JS number"}, {"type": "null"}]}, "sourceSchemaRevisionId": {"type": "string", "format": "uuid"}, "recordDigest": {"type": "string", "pattern": "^[0-9a-f]{64}$"}, "rawRecordJson": {"type": "string", "minLength": 2, "maxLength": 1048576}}, "required": ["tableCode", "sourceId", "sourceVersion", "sourceSchemaRevisionId", "recordDigest", "rawRecordJson"]}, "VerificationCapture": {"type": "object", "additionalProperties": false, "properties": {"schemaVersion": {"const": "customer.verification-capture.1"}, "verificationId": {"type": "string", "format": "uuid"}, "verificationKind": {"enum": ["authority_qualification", "response_binding"]}, "authorityRevisionId": {"type": "string", "format": "uuid"}, "caseId": {"oneOf": [{"type": "string", "format": "uuid"}, {"type": "null"}]}, "observationId": {"oneOf": [{"type": "string", "format": "uuid"}, {"type": "null"}]}, "packageId": {"oneOf": [{"type": "string", "format": "uuid"}, {"type": "null"}]}, "algorithmRevisionId": {"type": "string", "format": "uuid"}, "policyRevisionId": {"type": "string", "format": "uuid"}, "result": {"enum": ["passed", "failed", "incomplete"]}, "qualifiedFacts": {"oneOf": [{"$ref": "#/$defs/QualifiedFacts"}, {"type": "null"}]}, "comparisonDigest": {"type": "string", "pattern": "^[0-9a-f]{64}$"}, "expiresAt": {"type": "string", "format": "date-time", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{6}Z$"}, "sources": {"$ref": "#/$defs/SourceSet"}, "issueCodes": {"type": "array", "items": {"type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$"}, "minItems": 0, "maxItems": 100, "uniqueItems": true}}, "required": ["schemaVersion", "verificationId", "verificationKind", "authorityRevisionId", "caseId", "observationId", "packageId", "algorithmRevisionId", "policyRevisionId", "result", "qualifiedFacts", "comparisonDigest", "expiresAt", "sources", "issueCodes"], "allOf": [{"if": {"properties": {"verificationKind": {"const":
+{
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "authority": {
+      "$ref": "#/$defs/Row__customer_engineering_authority_revision"
+    },
+    "control": {
+      "$ref": "#/$defs/Row__customer_engineering_authority_control"
+    },
+    "selectedQualification": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/Row__customer_engineering_verification"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "contentAvailability": {
+      "enum": [
+        "not_requested",
+        "available"
+      ]
+    },
+    "authorityCapture": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/AuthorityCapture"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "qualificationCapture": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/VerificationCapture"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "readAt": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{6}Z$"
+    }
+  },
+  "required": [
+    "authority",
+    "control",
+    "selectedQualification",
+    "contentAvailability",
+    "authorityCapture",
+    "qualificationCapture",
+    "readAt"
+  ],
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "selectedQualification": {
+            "type": "null"
+          }
+        },
+        "required": [
+          "selectedQualification"
+        ]
+      },
+      "then": {
+        "properties": {
+          "qualificationCapture": {
+            "type": "null"
+          }
+        },
+        "required": [
+          "qualificationCapture"
+        ]
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "properties": {
+              "contentAvailability": {
+                "const": "available"
+              }
+            },
+            "required": [
+              "contentAvailability"
+            ]
+          },
+          {
+            "properties": {
+              "selectedQualification": {
+                "type": "object"
+              }
+            },
+            "required": [
+              "selectedQualification"
+            ]
+          }
+        ]
+      },
+      "then": {
+        "properties": {
+          "qualificationCapture": {
+            "$ref": "#/$defs/VerificationCapture"
+          }
+        },
+        "required": [
+          "qualificationCapture"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "contentAvailability": {
+            "const": "available"
+          }
+        },
+        "required": [
+          "contentAvailability"
+        ]
+      },
+      "then": {
+        "properties": {
+          "authorityCapture": {
+            "$ref": "#/$defs/AuthorityCapture"
+          }
+        },
+        "required": [
+          "authorityCapture"
+        ]
+      },
+      "else": {
+        "properties": {
+          "authorityCapture": {
+            "type": "null"
+          },
+          "qualificationCapture": {
+            "type": "null"
+          }
+        },
+        "required": [
+          "authorityCapture",
+          "qualificationCapture"
+        ]
+      }
+    }
+  ],
+  "$defs": {
+    "Row__customer_engineering_authority_revision": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "tenant_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "(?:Z|[+-][0-9]{2}:[0-9]{2})$"
+        },
+        "created_by": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "customer_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "legal_entity_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "authority_code": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "revision_no": {
+          "type": "integer",
+          "minimum": -2147483648,
+          "maximum": 2147483647
+        },
+        "previous_revision_id": {
+          "oneOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "principal_kind": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "contact_id": {
+          "oneOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "principal_key_digest": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "scope_kind": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "item_id": {
+          "oneOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "spec_id": {
+          "oneOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "sales_order_id": {
+          "oneOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "permitted_actions": {
+          "type": "string",
+          "minLength": 2,
+          "description": "原JSONB规范文本；必须按真实owner/可信Schema二次解码，不直接执行或当资格"
+        },
+        "validity_mode": {
+          "type": "string",
+          "maxLength": 24
+        },
+        "valid_from": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "(?:Z|[+-][0-9]{2}:[0-9]{2})$"
+        },
+        "valid_until": {
+          "oneOf": [
+            {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "(?:Z|[+-][0-9]{2}:[0-9]{2})$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "source_document_revision_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "source_document_digest": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "capture_schema_revision_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "capture_document_revision_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "capture_document_digest": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "qualification_policy_revision_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "receipt_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "command_revision_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "command_code": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "idempotency_key": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "payload_digest": {
+          "type": "string",
+          "maxLength": 64
+        }
+      },
+      "required": [
+        "id",
+        "tenant_id",
+        "created_at",
+        "created_by",
+        "customer_id",
+        "legal_entity_id",
+        "authority_code",
+        "revision_no",
+        "previous_revision_id",
+        "principal_kind",
+        "contact_id",
+        "principal_key_digest",
+        "scope_kind",
+        "item_id",
+        "spec_id",
+        "sales_order_id",
+        "permitted_actions",
+        "validity_mode",
+        "valid_from",
+        "valid_until",
+        "source_document_revision_id",
+        "source_document_digest",
+        "capture_schema_revision_id",
+        "capture_document_revision_id",
+        "capture_document_digest",
+        "qualification_policy_revision_id",
+        "receipt_id",
+        "command_revision_id",
+        "command_code",
+        "idempotency_key",
+        "payload_digest"
+      ]
+    },
+    "Row__customer_engineering_authority_control": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "tenant_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "(?:Z|[+-][0-9]{2}:[0-9]{2})$"
+        },
+        "created_by": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "authority_revision_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "lifecycle_version": {
+          "type": "string",
+          "pattern": "^-?(?:0|[1-9][0-9]{0,18})$",
+          "description": "原PG bigint十进制文本；真实SQL类型与后续语义核64位边界，不用JS number"
+        },
+        "state": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "accepted_verification_id": {
+          "oneOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "activation_approval_id": {
+          "oneOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "effective_revoked_at": {
+          "oneOf": [
+            {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "(?:Z|[+-][0-9]{2}:[0-9]{2})$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "last_resolution_id": {
+          "oneOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "accepted_verification_kind": {
+          "oneOf": [
+            {
+              "type": "string",
+              "maxLength": 32
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "accepted_verification_result": {
+          "oneOf": [
+            {
+              "type": "string",
+              "maxLength": 16
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "resolution_root_kind": {
+          "type": "string",
+          "maxLength": 16
+        }
+      },
+      "required": [
+        "id",
+        "tenant_id",
+        "created_at",
+        "created_by",
+        "authority_revision_id",
+        "lifecycle_version",
+        "state",
+        "accepted_verification_id",
+        "activation_approval_id",
+        "effective_revoked_at",
+        "last_resolution_id",
+        "accepted_verification_kind",
+        "accepted_verification_result",
+        "resolution_root_kind"
+      ]
+    },
+    "Row__customer_engineering_verification": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "tenant_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "(?:Z|[+-][0-9]{2}:[0-9]{2})$"
+        },
+        "created_by": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "verification_kind": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "authority_revision_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "case_id": {
+          "oneOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "observation_id": {
+          "oneOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "package_id": {
+          "oneOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "customer_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "legal_entity_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "result": {
+          "type": "string",
+          "maxLength": 16
+        },
+        "interpreted_decision": {
+          "oneOf": [
+            {
+              "type": "string",
+              "maxLength": 32
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "referenced_fact_id": {
+          "oneOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "verified_responded_at": {
+          "oneOf": [
+            {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "(?:Z|[+-][0-9]{2}:[0-9]{2})$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "algorithm_revision_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "policy_revision_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "capture_schema_revision_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "capture_document_revision_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "capture_document_digest": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "comparison_digest": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "expires_at": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "(?:Z|[+-][0-9]{2}:[0-9]{2})$"
+        },
+        "receipt_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "command_revision_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "command_code": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "idempotency_key": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "payload_digest": {
+          "type": "string",
+          "maxLength": 64
+        }
+      },
+      "required": [
+        "id",
+        "tenant_id",
+        "created_at",
+        "created_by",
+        "verification_kind",
+        "authority_revision_id",
+        "case_id",
+        "observation_id",
+        "package_id",
+        "customer_id",
+        "legal_entity_id",
+        "result",
+        "interpreted_decision",
+        "referenced_fact_id",
+        "verified_responded_at",
+        "algorithm_revision_id",
+        "policy_revision_id",
+        "capture_schema_revision_id",
+        "capture_document_revision_id",
+        "capture_document_digest",
+        "comparison_digest",
+        "expires_at",
+        "receipt_id",
+        "command_revision_id",
+        "command_code",
+        "idempotency_key",
+        "payload_digest"
+      ]
+    },
+    "AuthorityCapture": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "schemaVersion": {
+          "const": "customer.authority-capture.1"
+        },
+        "authorityRevisionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "claim": {
+          "$ref": "#/$defs/Claim"
+        },
+        "principalKeyDigest": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "sources": {
+          "$ref": "#/$defs/SourceSet"
+        },
+        "capturedAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{6}Z$"
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "authorityRevisionId",
+        "claim",
+        "principalKeyDigest",
+        "sources",
+        "capturedAt"
+      ]
+    },
+    "Claim": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "customerId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "legalEntityId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "authorityCode": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$"
+        },
+        "revisionNo": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647
+        },
+        "previousRevisionId": {
+          "oneOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "principal": {
+          "$ref": "#/$defs/Principal"
+        },
+        "scope": {
+          "$ref": "#/$defs/AuthorityScope"
+        },
+        "permittedActions": {
+          "$ref": "#/$defs/PermittedActions"
+        },
+        "validity": {
+          "$ref": "#/$defs/Validity"
+        },
+        "originalGrant": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            }
+          },
+          "required": [
+            "id",
+            "sha256"
+          ]
+        },
+        "scopeQualifiers": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ScopeQualifier"
+          },
+          "minItems": 0,
+          "maxItems": 100
+        }
+      },
+      "required": [
+        "customerId",
+        "legalEntityId",
+        "authorityCode",
+        "revisionNo",
+        "previousRevisionId",
+        "principal",
+        "scope",
+        "permittedActions",
+        "validity",
+        "originalGrant",
+        "scopeQualifiers"
+      ]
+    },
+    "Principal": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "contact"
+            },
+            "contactId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "principalEvidence": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                }
+              },
+              "required": [
+                "id",
+                "sha256"
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "contactId",
+            "principalEvidence"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "organization_channel"
+            },
+            "channelRegistrationRevisionId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "principalEvidence": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                }
+              },
+              "required": [
+                "id",
+                "sha256"
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "channelRegistrationRevisionId",
+            "principalEvidence"
+          ]
+        }
+      ]
+    },
+    "AuthorityScope": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "customer_wide"
+            }
+          },
+          "required": [
+            "kind"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "item"
+            },
+            "itemId": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "required": [
+            "kind",
+            "itemId"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "spec"
+            },
+            "itemId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "specId": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "required": [
+            "kind",
+            "itemId",
+            "specId"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "order"
+            },
+            "salesOrder": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "expectedVersion": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 19,
+                  "pattern": "^(?:[1-9][0-9]{0,17}|9223372036854775807|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6])$",
+                  "description": "实际正BIGINT业务CAS的十进制字符串，不JS number"
+                }
+              },
+              "required": [
+                "id",
+                "expectedVersion"
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "salesOrder"
+          ]
+        }
+      ]
+    },
+    "PermittedActions": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "confirm",
+          "revoke"
+        ]
+      },
+      "minItems": 1,
+      "maxItems": 2,
+      "uniqueItems": true
+    },
+    "Validity": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "mode": {
+              "const": "finite"
+            },
+            "from": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{6}Z$"
+            },
+            "until": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{6}Z$"
+            }
+          },
+          "required": [
+            "mode",
+            "from",
+            "until"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "mode": {
+              "const": "until_revoked"
+            },
+            "from": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{6}Z$"
+            },
+            "until": {
+              "type": "null"
+            }
+          },
+          "required": [
+            "mode",
+            "from",
+            "until"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "mode": {
+              "const": "unknown"
+            },
+            "from": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{6}Z$"
+            },
+            "until": {
+              "type": "null"
+            }
+          },
+          "required": [
+            "mode",
+            "from",
+            "until"
+          ]
+        }
+      ]
+    },
+    "ScopeQualifier": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "ruleRevisionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "parameterSchemaRevisionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "parameters": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            }
+          },
+          "required": [
+            "id",
+            "sha256"
+          ]
+        },
+        "qualifierDigest": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      },
+      "required": [
+        "ruleRevisionId",
+        "parameterSchemaRevisionId",
+        "parameters",
+        "qualifierDigest"
+      ]
+    },
+    "SourceSet": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "completeness": {
+          "enum": [
+            "complete",
+            "incomplete"
+          ]
+        },
+        "observedCount": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        },
+        "expectedCount": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2147483647
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "manifestDigest": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "records": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SourceRecord"
+          },
+          "minItems": 0,
+          "maxItems": 5000
+        },
+        "incompleteReasonCodes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$"
+          },
+          "minItems": 0,
+          "maxItems": 100,
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "completeness",
+        "observedCount",
+        "expectedCount",
+        "manifestDigest",
+        "records",
+        "incompleteReasonCodes"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "completeness": {
+                "const": "complete"
+              }
+            },
+            "required": [
+              "completeness"
+            ]
+          },
+          "then": {
+            "properties": {
+              "expectedCount": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 2147483647
+              },
+              "incompleteReasonCodes": {
+                "maxItems": 0
+              }
+            },
+            "required": [
+              "expectedCount",
+              "incompleteReasonCodes"
+            ]
+          }
+        }
+      ]
+    },
+    "SourceRecord": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "tableCode": {
+          "enum": [
+            "customer_engineering_authority_revision",
+            "customer_engineering_authority_control",
+            "customer_engineering_review_package",
+            "customer_engineering_package_document",
+            "customer_engineering_confirmation_case",
+            "customer_engineering_response_observation",
+            "customer_engineering_verification",
+            "customer_engineering_confirmation_fact",
+            "customer_engineering_confirmation_condition",
+            "customer_engineering_condition_evaluation",
+            "customer_engineering_resolution",
+            "customer_engineering_confirmation_application",
+            "customer_engineering_hold",
+            "business_partner",
+            "partner_contact",
+            "legal_entity",
+            "product_spec",
+            "product_spec_revision",
+            "domain_draft_revision",
+            "engineering_bundle_revision",
+            "engineering_bundle_member",
+            "engineering_bundle_conversion",
+            "sales_order",
+            "sales_order_line",
+            "document_revision",
+            "business_rule_revision",
+            "business_rule_binding",
+            "approval_instance",
+            "product_algorithm_revision",
+            "contract_schema_revision",
+            "command_receipt",
+            "command_receipt_snapshot",
+            "contract_command_revision",
+            "business_rule_definition",
+            "approval_step",
+            "approval_route_node",
+            "approval_command_binding",
+            "user_account",
+            "role",
+            "permission",
+            "role_permission",
+            "user_role",
+            "access_policy_revision",
+            "authorization_delegation",
+            "read_context_scope_snapshot",
+            "rule_definition_profile_adoption",
+            "rule_trust_governance_execution",
+            "engineering_parameter_definition",
+            "engineering_parameter_definition_revision",
+            "engineering_parameter_value",
+            "uom",
+            "item",
+            "production_order",
+            "work_operation",
+            "delivery",
+            "delivery_line",
+            "delivery_notice",
+            "delivery_notice_line",
+            "customer_quote",
+            "customer_quote_revision",
+            "customer_quote_line",
+            "quote_customer_condition",
+            "quote_order_acceptance"
+          ]
+        },
+        "sourceId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "sourceVersion": {
+          "oneOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 19,
+              "pattern": "^(?:[1-9][0-9]{0,17}|9223372036854775807|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6])$",
+              "description": "实际正BIGINT业务CAS的十进制字符串，不JS number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "sourceSchemaRevisionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "recordDigest": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "rawRecordJson": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 1048576
+        }
+      },
+      "required": [
+        "tableCode",
+        "sourceId",
+        "sourceVersion",
+        "sourceSchemaRevisionId",
+        "recordDigest",
+        "rawRecordJson"
+      ]
+    },
+    "VerificationCapture": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "schemaVersion": {
+          "const": "customer.verification-capture.1"
+        },
+        "verificationId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "verificationKind": {
+          "enum": [
+            "authority_qualification",
+            "response_binding"
+          ]
+        },
+        "authorityRevisionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "caseId": {
+          "oneOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "observationId": {
+          "oneOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "packageId": {
+          "oneOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "algorithmRevisionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "policyRevisionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "result": {
+          "enum": [
+            "passed",
+            "failed",
+            "incomplete"
+          ]
+        },
+        "qualifiedFacts": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/QualifiedFacts"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "comparisonDigest": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "expiresAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{6}Z$"
+        },
+        "sources": {
+          "$ref": "#/$defs/SourceSet"
+        },
+        "issueCodes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$"
+          },
+          "minItems": 0,
+          "maxItems": 100,
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "verificationId",
+        "verificationKind",
+        "authorityRevisionId",
+        "caseId",
+        "observationId",
+        "packageId",
+        "algorithmRevisionId",
+        "policyRevisionId",
+        "result",
+        "qualifiedFacts",
+        "comparisonDigest",
+        "expiresAt",
+        "sources",
+        "issueCodes"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "verificationKind": {
+                "const": "authority_qualification"
+              }
+            },
+            "required": [
+              "verificationKind"
+            ]
+          },
+          "then": {
+            "properties": {
+              "caseId": {
+                "type": "null"
+              },
+              "observationId": {
+                "type": "null"
+              },
+              "packageId": {
+                "type": "null"
+              }
+            },
+            "required": [
+              "caseId",
+              "observationId",
+              "packageId"
+            ]
+          },
+          "else": {
+            "properties": {
+              "caseId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "observationId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "packageId": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            "required": [
+              "caseId",
+              "observationId",
+              "packageId"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "result": {
+                "const": "passed"
+              }
+            },
+            "required": [
+              "result"
+            ]
+          },
+          "then": {
+            "properties": {
+              "qualifiedFacts": {
+                "$ref": "#/$defs/QualifiedFacts"
+              },
+              "sources": {
+                "properties": {
+                  "completeness": {
+                    "const": "complete"
+                  },
+                  "records": {
+                    "minItems": 1
+                  }
+                }
+              },
+              "issueCodes": {
+                "maxItems": 0
+              }
+            },
+            "required": [
+              "qualifiedFacts",
+              "sources",
+              "issueCodes"
+            ]
+          },
+          "else": {
+            "properties": {
+              "qualifiedFacts": {
+                "type": "null"
+              },
+              "issueCodes": {
+                "minItems": 1
+              }
+            },
+            "required": [
+              "qualifiedFacts",
+              "issueCodes"
+            ]
+          }
+        },
+        {
+          "if": {
+            "allOf": [
+              {
+                "properties": {
+                  "result": {
+                    "const": "passed"
+                  }
+                },
+                "required": [
+                  "result"
+                ]
+              },
+              {
+                "properties": {
+                  "verificationKind": {
+                    "const": "authority_qualification"
+                  }
+                },
+                "required": [
+                  "verificationKind"
+                ]
+              }
+            ]
+          },
+          "then": {
+            "properties": {
+              "qualifiedFacts": {
+                "properties": {
+                  "kind": {
+                    "const": "authority_qualification"
+                  }
+                }
+              }
+            },
+            "required": [
+              "qualifiedFacts"
+            ]
+          }
+        },
+        {
+          "if": {
+            "allOf": [
+              {
+                "properties": {
+                  "result": {
+                    "const": "passed"
+                  }
+                },
+                "required": [
+                  "result"
+                ]
+              },
+              {
+                "properties": {
+                  "verificationKind": {
+                    "const": "response_binding"
+                  }
+                },
+                "required": [
+                  "verificationKind"
+                ]
+              }
+            ]
+          },
+          "then": {
+            "properties": {
+              "qualifiedFacts": {
+                "properties": {
+                  "kind": {
+                    "const": "response_binding"
+                  }
+                }
+              }
+            },
+            "required": [
+              "qualifiedFacts"
+            ]
+          }
+        }
+      ]
+    },
+    "QualifiedFacts": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "authority_qualification"
+            },
+            "purpose": {
+              "enum": [
+                "grant_binding",
+                "authority_revocation",
+                "authority_replacement"
+              ]
+            },
+            "assessedStatus": {
+              "enum": [
+                "active",
+                "revoked",
+                "superseded"
+              ]
+            },
+            "successorAuthorityRevisionId": {
+              "oneOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "originalEvidence": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                }
+              },
+              "required": [
+                "id",
+                "sha256"
+              ]
+            },
+            "appliedScopeQualifierDigests": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              },
+              "minItems": 0,
+              "maxItems": 100,
+              "uniqueItems": true
+            }
+          },
+          "required": [
+            "kind",
+            "purpose",
+            "assessedStatus",
+            "successorAuthorityRevisionId",
+            "originalEvidence",
+            "appliedScopeQualifierDigests"
+          ],
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "purpose": {
+                    "const": "grant_binding"
+                  }
+                },
+                "required": [
+                  "purpose"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "assessedStatus": {
+                    "const": "active"
+                  },
+                  "successorAuthorityRevisionId": {
+                    "type": "null"
+                  }
+                },
+                "required": [
+                  "assessedStatus",
+                  "successorAuthorityRevisionId"
+                ]
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "purpose": {
+                    "const": "authority_revocation"
+                  }
+                },
+                "required": [
+                  "purpose"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "assessedStatus": {
+                    "const": "revoked"
+                  },
+                  "successorAuthorityRevisionId": {
+                    "type": "null"
+                  }
+                },
+                "required": [
+                  "assessedStatus",
+                  "successorAuthorityRevisionId"
+                ]
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "purpose": {
+                    "const": "authority_replacement"
+                  }
+                },
+                "required": [
+                  "purpose"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "assessedStatus": {
+                    "const": "superseded"
+                  },
+                  "successorAuthorityRevisionId": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                },
+                "required": [
+                  "assessedStatus",
+                  "successorAuthorityRevisionId"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "response_binding"
+            },
+            "decision": {
+              "enum": [
+                "accepted",
+                "conditional",
+                "rejected",
+                "revoked"
+              ]
+            },
+            "respondedAt": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{6}Z$"
+            },
+            "explicitPackageId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "supersedesFactIds": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "minItems": 0,
+              "maxItems": 100,
+              "uniqueItems": true
+            },
+            "revokedFactId": {
+              "oneOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "conditions": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Condition"
+              },
+              "minItems": 0,
+              "maxItems": 500
+            },
+            "principalEvidence": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                }
+              },
+              "required": [
+                "id",
+                "sha256"
+              ]
+            },
+            "appliedScopeQualifierDigests": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              },
+              "minItems": 0,
+              "maxItems": 100,
+              "uniqueItems": true
+            }
+          },
+          "required": [
+            "kind",
+            "decision",
+            "respondedAt",
+            "explicitPackageId",
+            "supersedesFactIds",
+            "revokedFactId",
+            "conditions",
+            "principalEvidence",
+            "appliedScopeQualifierDigests"
+          ],
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "decision": {
+                    "const": "conditional"
+                  }
+                },
+                "required": [
+                  "decision"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "conditions": {
+                    "minItems": 1
+                  }
+                },
+                "required": [
+                  "conditions"
+                ]
+              },
+              "else": {
+                "properties": {
+                  "conditions": {
+                    "maxItems": 0
+                  }
+                },
+                "required": [
+                  "conditions"
+                ]
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "decision": {
+                    "const": "revoked"
+                  }
+                },
+                "required": [
+                  "decision"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "revokedFactId": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                },
+                "required": [
+                  "revokedFactId"
+                ]
+              },
+              "else": {
+                "properties": {
+                  "revokedFactId": {
+                    "type": "null"
+                  }
+                },
+                "required": [
+                  "revokedFactId"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "Condition": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "conditionKey": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$"
+        },
+        "bodySchemaRevisionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "body": {
+          "$ref": "#/$defs/ConditionBody"
+        },
+        "dischargeMode": {
+          "enum": [
+            "customer_followup",
+            "verified_object_predicate"
+          ]
+        },
+        "source": {
+          "$ref": "#/$defs/SourcePointer"
+        }
+      },
+      "required": [
+        "conditionKey",
+        "bodySchemaRevisionId",
+        "body",
+        "dischargeMode",
+        "source"
+      ]
+    },
+    "ConditionBody": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "schemaVersion": {
+              "const": "customer.condition.1"
+            },
+            "kind": {
+              "const": "field_compare"
+            },
+            "selector": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "builtin"
+                    },
+                    "fieldCode": {
+                      "enum": [
+                        "alloyGrade",
+                        "temper",
+                        "surfaceCode",
+                        "colorCode",
+                        "lengthMm",
+                        "lengthToleranceMm",
+                        "linearMassKgM",
+                        "pieceMassKg",
+                        "coatingUm",
+                        "hardnessRequirement",
+                        "piecesPerPack"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "fieldCode"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "parameter"
+                    },
+                    "definitionId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "definitionRevisionId": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "definitionId",
+                    "definitionRevisionId"
+                  ]
+                }
+              ]
+            },
+            "operator": {
+              "const": "eq"
+            },
+            "value": {
+              "$ref": "#/$defs/TypedValue"
+            }
+          },
+          "required": [
+            "schemaVersion",
+            "kind",
+            "selector",
+            "operator",
+            "value"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "schemaVersion": {
+              "const": "customer.condition.1"
+            },
+            "kind": {
+              "const": "field_compare"
+            },
+            "selector": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "builtin"
+                    },
+                    "fieldCode": {
+                      "enum": [
+                        "alloyGrade",
+                        "temper",
+                        "surfaceCode",
+                        "colorCode",
+                        "lengthMm",
+                        "lengthToleranceMm",
+                        "linearMassKgM",
+                        "pieceMassKg",
+                        "coatingUm",
+                        "hardnessRequirement",
+                        "piecesPerPack"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "fieldCode"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "parameter"
+                    },
+                    "definitionId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "definitionRevisionId": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "definitionId",
+                    "definitionRevisionId"
+                  ]
+                }
+              ]
+            },
+            "operator": {
+              "const": "in"
+            },
+            "values": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/TypedValue"
+              },
+              "minItems": 1,
+              "maxItems": 100,
+              "uniqueItems": true
+            }
+          },
+          "required": [
+            "schemaVersion",
+            "kind",
+            "selector",
+            "operator",
+            "values"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "schemaVersion": {
+              "const": "customer.condition.1"
+            },
+            "kind": {
+              "const": "field_compare"
+            },
+            "selector": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "builtin"
+                    },
+                    "fieldCode": {
+                      "enum": [
+                        "alloyGrade",
+                        "temper",
+                        "surfaceCode",
+                        "colorCode",
+                        "lengthMm",
+                        "lengthToleranceMm",
+                        "linearMassKgM",
+                        "pieceMassKg",
+                        "coatingUm",
+                        "hardnessRequirement",
+                        "piecesPerPack"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "fieldCode"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "parameter"
+                    },
+                    "definitionId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "definitionRevisionId": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "definitionId",
+                    "definitionRevisionId"
+                  ]
+                }
+              ]
+            },
+            "operator": {
+              "const": "range"
+            },
+            "minimum": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "kind": {
+                  "const": "numeric"
+                },
+                "value": {
+                  "type": "string",
+                  "pattern": "^-?(?:0|[1-9][0-9]{0,13})(?:\\.[0-9]{1,6})?$"
+                },
+                "uomId": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              },
+              "required": [
+                "kind",
+                "value",
+                "uomId"
+              ]
+            },
+            "maximum": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "kind": {
+                  "const": "numeric"
+                },
+                "value": {
+                  "type": "string",
+                  "pattern": "^-?(?:0|[1-9][0-9]{0,13})(?:\\.[0-9]{1,6})?$"
+                },
+                "uomId": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              },
+              "required": [
+                "kind",
+                "value",
+                "uomId"
+              ]
+            },
+            "minimumInclusive": {
+              "type": "boolean"
+            },
+            "maximumInclusive": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "schemaVersion",
+            "kind",
+            "selector",
+            "operator",
+            "minimum",
+            "maximum",
+            "minimumInclusive",
+            "maximumInclusive"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "schemaVersion": {
+              "const": "customer.condition.1"
+            },
+            "kind": {
+              "const": "attachment"
+            },
+            "roleCode": {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$"
+            },
+            "requiredDocument": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                }
+              },
+              "required": [
+                "id",
+                "sha256"
+              ]
+            },
+            "identityMode": {
+              "enum": [
+                "exact_revision",
+                "same_bytes"
+              ]
+            }
+          },
+          "required": [
+            "schemaVersion",
+            "kind",
+            "roleCode",
+            "requiredDocument",
+            "identityMode"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "schemaVersion": {
+              "const": "customer.condition.1"
+            },
+            "kind": {
+              "const": "customer_followup"
+            },
+            "requiredResponseKind": {
+              "enum": [
+                "explicit_release",
+                "explicit_acceptance"
+              ]
+            },
+            "originalRequirement": {
+              "$ref": "#/$defs/SourcePointer"
+            }
+          },
+          "required": [
+            "schemaVersion",
+            "kind",
+            "requiredResponseKind",
+            "originalRequirement"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "schemaVersion": {
+              "const": "customer.condition.1"
+            },
+            "kind": {
+              "const": "registered_predicate"
+            },
+            "predicateDefinitionRevisionId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "algorithmRevisionId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "parameterSchemaRevisionId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "parameterDocument": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                }
+              },
+              "required": [
+                "id",
+                "sha256"
+              ]
+            }
+          },
+          "required": [
+            "schemaVersion",
+            "kind",
+            "predicateDefinitionRevisionId",
+            "algorithmRevisionId",
+            "parameterSchemaRevisionId",
+            "parameterDocument"
+          ]
+        }
+      ]
+    },
+    "TypedValue": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "numeric"
+            },
+            "value": {
+              "type": "string",
+              "pattern": "^-?(?:0|[1-9][0-9]{0,13})(?:\\.[0-9]{1,6})?$"
+            },
+            "uomId": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "required": [
+            "kind",
+            "value",
+            "uomId"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "text"
+            },
+            "value": {
+              "type": "string",
+              "maxLength": 2000
+            }
+          },
+          "required": [
+            "kind",
+            "value"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "boolean"
+            },
+            "value": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "kind",
+            "value"
+          ]
+        }
+      ]
+    },
+    "SourcePointer": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "document": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            }
+          },
+          "required": [
+            "id",
+            "sha256"
+          ]
+        },
+        "locationKind": {
+          "enum": [
+            "page",
+            "text_span",
+            "message_part"
+          ]
+        },
+        "locator": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        }
+      },
+      "required": [
+        "document",
+        "locationKind",
+        "locator"
+      ]
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:mrpmes:u21:customer-confirmation306:customerAuthority.revision.get.response.schema.json"
+}
