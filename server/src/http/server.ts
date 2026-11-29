@@ -19,6 +19,7 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { hashPayload, createReceipt, completeReceipt, failReceipt, type Receipt } from '../core/receipt.js';
 import { match, type RouteTable } from './router.js';
+import { withRequestContext } from './request-context.js';
 
 export const MAX_BODY_BYTES = 256 * 1024;
 
@@ -396,8 +397,13 @@ export function createApiServer(opts: ServerOptions): ApiServer {
     }
 
     // ── 调 handler ───────────────────────────────────────────────
+    // M3 接线地基：鉴权后的 principal 铺进 ALS，handler 内的 store 可用
+    // currentTenantId() 取租户（来自会话、不取 body）。无鉴权模式（AUTH_MODE=off/
+    // 测试）principal 缺失，直接调用，保持 M2 既有行为不变。
     try {
-      const result = await handler(body);
+      const invoke = () => handler(body);
+      const principal = (req as IncomingMessage & { principal?: PrincipalLike }).principal;
+      const result = principal ? await withRequestContext(principal, invoke) : await invoke();
       const norm = normalizeResult(result, route.kind, route.apiId);
       if (!norm) {
         // 非结果形状（工厂装配对象 {service|repo|deps|repository}、空实例 {}）——
