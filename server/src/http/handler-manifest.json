@@ -2,16 +2,30 @@
   "generated_by": "scripts/gen-handler-manifest.ts",
   "total": 139,
   "by_confidence": {
-    "high": 109,
-    "medium": 28,
-    "needsReview": 2
+    "high": 105,
+    "medium": 30,
+    "needsReview": 4
   },
+  "by_invoke": {
+    "with-deps": 56,
+    "direct": 58,
+    "factory": 16,
+    "factory-instance": 6,
+    "factory-object": 3
+  },
+  "needs_repository": 43,
   "entries": [
     {
       "apiId": "access.emergency.approve",
       "file": "src/access/emergency/access.emergency.approve.handler.ts",
       "entry": "handleAccessEmergencyApprove",
-      "kind": "direct",
+      "kind": "factory",
+      "invoke": "with-deps",
+      "depsLooksRequired": false,
+      "needsRepository": false,
+      "depsType": "AccessEmergencyApproveDeps",
+      "requiredDeps": [],
+      "arity": 2,
       "confidence": "high",
       "candidates": [
         {
@@ -30,6 +44,12 @@
       "file": "src/access/emergency/access.emergency.reviewUses.handler.ts",
       "entry": "handleReviewUses",
       "kind": "direct",
+      "invoke": "direct",
+      "depsLooksRequired": false,
+      "needsRepository": false,
+      "depsType": null,
+      "requiredDeps": [],
+      "arity": 0,
       "confidence": "high",
       "candidates": [
         {
@@ -47,7 +67,13 @@
       "apiId": "access.policy.createDraft",
       "file": "src/access/policy/access.policy.createDraft.handler.ts",
       "entry": "handleAccessPolicyCreateDraft",
-      "kind": "direct",
+      "kind": "factory",
+      "invoke": "with-deps",
+      "depsLooksRequired": false,
+      "needsRepository": false,
+      "depsType": "AccessPolicyCreateDraftService",
+      "requiredDeps": [],
+      "arity": 2,
       "confidence": "high",
       "candidates": [
         {
@@ -67,13 +93,19 @@
           "score": 50
         }
       ],
-      "resultShape": "unknown"
+      "resultShape": "http-envelope"
     },
     {
       "apiId": "access.role.createDraft",
       "file": "src/access/role/access.role.createDraft.handler.ts",
       "entry": "handleCreateDraft",
       "kind": "direct",
+      "invoke": "direct",
+      "depsLooksRequired": false,
+      "needsRepository": false,
+      "depsType": null,
+      "requiredDeps": [],
+      "arity": 0,
       "confidence": "high",
       "candidates": [
         {
@@ -99,7 +131,13 @@
       "apiId": "bill.reception.createDraft",
       "file": "src/bill/reception/bill.reception.createDraft.handler.ts",
       "entry": "handleBillReceptionCreateDraft",
-      "kind": "direct",
+      "kind": "factory",
+      "invoke": "with-deps",
+      "depsLooksRequired": false,
+      "needsRepository": false,
+      "depsType": "BillReceptionCreateDraftDeps",
+      "requiredDeps": [],
+      "arity": 2,
       "confidence": "high",
       "candidates": [
         {
@@ -113,7 +151,13 @@
       "apiId": "content.access.createDraft",
       "file": "src/content/access/content.access.createDraft.handler.ts",
       "entry": "createDraftHandler",
-      "kind": "direct",
+      "kind": "factory",
+      "invoke": "with-deps",
+      "depsLooksRequired": false,
+      "needsRepository": false,
+      "depsType": null,
+      "requiredDeps": [],
+      "arity": 2,
       "confidence": "medium",
       "candidates": [
         {
@@ -139,7 +183,15 @@
       "apiId": "delegation.grantLimited",
       "file": "src/delegation/grantLimited/delegation.grantLimited.handler.ts",
       "entry": "grantLimited",
-      "kind": "direct",
+      "kind": "factory",
+      "invoke": "with-deps",
+      "depsLooksRequired": true,
+      "needsRepository": true,
+      "depsType": "GrantLimitedDeps",
+      "requiredDeps": [
+        "repo"
+      ],
+      "arity": 2,
       "confidence": "high",
       "candidates": [
         {
@@ -158,6 +210,12 @@
       "file": "src/delivery/notice/delivery.notice.createDraft.handler.ts",
       "entry": "createDraft",
       "kind": "direct",
+      "invoke": "direct",
+      "depsLooksRequired": false,
+      "needsRepository": false,
+      "depsType": "unknown",
+      "requiredDeps": [],
+      "arity": 1,
       "confidence": "high",
       "candidates": [
         {
@@ -184,6 +242,12 @@
       "file": "src/dictionary/engineeringParameter/dictionary.engineeringParameter.createDraft.handler.ts",
       "entry": "handleCreateDraft",
       "kind": "direct",
+      "invoke": "direct",
+      "depsLooksRequired": false,
+      "needsRepository": false,
+      "depsType": null,
+      "requiredDeps": [],
+      "arity": 0,
       "confidence": "high",
       "candidates": [
         {
@@ -206,6 +270,12 @@
       "file": "src/dictionary/itemUomConversion/dictionary.itemUomConversion.createDraft.handler.ts",
       "entry": "handleCreateDraft",
       "kind": "direct",
+      "invoke": "direct",
+      "depsLooksRequired": false,
+      "needsRepository": false,
+      "depsType": null,
+      "requiredDeps": [],
+      "arity": 0,
       "confidence": "high",
       "candidates": [
         {
@@ -227,7 +297,13 @@
       "apiId": "dictionary.operationType.createDraft",
       "file": "src/dictionary/operationType/dictionary.operationType.createDraft.handler.ts",
       "entry": "handleCreateDraftCommand",
-      "kind": "direct",
+      "kind": "factory",
+      "invoke": "with-deps",
+      "depsLooksRequired": false,
+      "needsRepository": false,
+      "depsType": "CreateDraftDeps",
+      "requiredDeps": [],
+      "arity": 2,
       "confidence": "high",
       "candidates": [
         {
@@ -245,7 +321,13 @@
       "apiId": "dictionary.qualityCharacteristic.createDraft",
       "file": "src/dictionary/qualityCharacteristic/dictionary.qualityCharacteristic.createDraft.handler.ts",
       "entry": "createDraft",
-      "kind": "direct",
+      "kind": "factory",
+      "invoke": "with-deps",
+      "depsLooksRequired": false,
+      "needsRepository": false,
+      "depsType": "CreateDraftDependencies",
+      "requiredDeps": [],
+      "arity": 2,
       "confidence": "high",
       "candidates": [
         {
@@ -263,7 +345,13 @@
       "apiId": "document.publication.createDraft",
       "file": "src/document/publication/document.publication.createDraft.handler.ts",
       "entry": "handleCreateDraft",
-      "kind": "direct",
+      "kind": "factory",
+      "invoke": "with-deps",
+      "depsLooksRequired": false,
+      "needsRepository": false,
+      "depsType": "CreateDraftDeps",
+      "requiredDeps": [],
+      "arity": 2,
       "confidence": "high",
       "candidates": [
         {
@@ -290,6 +378,12 @@
       "file": "src/engineering/bom/engineering.bom.createDraft.handler.ts",
       "entry": "createDraft",
       "kind": "direct",
+      "invoke": "direct",
+      "depsLooksRequired": false,
+      "needsRepository": false,
+      "depsType": null,
+      "requiredDeps": [],
+      "arity": 0,
       "confidence": "high",
       "candidates": [
         {
@@ -316,6 +410,12 @@
       "file": "src/engineering/route/engineering.route.createDraft.handler.ts",
       "entry": "createDraft",
       "kind": "direct",
+      "invoke": "direct",
+      "depsLooksRequired": false,
+      "needsRepository": false,
+      "depsType": null,
+      "requiredDeps": [],
+      "arity": 0,
       "confidence": "high",
       "candidates": [
         {
@@ -338,6 +438,12 @@
       "file": "src/engineering/routeParameterProfile/engineering.routeParameterProfile.createDraft.handler.ts",
       "entry": "handleCreateDraft",
       "kind": "direct",
+      "invoke": "direct",
+      "depsLooksRequired": false,
+      "needsRepository": false,
+      "depsType": "unknown",
+      "requiredDeps": [],
+      "arity": 1,
       "confidence": "high",
       "candidates": [
         {
@@ -355,7 +461,13 @@
       "apiId": "engineering.spec.createDraft",
       "file": "src/engineering/spec/engineering.spec.createDraft.handler.ts",
       "entry": "defaultCreateDraftHandler",
-      "kind": "instance",
+      "kind": "direct",
+      "invoke": "direct",
+      "depsLooksRequired": false,
+      "needsRepository": false,
+      "depsType": null,
+      "requiredDeps": [],
+      "arity": 0,
       "confidence": "high",
       "candidates": [
         {
@@ -382,6 +494,12 @@
       "file": "src/expense/replaceApproved/expense.replaceApproved.handler.ts",
       "entry": "replaceApproved",
       "kind": "direct",
+      "invoke": "direct",
+      "depsLooksRequired": false,
+      "needsRepository": false,
+      "depsType": "unknown",
+      "requiredDeps": [],
+      "arity": 1,
       "confidence": "high",
       "candidates": [
         {
@@ -407,7 +525,13 @@
       "apiId": "expense.restoreApproved",
       "file": "src/expense/restoreApproved/expense.restoreApproved.handler.ts",
       "entry": "handleRestoreApproved",
-      "kind": "direct",
+      "kind": "factory",
+      "invoke": "with-deps",
+      "depsLooksRequired": false,
+      "needsRepository": false,
+      "depsType": "RestoreApprovedDeps",
+      "requiredDeps": [],
+      "arity": 2,
       "confidence": "high",
       "candidates": [
         {
@@ -430,6 +554,12 @@
       "file": "src/expense/reverseApproved/expense.reverseApproved.handler.ts",
       "entry": "handleReverseApproved",
       "kind": "direct",
+      "invoke": "direct",
+      "depsLooksRequired": false,
+      "needsRepository": false,
+      "depsType": null,
+      "requiredDeps": [],
+      "arity": 0,
       "confidence": "high",
       "candidates": [
         {
@@ -448,6 +578,15 @@
       "file": "src/master/department/master.department.createDraft.handler.ts",
       "entry": "createDepartmentCreateDraftHandler",
       "kind": "factory",
+      "invoke": "factory",
+      "depsLooksRequired": true,
+      "needsRepository": true,
+      "depsType": "HandlerDeps",
+      "requiredDeps": [
+        "repo",
+        "ports"
+      ],
+      "arity": 1,
       "confidence": "medium",
       "candidates": [
         {
@@ -462,6 +601,12 @@
       "file": "src/master/employee/master.employee.createDraft.handler.ts",
       "entry": "handleCreateDraft",
       "kind": "direct",
+      "invoke": "direct",
+      "depsLooksRequired": false,
+      "needsRepository": false,
+      "depsType": "unknown",
+      "requiredDeps": [],
+      "arity": 1,
       "confidence": "high",
       "candidates": [
         {
@@ -480,6 +625,14 @@
       "file": "src/master/equipment/master.equipment.createDraft.handler.ts",
       "entry": "createEquipmentDraftHandler",
       "kind": "factory",
+      "invoke": "factory",
+      "depsLooksRequired": true,
+      "needsRepository": true,
+      "depsType": "CreateDraftDeps",
+      "requiredDeps": [
+        "repository"
+      ],
+      "arity": 1,
       "confidence": "medium",
       "candidates": [
         {
@@ -494,6 +647,12 @@
       "file": "src/master/item/master.item.createDraft.handler.ts",
       "entry": "handleCreateDraftItem",
       "kind": "direct",
+      "invoke": "direct",
+      "depsLooksRequired": false,
+      "needsRepository": false,
+      "depsType": null,
+      "requiredDeps": [],
+      "arity": 0,
       "confidence": "high",
       "candidates": [
         {
@@ -511,7 +670,17 @@
       "apiId": "master.legalEntity.createDraft",
       "file": "src/master/legalEntity/master.legalEntity.createDraft.handler.ts",
       "entry": "handleCreateDraft",
-      "kind": "direct",
+      "kind": "factory",
+      "invoke": "with-deps",
+      "depsLooksRequired": true,
+      "needsRepository": true,
+      "depsType": "HandlerDeps",
+      "requiredDeps": [
+        "repo",
+        "clock",
+        "newId"
+      ],
+      "arity": 2,
       "confidence": "high",
       "candidates": [
         {
@@ -534,6 +703,12 @@
       "file": "src/master/location/master.location.createDraft.handler.ts",
       "entry": "handleMasterLocationCreateDraft",
       "kind": "direct",
+      "invoke": "direct",
+      "depsLooksRequired": false,
+      "needsRepository": false,
+      "depsType": "unknown",
+      "requiredDeps": [],
+      "arity": 1,
       "confidence": "high",
       "candidates": [
         {
@@ -551,7 +726,13 @@
       "apiId": "master.mold.createDraft",
       "file": "src/master/mold/master.mold.createDraft.handler.ts",
       "entry": "handleMasterMoldCreateDraft",
-      "kind": "direct",
+      "kind": "factory",
+      "invoke": "with-deps",
+      "depsLooksRequired": false,
+      "needsRepository": false,
+      "depsType": "MasterMoldCreateDraftHandlerDeps",
+      "requiredDeps": [],
+      "arity": 2,
       "confidence": "high",
       "candidates": [
         {
@@ -574,6 +755,12 @@
       "file": "src/master/partner/master.partner.createDraft.handler.ts",
       "entry": "handleMasterPartnerCreateDraft",
       "kind": "direct",
+      "invoke": "direct",
+      "depsLooksRequired": false,
+      "needsRepository": false,
+      "depsType": "unknown",
+      "requiredDeps": [],
+      "arity": 1,
       "confidence": "high",
       "candidates": [
         {
@@ -596,6 +783,12 @@
       "file": "src/master/productSpec/master.productSpec.createDraft.handler.ts",
       "entry": "handleProductSpecCreateDraft",
       "kind": "direct",
+      "invoke": "direct",
+      "depsLooksRequired": false,
+      "needsRepository": false,
+      "depsType": null,
+      "requiredDeps": [],
+      "arity": 0,
       "confidence": "high",
       "candidates": [
         {
@@ -618,6 +811,12 @@
       "file": "src/master/site/master.site.createDraft.handler.ts",
       "entry": "masterSiteCreateDraftHandler",
       "kind": "direct",
+      "invoke": "direct",
+      "depsLooksRequired": false,
+      "needsRepository": false,
+      "depsType": null,
+      "requiredDeps": [],
+      "arity": 0,
       "confidence": "high",
       "candidates": [
         {
@@ -636,6 +835,16 @@
       "file": "src/master/team/master.team.createDraft.handler.ts",
       "entry": "createMasterTeamCreateDraftHandler",
       "kind": "factory",
+      "invoke": "factory",
+      "depsLooksRequired": true,
+      "needsRepository": true,
+      "depsType": "MasterTeamCreateDraftDeps",
+      "requiredDeps": [
+        "repo",
+        "clock",
+        "ids"
+      ],
+      "arity": 1,
       "confidence": "medium",
       "candidates": [
         {
@@ -649,7 +858,18 @@
       "apiId": "master.uom.createDraft",
       "file": "src/master/uom/master.uom.createDraft.handler.ts",
       "entry": "createMasterUomCreateDraftHandler",
-      "kind": "factory",
+      "kind": "instance",
+      "invoke": "factory-instance",
+      "depsLooksRequired": true,
+      "needsRepository": true,
+      "depsType": "MasterUomCreateDraftServiceDeps",
+      "requiredDeps": [
+        "uomRepository",
+        "evidenceRepository",
+        "policyRepository",
+        "idempotencyStore"
+      ],
+      "arity": 1,
       "confidence": "medium",
       "candidates": [
         {
@@ -663,7 +883,13 @@
       "apiId": "master.warehouse.createDraft",
       "file": "src/master/warehouse/master.warehouse.createDraft.handler.ts",
       "entry": "handleMasterWarehouseCreateDraft",
-      "kind": "direct",
+      "kind": "factory",
+      "invoke": "with-deps",
+      "depsLooksRequired": false,
+      "needsRepository": false,
+      "depsType": "CreateDraftHandlerDeps",
+      "requiredDeps": [],
+      "arity": 2,
       "confidence": "high",
       "candidates": [
         {
@@ -682,6 +908,12 @@
       "file": "src/materialConversion/adjustFacts/materialConversion.adjustFacts.handler.ts",
       "entry": "adjustFacts",
       "kind": "direct",
+      "invoke": "direct",
+      "depsLooksRequired": false,
+      "needsRepository": false,
+      "depsType": "unknown",
+      "requiredDeps": [],
+      "arity": 1,
       "confidence": "high",
       "candidates": [
         {
@@ -699,7 +931,13 @@
       "apiId": "materialConversion.closeOrder",
       "file": "src/materialConversion/closeOrder/materialConversion.closeOrder.handler.ts",
       "entry": "handleCloseOrder",
-      "kind": "direct",
+      "kind": "factory",
+      "invoke": "with-deps",
+      "depsLooksRequired": false,
+      "needsRepository": false,
+      "depsType": "CloseOrderDeps",
+      "requiredDeps": [],
+      "arity": 2,
       "confidence": "high",
       "candidates": [
         {
@@ -717,7 +955,13 @@
       "apiId": "materialConversion.receiveOutput",
       "file": "src/materialConversion/receiveOutput/materialConversion.receiveOutput.handler.ts",
       "entry": "receiveOutput",
-      "kind": "direct",
+      "kind": "factory",
+      "invoke": "with-deps",
+      "depsLooksRequired": false,
+      "needsRepository": false,
+      "depsType": "ReceiveOutputServiceDeps",
+      "requiredDeps": [],
+      "arity": 2,
       "confidence": "high",
       "candidates": [
         {
@@ -744,6 +988,12 @@
       "file": "src/materialConversion/recordBatch/materialConversion.recordBatch.handler.ts",
       "entry": "recordBatch",
       "kind": "direct",
+      "invoke": "direct",
+      "depsLooksRequired": false,
+      "needsRepository": false,
+      "depsType": "unknown",
+      "requiredDeps": [],
+      "arity": 1,
       "confidence": "high",
       "candidates": [
         {
@@ -758,6 +1008,12 @@
       "file": "src/materialConversion/recordLoss/materialConversion.recordLoss.handler.ts",
       "entry": "recordLossHandler",
       "kind": "direct",
+      "invoke": "direct",
+      "depsLooksRequired": false,
+      "needsRepository": false,
+      "depsType": null,
+      "requiredDeps": [],
+      "arity": 0,
       "confidence": "high",
       "candidates": [
         {
@@ -776,6 +1032,12 @@
       "file": "src/materialConversion/releaseOrder/materialConversion.releaseOrder.handler.ts",
       "entry": "releaseOrderHandler",
       "kind": "direct",
+      "invoke": "direct",
+      "depsLooksRequired": false,
+      "needsRepository": false,
+      "depsType": null,
+      "requiredDeps": [],
+      "arity": 0,
       "confidence": "high",
       "candidates": [
         {
@@ -798,6 +1060,12 @@
       "file": "src/materialConversion/reopenOrder/materialConversion.reopenOrder.handler.ts",
       "entry": "reopenOrder",
       "kind": "factory",
+      "invoke": "with-deps",
+      "depsLooksRequired": false,
+      "needsRepository": false,
+      "depsType": "unknown",
+      "requiredDeps": [],
+      "arity": 2,
       "confidence": "high",
       "candidates": [
         {
@@ -812,6 +1080,12 @@
       "file": "src/mold/accept/mold.accept.handler.ts",
       "entry": "handleMoldAccept",
       "kind": "direct",
+      "invoke": "direct",
+      "depsLooksRequired": false,
+      "needsRepository": false,
+      "depsType": null,
+      "requiredDeps": [],
+      "arity": 0,
       "confidence": "high",
       "candidates": [
         {
@@ -833,7 +1107,13 @@
       "apiId": "mold.approveMaintenanceRequest",
       "file": "src/mold/approveMaintenanceRequest/mold.approveMaintenanceRequest.handler.ts",
       "entry": "createApproveMaintenanceRequestHandler",
-      "kind": "factory",
+      "kind": "instance",
+      "invoke": "factory-object",
+      "depsLooksRequired": false,
+      "needsRepository": true,
+      "depsType": "ApproveMaintenanceRequestDeps",
+      "requiredDeps": [],
+      "arity": 1,
       "confidence": "medium",
       "candidates": [
         {
@@ -848,6 +1128,12 @@
       "file": "src/mold/cancelMaintenanceRequest/mold.cancelMaintenanceRequest.handler.ts",
       "entry": "cancelMaintenanceRequest",
       "kind": "direct",
+      "invoke": "direct",
+      "depsLooksRequired": false,
+      "needsRepository": false,
+      "depsType": "unknown",
+      "requiredDeps": [],
+      "arity": 1,
       "confidence": "high",
       "candidates": [
         {
@@ -870,6 +1156,12 @@
       "file": "src/mold/cancelPreparedCustodyTransfer/mold.cancelPreparedCustodyTransfer.handler.ts",
       "entry": "moldCancelPreparedCustodyTransferHandler",
       "kind": "direct",
+      "invoke": "direct",
+      "depsLooksRequired": false,
+      "needsRepository": false,
+      "depsType": "unknown",
+      "requiredDeps": [],
+      "arity": 1,
       "confidence": "high",
       "candidates": [
         {
@@ -883,7 +1175,15 @@
       "apiId": "mold.completeMaintenance",
       "file": "src/mold/completeMaintenance/mold.completeMaintenance.handler.ts",
       "entry": "completeMaintenance",
-      "kind": "direct",
+      "kind": "factory",
+      "invoke": "with-deps",
+      "depsLooksRequired": true,
+      "needsRepository": true,
+      "depsType": "CompleteMaintenanceDeps",
+      "requiredDeps": [
+        "repo"
+      ],
+      "arity": 2,
       "confidence": "high",
       "candidates": [
         {
@@ -897,7 +1197,13 @@
       "apiId": "mold.correctCustodyRecord",
       "file": "src/mold/correctCustodyRecord/mold.correctCustodyRecord.handler.ts",
       "entry": "createHandler",
-      "kind": "factory",
+      "kind": "instance",
+      "invoke": "factory-instance",
+      "depsLooksRequired": false,
+      "needsRepository": true,
+      "depsType": "CorrectCustodyRecordOptions",
+      "requiredDeps": [],
+      "arity": 1,
       "confidence": "high",
       "candidates": [
         {
@@ -911,22 +1217,37 @@
       "apiId": "mold.correctMaintenanceRecord",
       "file": "src/mold/correctMaintenanceRecord/mold.correctMaintenanceRecord.handler.ts",
       "entry": "handler",
-      "kind": "direct",
-      "confidence": "high",
+      "kind": "factory",
+      "invoke": "with-deps",
+      "depsLooksRequired": false,
+      "needsRepository": false,
+      "depsType": "HandlerDeps",
+      "requiredDeps": [],
+      "arity": 2,
+      "confidence": "medium",
       "candidates": [
         {
           "name": "handler",
           "score": 50
         }
       ],
-      "resultShape": "unknown",
-      "note": "人工裁定（M2 实装期）"
+      "resultShape": "http-envelope"
     },
     {
       "apiId": "mold.createMaintenanceRequest",
       "file": "src/mold/createMaintenanceRequest/mold.createMaintenanceRequest.handler.ts",
       "entry": "handleCreateMaintenanceRequest",
-      "kind": "direct",
+      "kind": "factory",
+      "invoke": "with-deps",
+      "depsLooksRequired": true,
+      "needsRepository": true,
+      "depsType": "HandlerDeps",
+      "requiredDeps": [
+        "molds",
+        "receipts",
+        "clock"
+      ],
+      "arity": 2,
       "confidence": "high",
       "candidates": [
         {
@@ -941,6 +1262,12 @@
       "file": "src/mold/dispatchCustodyTransfer/mold.dispatchCustodyTransfer.handler.ts",
       "entry": "handleDispatchCustodyTransfer",
       "kind": "direct",
+      "invoke": "direct",
+      "depsLooksRequired": false,
+      "needsRepository": false,
+      "depsType": "unknown",
+      "requiredDeps": [],
+      "arity": 1,
       "confidence": "high",
       "candidates": [
         {
@@ -959,6 +1286,12 @@
       "file": "src/mold/prepareCustodyTransfer/mold.prepareCustodyTransfer.handler.ts",
       "entry": "prepareCustodyTransfer",
       "kind": "direct",
+      "invoke": "direct",
+      "depsLooksRequired": false,
+      "needsRepository": false,
+      "depsType": null,
+      "requiredDeps": [],
+      "arity": 0,
       "confidence": "high",
       "candidates": [
         {
@@ -976,7 +1309,17 @@
       "apiId": "mold.receiveCustodyTransfer",
       "file": "src/mold/receiveCustodyTransfer/mold.receiveCustodyTransfer.handler.ts",
       "entry": "handleReceiveCustodyTransfer",
-      "kind": "direct",
+      "kind": "factory",
+      "invoke": "with-deps",
+      "depsLooksRequired": true,
+      "needsRepository": true,
+      "depsType": "HandlerDeps",
+      "requiredDeps": [
+        "repo",
+        "now",
+        "newId"
+      ],
+      "arity": 2,
       "confidence": "high",
       "candidates": [
         {
@@ -990,7 +1333,13 @@
       "apiId": "mold.reconcileCustody",
       "file": "src/mold/reconcileCustody/mold.reconcileCustody.handler.ts",
       "entry": "handleMoldReconcileCustody",
-      "kind": "direct",
+      "kind": "factory",
+      "invoke": "with-deps",
+      "depsLooksRequired": false,
+      "needsRepository": false,
+      "depsType": "MoldCustodyRepo",
+      "requiredDeps": [],
+      "arity": 2,
       "confidence": "high",
       "candidates": [
         {
@@ -1008,7 +1357,15 @@
       "apiId": "mold.recordMaintenanceExpense",
       "file": "src/mold/recordMaintenanceExpense/mold.recordMaintenanceExpense.handler.ts",
       "entry": "recordMaintenanceExpense",
-      "kind": "direct",
+      "kind": "factory",
+      "invoke": "with-deps",
+      "depsLooksRequired": true,
+      "needsRepository": true,
+      "depsType": "HandlerDeps",
+      "requiredDeps": [
+        "repo"
+      ],
+      "arity": 2,
       "confidence": "high",
       "candidates": [
         {
@@ -1031,6 +1388,12 @@
       "file": "src/mold/recordUse/mold.recordUse.handler.ts",
       "entry": "moldRecordUseHandler",
       "kind": "direct",
+      "invoke": "direct",
+      "depsLooksRequired": false,
+      "needsRepository": false,
+      "depsType": null,
+      "requiredDeps": [],
+      "arity": 0,
       "confidence": "high",
       "candidates": [
         {
@@ -1053,6 +1416,12 @@
       "file": "src/mold/reinstateRetired/mold.reinstateRetired.handler.ts",
       "entry": "reinstateRetiredHandler",
       "kind": "direct",
+      "invoke": "direct",
+      "depsLooksRequired": false,
+      "needsRepository": false,
+      "depsType": null,
+      "requiredDeps": [],
+      "arity": 0,
       "confidence": "high",
       "candidates": [
         {
@@ -1070,7 +1439,15 @@
       "apiId": "mold.restoreQualified",
       "file": "src/mold/restoreQualified/mold.restoreQualified.handler.ts",
       "entry": "restoreQualified",
-      "kind": "direct",
+      "kind": "factory",
+      "invoke": "with-deps",
+      "depsLooksRequired": true,
+      "needsRepository": true,
+      "depsType": "MoldRestoreQualifiedDeps",
+      "requiredDeps": [
+        "repo"
+      ],
+      "arity": 2,
       "confidence": "high",
       "candidates": [
         {
@@ -1084,7 +1461,17 @@
       "apiId": "mold.retire",
       "file": "src/mold/retire/mold.retire.handler.ts",
       "entry": "moldRetire",
-      "kind": "direct",
+      "kind": "factory",
+      "invoke": "with-deps",
+      "depsLooksRequired": true,
+      "needsRepository": true,
+      "depsType": "MoldRetireDeps",
+      "requiredDeps": [
+        "molds",
+        "receipts",
+        "dependencies"
+      ],
+      "arity": 2,
       "confidence": "medium",
       "candidates": [
         {
@@ -1098,7 +1485,13 @@
       "apiId": "mold.reviseMaintenanceRequest",
       "file": "src/mold/reviseMaintenanceRequest/mold.reviseMaintenanceRequest.handler.ts",
       "entry": "reviseMaintenanceRequest",
-      "kind": "direct",
+      "kind": "factory",
+      "invoke": "with-deps",
+      "depsLooksRequired": false,
+      "needsRepository": false,
+      "depsType": "HandlerContext",
+      "requiredDeps": [],
+      "arity": 2,
       "confidence": "high",
       "candidates": [
         {
@@ -1125,6 +1518,12 @@
       "file": "src/mold/startMaintenance/mold.startMaintenance.handler.ts",
       "entry": "startMaintenance",
       "kind": "direct",
+      "invoke": "direct",
+      "depsLooksRequired": false,
+      "needsRepository": false,
+      "depsType": null,
+      "requiredDeps": [],
+      "arity": 0,
       "confidence": "high",
       "candidates": [
         {
@@ -1142,7 +1541,13 @@
       "apiId": "order.createDraft",
       "file": "src/order/createDraft/order.createDraft.handler.ts",
       "entry": "handleOrderCreateDraft",
-      "kind": "direct",
+      "kind": "factory",
+      "invoke": "with-deps",
+      "depsLooksRequired": false,
+      "needsRepository": false,
+      "depsType": "OrderCreateDraftDeps",
+      "requiredDeps": [],
+      "arity": 2,
       "confidence": "high",
       "candidates": [
         {
@@ -1169,6 +1574,12 @@
       "file": "src/production/order/production.order.createDraft.handler.ts",
       "entry": "handleCreateDraft",
       "kind": "direct",
+      "invoke": "direct",
+      "depsLooksRequired": false,
+      "needsRepository": false,
+      "depsType": "unknown",
+      "requiredDeps": [],
+      "arity": 1,
       "confidence": "high",
       "candidates": [
         {
@@ -1182,7 +1593,16 @@
       "apiId": "production.releaseOrder",
       "file": "src/production/releaseOrder/production.releaseOrder.handler.ts",
       "entry": "handleReleaseOrder",
-      "kind": "direct",
+      "kind": "factory",
+      "invoke": "with-deps",
+      "depsLooksRequired": true,
+      "needsRepository": true,
+      "depsType": "ReleaseOrderDeps",
+      "requiredDeps": [
+        "now",
+        "store"
+      ],
+      "arity": 2,
       "confidence": "high",
       "candidates": [
         {
@@ -1195,9 +1615,17 @@
     {
       "apiId": "production.report.createDraft",
       "file": "src/production/report/production.report.createDraft.handler.ts",
-      "entry": "createDraftHandler",
-      "kind": "direct",
-      "confidence": "high",
+      "entry": "createCreateDraftHandler",
+      "kind": "factory",
+      "invoke": "factory",
+      "depsLooksRequired": true,
+      "needsRepository": true,
+      "depsType": "CreateDraftDeps",
+      "requiredDeps": [
+        "repo"
+      ],
+      "arity": 1,
+      "confidence": "needsReview",
       "candidates": [
         {
           "name": "createCreateDraftHandler",
@@ -1212,14 +1640,23 @@
           "score": 50
         }
       ],
-      "resultShape": "unknown",
-      "note": "人工裁定（M2 实装期）"
+      "resultShape": "unknown"
     },
     {
       "apiId": "purchase.adoptSupplierQuotation",
       "file": "src/purchase/adoptSupplierQuotation/purchase.adoptSupplierQuotation.handler.ts",
       "entry": "adoptSupplierQuotation",
-      "kind": "direct",
+      "kind": "factory",
+      "invoke": "with-deps",
+      "depsLooksRequired": true,
+      "needsRepository": true,
+      "depsType": "AdoptionDeps",
+      "requiredDeps": [
+        "repo",
+        "now",
+        "newId"
+      ],
+      "arity": 2,
       "confidence": "high",
       "candidates": [
         {
@@ -1241,7 +1678,13 @@
       "apiId": "purchase.order.createDraft",
       "file": "src/purchase/order/purchase.order.createDraft.handler.ts",
       "entry": "createPurchaseOrderCreateDraftHandler",
-      "kind": "factory",
+      "kind": "instance",
+      "invoke": "factory-instance",
+      "depsLooksRequired": false,
+      "needsRepository": true,
+      "depsType": "HandlerDependencies",
+      "requiredDeps": [],
+      "arity": 1,
       "confidence": "medium",
       "candidates": [
         {
@@ -1255,7 +1698,13 @@
       "apiId": "purchase.request.createDraft",
       "file": "src/purchase/request/purchase.request.createDraft.handler.ts",
       "entry": "createDraft",
-      "kind": "direct",
+      "kind": "factory",
+      "invoke": "with-deps",
+      "depsLooksRequired": false,
+      "needsRepository": false,
+      "depsType": null,
+      "requiredDeps": [],
+      "arity": 2,
       "confidence": "high",
       "candidates": [
         {
@@ -1282,6 +1731,12 @@
       "file": "src/quality/approveDisposition/quality.approveDisposition.handler.ts",
       "entry": "handleApproveDisposition",
       "kind": "direct",
+      "invoke": "direct",
+      "depsLooksRequired": false,
+      "needsRepository": false,
+      "depsType": "unknown",
+      "requiredDeps": [],
+      "arity": 1,
       "confidence": "high",
       "candidates": [
         {
@@ -1308,6 +1763,12 @@
       "file": "src/quality/case/quality.case.createDraft.handler.ts",
       "entry": "createDraft",
       "kind": "direct",
+      "invoke": "direct",
+      "depsLooksRequired": false,
+      "needsRepository": false,
+      "depsType": null,
+      "requiredDeps": [],
+      "arity": 0,
       "confidence": "high",
       "candidates": [
         {
@@ -1330,6 +1791,14 @@
       "file": "src/quality/consumerSelection/quality.consumerSelection.get.handler.ts",
       "entry": "createConsumerSelectionGetHandler",
       "kind": "factory",
+      "invoke": "factory",
+      "depsLooksRequired": true,
+      "needsRepository": true,
+      "depsType": "ConsumerSelectionGetHandlerDeps",
+      "requiredDeps": [
+        "repo"
+      ],
+      "arity": 1,
       "confidence": "medium",
       "candidates": [
         {
@@ -1356,6 +1825,12 @@
       "file": "src/quality/exemptionBasis/quality.exemptionBasis.createDraft.handler.ts",
       "entry": "handleCreateDraft",
       "kind": "direct",
+      "invoke": "direct",
+      "depsLooksRequired": false,
+      "needsRepository": false,
+      "depsType": null,
+      "requiredDeps": [],
+      "arity": 0,
       "confidence": "high",
       "candidates": [
         {
@@ -1380,9 +1855,31 @@
     {
       "apiId": "quality.exemptionBasis.detail",
       "file": "src/quality/exemptionBasis/quality.exemptionBasis.detail.handler.ts",
-      "entry": "handler",
+      "entry": "putExemptionBasis",
       "kind": "direct",
-      "confidence": "high",
+      "invoke": "direct",
+      "depsLooksRequired": true,
+      "needsRepository": false,
+      "depsType": "ExemptionBasisRecord",
+      "requiredDeps": [
+        "id",
+        "tenantId",
+        "code",
+        "name",
+        "basisType",
+        "description",
+        "status",
+        "version",
+        "effectiveFrom",
+        "effectiveTo",
+        "createdAt",
+        "updatedAt",
+        "createdBy",
+        "updatedBy",
+        "auditTrail"
+      ],
+      "arity": 1,
+      "confidence": "needsReview",
       "candidates": [
         {
           "name": "putExemptionBasis",
@@ -1397,29 +1894,39 @@
           "score": 50
         }
       ],
-      "resultShape": "unknown",
-      "note": "人工裁定（M2 实装期）"
+      "resultShape": "unknown"
     },
     {
       "apiId": "quality.exemptionBasis.list",
       "file": "src/quality/exemptionBasis/quality.exemptionBasis.list.handler.ts",
       "entry": "handler",
       "kind": "direct",
-      "confidence": "high",
+      "invoke": "direct",
+      "depsLooksRequired": false,
+      "needsRepository": false,
+      "depsType": "unknown",
+      "requiredDeps": [],
+      "arity": 1,
+      "confidence": "medium",
       "candidates": [
         {
           "name": "handler",
           "score": 50
         }
       ],
-      "resultShape": "unknown",
-      "note": "人工裁定（M2 实装期）"
+      "resultShape": "unknown"
     },
     {
       "apiId": "quality.grantPieceRelease",
       "file": "src/quality/grantPieceRelease/quality.grantPieceRelease.handler.ts",
       "entry": "handleGrantPieceRelease",
-      "kind": "direct",
+      "kind": "instance",
+      "invoke": "factory-object",
+      "depsLooksRequired": false,
+      "needsRepository": true,
+      "depsType": "unknown",
+      "requiredDeps": [],
+      "arity": 1,
       "confidence": "high",
       "candidates": [
         {
@@ -1442,6 +1949,12 @@
       "file": "src/quality/inspection/quality.inspection.createDraft.handler.ts",
       "entry": "createCreateDraftHandler",
       "kind": "factory",
+      "invoke": "factory",
+      "depsLooksRequired": false,
+      "needsRepository": false,
+      "depsType": null,
+      "requiredDeps": [],
+      "arity": 1,
       "confidence": "needsReview",
       "candidates": [
         {
@@ -1464,6 +1977,12 @@
       "file": "src/quality/measurementAttempt/quality.measurementAttempt.cancelBeforeStart.handler.ts",
       "entry": "handleCancelBeforeStart",
       "kind": "direct",
+      "invoke": "direct",
+      "depsLooksRequired": false,
+      "needsRepository": false,
+      "depsType": null,
+      "requiredDeps": [],
+      "arity": 0,
       "confidence": "high",
       "candidates": [
         {
@@ -1482,6 +2001,14 @@
       "file": "src/quality/measurementAttempt/quality.measurementAttempt.reconcileUnknown.handler.ts",
       "entry": "createReconcileUnknownHandler",
       "kind": "factory",
+      "invoke": "factory",
+      "depsLooksRequired": true,
+      "needsRepository": true,
+      "depsType": "ReconcileUnknownHandlerDeps",
+      "requiredDeps": [
+        "store"
+      ],
+      "arity": 1,
       "confidence": "medium",
       "candidates": [
         {
@@ -1495,7 +2022,13 @@
       "apiId": "quality.measurementAttempt.recordOutcome",
       "file": "src/quality/measurementAttempt/quality.measurementAttempt.recordOutcome.handler.ts",
       "entry": "recordOutcome",
-      "kind": "direct",
+      "kind": "factory",
+      "invoke": "with-deps",
+      "depsLooksRequired": false,
+      "needsRepository": false,
+      "depsType": null,
+      "requiredDeps": [],
+      "arity": 2,
       "confidence": "high",
       "candidates": [
         {
@@ -1514,6 +2047,12 @@
       "file": "src/quality/measurementAttempt/quality.measurementAttempt.recordStarted.handler.ts",
       "entry": "recordStarted",
       "kind": "direct",
+      "invoke": "direct",
+      "depsLooksRequired": false,
+      "needsRepository": false,
+      "depsType": "unknown",
+      "requiredDeps": [],
+      "arity": 1,
       "confidence": "high",
       "candidates": [
         {
@@ -1532,6 +2071,12 @@
       "file": "src/quality/measurementAttempt/quality.measurementAttempt.reserve.handler.ts",
       "entry": "reserve",
       "kind": "direct",
+      "invoke": "direct",
+      "depsLooksRequired": false,
+      "needsRepository": false,
+      "depsType": null,
+      "requiredDeps": [],
+      "arity": 0,
       "confidence": "high",
       "candidates": [
         {
@@ -1558,6 +2103,12 @@
       "file": "src/quality/nonconformance/quality.nonconformance.createDraft.handler.ts",
       "entry": "handleCreateDraft",
       "kind": "direct",
+      "invoke": "direct",
+      "depsLooksRequired": false,
+      "needsRepository": false,
+      "depsType": null,
+      "requiredDeps": [],
+      "arity": 0,
       "confidence": "high",
       "candidates": [
         {
@@ -1575,7 +2126,15 @@
       "apiId": "quality.openInspection",
       "file": "src/quality/openInspection/quality.openInspection.handler.ts",
       "entry": "openInspection",
-      "kind": "direct",
+      "kind": "factory",
+      "invoke": "with-deps",
+      "depsLooksRequired": true,
+      "needsRepository": true,
+      "depsType": "OpenInspectionHandlerOptions",
+      "requiredDeps": [
+        "repo"
+      ],
+      "arity": 2,
       "confidence": "high",
       "candidates": [
         {
@@ -1602,6 +2161,12 @@
       "file": "src/quality/plan/quality.plan.createDraft.handler.ts",
       "entry": "createDraft",
       "kind": "direct",
+      "invoke": "direct",
+      "depsLooksRequired": false,
+      "needsRepository": false,
+      "depsType": null,
+      "requiredDeps": [],
+      "arity": 0,
       "confidence": "high",
       "candidates": [
         {
@@ -1628,6 +2193,12 @@
       "file": "src/quality/prepareConsumerSelection/quality.prepareConsumerSelection.handler.ts",
       "entry": "prepareConsumerSelection",
       "kind": "direct",
+      "invoke": "direct",
+      "depsLooksRequired": false,
+      "needsRepository": false,
+      "depsType": null,
+      "requiredDeps": [],
+      "arity": 0,
       "confidence": "high",
       "candidates": [
         {
@@ -1645,7 +2216,15 @@
       "apiId": "quality.publishDraftPlan",
       "file": "src/quality/publishDraftPlan/quality.publishDraftPlan.handler.ts",
       "entry": "handlePublishDraftPlan",
-      "kind": "direct",
+      "kind": "factory",
+      "invoke": "with-deps",
+      "depsLooksRequired": true,
+      "needsRepository": true,
+      "depsType": "PublishDraftPlanDeps",
+      "requiredDeps": [
+        "repo"
+      ],
+      "arity": 2,
       "confidence": "high",
       "candidates": [
         {
@@ -1663,7 +2242,13 @@
       "apiId": "quality.registerNonconformance",
       "file": "src/quality/registerNonconformance/quality.registerNonconformance.handler.ts",
       "entry": "registerNonconformance",
-      "kind": "direct",
+      "kind": "factory",
+      "invoke": "with-deps",
+      "depsLooksRequired": false,
+      "needsRepository": false,
+      "depsType": "QualityStore",
+      "requiredDeps": [],
+      "arity": 2,
       "confidence": "high",
       "candidates": [
         {
@@ -1681,7 +2266,13 @@
       "apiId": "quality.releaseExemptQuantity",
       "file": "src/quality/releaseExemptQuantity/quality.releaseExemptQuantity.handler.ts",
       "entry": "handleReleaseExemptQuantity",
-      "kind": "direct",
+      "kind": "factory",
+      "invoke": "with-deps",
+      "depsLooksRequired": false,
+      "needsRepository": false,
+      "depsType": "ReleaseExemptQuantityOptions",
+      "requiredDeps": [],
+      "arity": 2,
       "confidence": "high",
       "candidates": [
         {
@@ -1700,6 +2291,12 @@
       "file": "src/quality/releaseQuantity/quality.releaseQuantity.handler.ts",
       "entry": "handleReleaseQuantity",
       "kind": "direct",
+      "invoke": "direct",
+      "depsLooksRequired": false,
+      "needsRepository": false,
+      "depsType": "unknown",
+      "requiredDeps": [],
+      "arity": 1,
       "confidence": "high",
       "candidates": [
         {
@@ -1721,7 +2318,13 @@
       "apiId": "quality.restrictPieceRelease",
       "file": "src/quality/restrictPieceRelease/quality.restrictPieceRelease.handler.ts",
       "entry": "handleRestrictPieceRelease",
-      "kind": "direct",
+      "kind": "factory",
+      "invoke": "with-deps",
+      "depsLooksRequired": false,
+      "needsRepository": false,
+      "depsType": null,
+      "requiredDeps": [],
+      "arity": 2,
       "confidence": "high",
       "candidates": [
         {
@@ -1743,7 +2346,15 @@
       "apiId": "quality.reverseExemptQuantity",
       "file": "src/quality/reverseExemptQuantity/quality.reverseExemptQuantity.handler.ts",
       "entry": "handleReverseExemptQuantity",
-      "kind": "direct",
+      "kind": "factory",
+      "invoke": "with-deps",
+      "depsLooksRequired": true,
+      "needsRepository": true,
+      "depsType": "ReverseExemptQuantityDeps",
+      "requiredDeps": [
+        "repo"
+      ],
+      "arity": 2,
       "confidence": "high",
       "candidates": [
         {
@@ -1763,13 +2374,21 @@
           "score": 50
         }
       ],
-      "resultShape": "unknown"
+      "resultShape": "http-envelope"
     },
     {
       "apiId": "quality.samplePiece.dispose",
       "file": "src/quality/samplePiece/quality.samplePiece.dispose.handler.ts",
       "entry": "createDisposeHandler",
       "kind": "factory",
+      "invoke": "factory",
+      "depsLooksRequired": true,
+      "needsRepository": true,
+      "depsType": "DisposeHandlerDeps",
+      "requiredDeps": [
+        "store"
+      ],
+      "arity": 1,
       "confidence": "medium",
       "candidates": [
         {
@@ -1783,7 +2402,15 @@
       "apiId": "quality.samplePiece.extendRetention",
       "file": "src/quality/samplePiece/quality.samplePiece.extendRetention.handler.ts",
       "entry": "extendRetention",
-      "kind": "direct",
+      "kind": "factory",
+      "invoke": "with-deps",
+      "depsLooksRequired": true,
+      "needsRepository": true,
+      "depsType": "ExtendRetentionDeps",
+      "requiredDeps": [
+        "repo"
+      ],
+      "arity": 2,
       "confidence": "high",
       "candidates": [
         {
@@ -1802,6 +2429,12 @@
       "file": "src/quality/samplePiece/quality.samplePiece.transferCustody.handler.ts",
       "entry": "transferCustodyHandler",
       "kind": "direct",
+      "invoke": "direct",
+      "depsLooksRequired": false,
+      "needsRepository": false,
+      "depsType": null,
+      "requiredDeps": [],
+      "arity": 0,
       "confidence": "high",
       "candidates": [
         {
@@ -1819,7 +2452,16 @@
       "apiId": "quality.samplingCollection.appendAmendment",
       "file": "src/quality/samplingCollection/quality.samplingCollection.appendAmendment.handler.ts",
       "entry": "createAppendAmendmentHandler",
-      "kind": "factory",
+      "kind": "instance",
+      "invoke": "factory-object",
+      "depsLooksRequired": true,
+      "needsRepository": true,
+      "depsType": "AppendAmendmentHandlerDeps",
+      "requiredDeps": [
+        "repo",
+        "idempotency"
+      ],
+      "arity": 1,
       "confidence": "medium",
       "candidates": [
         {
@@ -1838,6 +2480,12 @@
       "file": "src/quality/samplingCollection/quality.samplingCollection.record.handler.ts",
       "entry": "handleSamplingCollectionRecord",
       "kind": "direct",
+      "invoke": "direct",
+      "depsLooksRequired": false,
+      "needsRepository": false,
+      "depsType": null,
+      "requiredDeps": [],
+      "arity": 0,
       "confidence": "high",
       "candidates": [
         {
@@ -1856,6 +2504,12 @@
       "file": "src/quality/samplingMethod/quality.samplingMethod.createDraft.handler.ts",
       "entry": "createCreateDraftHandler",
       "kind": "factory",
+      "invoke": "factory",
+      "depsLooksRequired": false,
+      "needsRepository": false,
+      "depsType": "HandlerDeps",
+      "requiredDeps": [],
+      "arity": 1,
       "confidence": "medium",
       "candidates": [
         {
@@ -1870,6 +2524,12 @@
       "file": "src/quality/samplingMethodAvailability/quality.samplingMethodAvailability.createDraft.handler.ts",
       "entry": "createDraft",
       "kind": "direct",
+      "invoke": "direct",
+      "depsLooksRequired": false,
+      "needsRepository": false,
+      "depsType": null,
+      "requiredDeps": [],
+      "arity": 0,
       "confidence": "high",
       "candidates": [
         {
@@ -1891,7 +2551,13 @@
       "apiId": "rule.approvalDelegation.createDraft",
       "file": "src/rule/approvalDelegation/rule.approvalDelegation.createDraft.handler.ts",
       "entry": "handleRuleApprovalDelegationCreateDraft",
-      "kind": "direct",
+      "kind": "factory",
+      "invoke": "with-deps",
+      "depsLooksRequired": false,
+      "needsRepository": false,
+      "depsType": "HandlerDependencies",
+      "requiredDeps": [],
+      "arity": 2,
       "confidence": "high",
       "candidates": [
         {
@@ -1905,7 +2571,13 @@
       "apiId": "rule.approveDraft",
       "file": "src/rule/approveDraft/rule.approveDraft.handler.ts",
       "entry": "handleRuleApproveDraft",
-      "kind": "direct",
+      "kind": "factory",
+      "invoke": "with-deps",
+      "depsLooksRequired": false,
+      "needsRepository": false,
+      "depsType": "ApproveDraftHandlerDeps",
+      "requiredDeps": [],
+      "arity": 2,
       "confidence": "high",
       "candidates": [
         {
@@ -1923,7 +2595,13 @@
       "apiId": "rule.cancelDraft",
       "file": "src/rule/cancelDraft/rule.cancelDraft.handler.ts",
       "entry": "createCancelDraftHandler",
-      "kind": "direct",
+      "kind": "factory",
+      "invoke": "with-deps",
+      "depsLooksRequired": false,
+      "needsRepository": false,
+      "depsType": "CancelDraftDeps",
+      "requiredDeps": [],
+      "arity": 2,
       "confidence": "medium",
       "candidates": [
         {
@@ -1938,6 +2616,12 @@
       "file": "src/rule/costAllocation/rule.costAllocation.createDraft.handler.ts",
       "entry": "handleCostAllocationCreateDraft",
       "kind": "direct",
+      "invoke": "direct",
+      "depsLooksRequired": false,
+      "needsRepository": false,
+      "depsType": null,
+      "requiredDeps": [],
+      "arity": 0,
       "confidence": "high",
       "candidates": [
         {
@@ -1955,7 +2639,15 @@
       "apiId": "rule.countVariance.createDraft",
       "file": "src/rule/countVariance/rule.countVariance.createDraft.handler.ts",
       "entry": "createCountVarianceDraft",
-      "kind": "direct",
+      "kind": "factory",
+      "invoke": "with-deps",
+      "depsLooksRequired": true,
+      "needsRepository": true,
+      "depsType": "HandlerDeps",
+      "requiredDeps": [
+        "repo"
+      ],
+      "arity": 2,
       "confidence": "medium",
       "candidates": [
         {
@@ -1970,6 +2662,14 @@
       "file": "src/rule/credit/rule.credit.createDraft.handler.ts",
       "entry": "createRuleCreditCreateDraftHandler",
       "kind": "factory",
+      "invoke": "factory",
+      "depsLooksRequired": true,
+      "needsRepository": true,
+      "depsType": "RuleCreditCreateDraftHandlerDeps",
+      "requiredDeps": [
+        "repository"
+      ],
+      "arity": 1,
       "confidence": "medium",
       "candidates": [
         {
@@ -1983,7 +2683,13 @@
       "apiId": "rule.cutting.createDraft",
       "file": "src/rule/cutting/rule.cutting.createDraft.handler.ts",
       "entry": "createDraftCuttingRule",
-      "kind": "direct",
+      "kind": "factory",
+      "invoke": "with-deps",
+      "depsLooksRequired": false,
+      "needsRepository": false,
+      "depsType": "HandlerDeps",
+      "requiredDeps": [],
+      "arity": 2,
       "confidence": "medium",
       "candidates": [
         {
@@ -2001,7 +2707,13 @@
       "apiId": "rule.demand.createDraft",
       "file": "src/rule/demand/rule.demand.createDraft.handler.ts",
       "entry": "handleCreateDemandDraft",
-      "kind": "direct",
+      "kind": "factory",
+      "invoke": "with-deps",
+      "depsLooksRequired": false,
+      "needsRepository": false,
+      "depsType": "RuleDemandRepository",
+      "requiredDeps": [],
+      "arity": 3,
       "confidence": "high",
       "candidates": [
         {
@@ -2015,7 +2727,15 @@
       "apiId": "rule.energyMeter.createDraft",
       "file": "src/rule/energyMeter/rule.energyMeter.createDraft.handler.ts",
       "entry": "createDraftEnergyMeterRule",
-      "kind": "direct",
+      "kind": "factory",
+      "invoke": "with-deps",
+      "depsLooksRequired": true,
+      "needsRepository": true,
+      "depsType": "CreateDraftDeps",
+      "requiredDeps": [
+        "repo"
+      ],
+      "arity": 2,
       "confidence": "medium",
       "candidates": [
         {
@@ -2030,6 +2750,12 @@
       "file": "src/rule/engineeringSpec/rule.engineeringSpec.createDraft.handler.ts",
       "entry": "handleCreateDraft",
       "kind": "direct",
+      "invoke": "direct",
+      "depsLooksRequired": false,
+      "needsRepository": false,
+      "depsType": "unknown",
+      "requiredDeps": [],
+      "arity": 1,
       "confidence": "high",
       "candidates": [
         {
@@ -2048,6 +2774,12 @@
       "file": "src/rule/equivalence/rule.equivalence.createDraft.handler.ts",
       "entry": "handleCreateDraft",
       "kind": "direct",
+      "invoke": "direct",
+      "depsLooksRequired": false,
+      "needsRepository": false,
+      "depsType": null,
+      "requiredDeps": [],
+      "arity": 0,
       "confidence": "high",
       "candidates": [
         {
@@ -2074,6 +2806,12 @@
       "file": "src/rule/exposureRisk/rule.exposureRisk.createDraft.handler.ts",
       "entry": "createExposureRiskCreateDraftHandler",
       "kind": "factory",
+      "invoke": "factory",
+      "depsLooksRequired": false,
+      "needsRepository": false,
+      "depsType": "HandlerDependencies",
+      "requiredDeps": [],
+      "arity": 1,
       "confidence": "medium",
       "candidates": [
         {
@@ -2088,6 +2826,14 @@
       "file": "src/rule/interestCommission/rule.interestCommission.createDraft.handler.ts",
       "entry": "createInterestCommissionDraftHandler",
       "kind": "factory",
+      "invoke": "factory",
+      "depsLooksRequired": true,
+      "needsRepository": true,
+      "depsType": "CreateDraftHandlerDeps",
+      "requiredDeps": [
+        "repo"
+      ],
+      "arity": 1,
       "confidence": "medium",
       "candidates": [
         {
@@ -2101,7 +2847,13 @@
       "apiId": "rule.knowledgeAI.createDraft",
       "file": "src/rule/knowledgeAI/rule.knowledgeAI.createDraft.handler.ts",
       "entry": "createDraftKnowledgeAIRule",
-      "kind": "direct",
+      "kind": "factory",
+      "invoke": "with-deps",
+      "depsLooksRequired": false,
+      "needsRepository": false,
+      "depsType": null,
+      "requiredDeps": [],
+      "arity": 2,
       "confidence": "medium",
       "candidates": [
         {
@@ -2116,6 +2868,12 @@
       "file": "src/rule/moldLife/rule.moldLife.createDraft.handler.ts",
       "entry": "createDraft",
       "kind": "direct",
+      "invoke": "direct",
+      "depsLooksRequired": false,
+      "needsRepository": false,
+      "depsType": "unknown",
+      "requiredDeps": [],
+      "arity": 1,
       "confidence": "high",
       "candidates": [
         {
@@ -2137,7 +2895,17 @@
       "apiId": "rule.partitionCapacity.createDraft",
       "file": "src/rule/partitionCapacity/rule.partitionCapacity.createDraft.handler.ts",
       "entry": "createDraftService",
-      "kind": "direct",
+      "kind": "factory",
+      "invoke": "with-deps",
+      "depsLooksRequired": true,
+      "needsRepository": true,
+      "depsType": "CreateDraftDeps",
+      "requiredDeps": [
+        "repo",
+        "clock",
+        "newId"
+      ],
+      "arity": 2,
       "confidence": "medium",
       "candidates": [
         {
@@ -2156,6 +2924,12 @@
       "file": "src/rule/productionTolerance/rule.productionTolerance.createDraft.handler.ts",
       "entry": "handleProductionToleranceCreateDraft",
       "kind": "direct",
+      "invoke": "direct",
+      "depsLooksRequired": false,
+      "needsRepository": false,
+      "depsType": "unknown",
+      "requiredDeps": [],
+      "arity": 1,
       "confidence": "high",
       "candidates": [
         {
@@ -2178,6 +2952,14 @@
       "file": "src/rule/profileAdoption/rule.profileAdoption.createDraft.handler.ts",
       "entry": "createProfileAdoptionCreateDraftHandler",
       "kind": "factory",
+      "invoke": "factory",
+      "depsLooksRequired": true,
+      "needsRepository": true,
+      "depsType": "CreateDraftHandlerDeps",
+      "requiredDeps": [
+        "repo"
+      ],
+      "arity": 1,
       "confidence": "needsReview",
       "candidates": [
         {
@@ -2199,7 +2981,13 @@
       "apiId": "rule.qualityConcession.createDraft",
       "file": "src/rule/qualityConcession/rule.qualityConcession.createDraft.handler.ts",
       "entry": "handleCreateDraft",
-      "kind": "direct",
+      "kind": "factory",
+      "invoke": "with-deps",
+      "depsLooksRequired": false,
+      "needsRepository": false,
+      "depsType": "HandlerDependencies",
+      "requiredDeps": [],
+      "arity": 2,
       "confidence": "high",
       "candidates": [
         {
@@ -2218,6 +3006,12 @@
       "file": "src/rule/qualityExemptionScope/rule.qualityExemptionScope.createDraft.handler.ts",
       "entry": "handleCreateDraft",
       "kind": "direct",
+      "invoke": "direct",
+      "depsLooksRequired": false,
+      "needsRepository": false,
+      "depsType": null,
+      "requiredDeps": [],
+      "arity": 0,
       "confidence": "high",
       "candidates": [
         {
@@ -2236,6 +3030,12 @@
       "file": "src/rule/qualityObligation/rule.qualityObligation.createDraft.handler.ts",
       "entry": "ruleQualityObligationCreateDraftHandler",
       "kind": "direct",
+      "invoke": "direct",
+      "depsLooksRequired": false,
+      "needsRepository": false,
+      "depsType": null,
+      "requiredDeps": [],
+      "arity": 0,
       "confidence": "high",
       "candidates": [
         {
@@ -2258,6 +3058,12 @@
       "file": "src/rule/quality_applicability/rule.quality_applicability.createDraft.handler.ts",
       "entry": "handleCreateDraft",
       "kind": "direct",
+      "invoke": "direct",
+      "depsLooksRequired": false,
+      "needsRepository": false,
+      "depsType": null,
+      "requiredDeps": [],
+      "arity": 0,
       "confidence": "high",
       "candidates": [
         {
@@ -2283,7 +3089,13 @@
       "apiId": "rule.quality_resolver.createDraft",
       "file": "src/rule/quality_resolver/rule.quality_resolver.createDraft.handler.ts",
       "entry": "handleCreateDraft",
-      "kind": "direct",
+      "kind": "factory",
+      "invoke": "with-deps",
+      "depsLooksRequired": false,
+      "needsRepository": false,
+      "depsType": "CreateDraftDeps",
+      "requiredDeps": [],
+      "arity": 2,
       "confidence": "high",
       "candidates": [
         {
@@ -2306,6 +3118,14 @@
       "file": "src/rule/retireFuture/rule.retireFuture.handler.ts",
       "entry": "createRetireFutureHandler",
       "kind": "factory",
+      "invoke": "factory",
+      "depsLooksRequired": true,
+      "needsRepository": true,
+      "depsType": "RetireFutureDeps",
+      "requiredDeps": [
+        "repo"
+      ],
+      "arity": 1,
       "confidence": "medium",
       "candidates": [
         {
@@ -2320,6 +3140,12 @@
       "file": "src/rule/route_required/rule.route_required.createDraft.handler.ts",
       "entry": "createCreateDraftHandler",
       "kind": "factory",
+      "invoke": "factory",
+      "depsLooksRequired": false,
+      "needsRepository": false,
+      "depsType": "CreateDraftHandlerOptions",
+      "requiredDeps": [],
+      "arity": 1,
       "confidence": "medium",
       "candidates": [
         {
@@ -2333,7 +3159,15 @@
       "apiId": "rule.sampling_sharing.createDraft",
       "file": "src/rule/sampling_sharing/rule.sampling_sharing.createDraft.handler.ts",
       "entry": "createDraftHandler",
-      "kind": "factory",
+      "kind": "instance",
+      "invoke": "factory-instance",
+      "depsLooksRequired": true,
+      "needsRepository": true,
+      "depsType": "HandlerDeps",
+      "requiredDeps": [
+        "repo"
+      ],
+      "arity": 1,
       "confidence": "medium",
       "candidates": [
         {
@@ -2348,6 +3182,18 @@
       "file": "src/rule/scenarioSuite/rule.scenarioSuite.createDraft.handler.ts",
       "entry": "createDraftHandler",
       "kind": "factory",
+      "invoke": "factory",
+      "depsLooksRequired": true,
+      "needsRepository": true,
+      "depsType": "HandlerDeps",
+      "requiredDeps": [
+        "drafts",
+        "definitions",
+        "now",
+        "newId",
+        "digest"
+      ],
+      "arity": 1,
       "confidence": "medium",
       "candidates": [
         {
@@ -2369,7 +3215,15 @@
       "apiId": "rule.sharedAllocation.createDraft",
       "file": "src/rule/sharedAllocation/rule.sharedAllocation.createDraft.handler.ts",
       "entry": "handleCreateSharedAllocationDraft",
-      "kind": "direct",
+      "kind": "factory",
+      "invoke": "with-deps",
+      "depsLooksRequired": true,
+      "needsRepository": true,
+      "depsType": "HandlerContext",
+      "requiredDeps": [
+        "store"
+      ],
+      "arity": 2,
       "confidence": "high",
       "candidates": [
         {
@@ -2396,6 +3250,12 @@
       "file": "src/rule/shipmentPolicy/rule.shipmentPolicy.createDraft.handler.ts",
       "entry": "handleCreateDraft",
       "kind": "direct",
+      "invoke": "direct",
+      "depsLooksRequired": false,
+      "needsRepository": false,
+      "depsType": null,
+      "requiredDeps": [],
+      "arity": 0,
       "confidence": "high",
       "candidates": [
         {
@@ -2413,7 +3273,18 @@
       "apiId": "rule.simulateDraft",
       "file": "src/rule/simulateDraft/rule.simulateDraft.handler.ts",
       "entry": "handleRuleSimulateDraft",
-      "kind": "direct",
+      "kind": "factory",
+      "invoke": "with-deps",
+      "depsLooksRequired": true,
+      "needsRepository": true,
+      "depsType": "SimulateDraftDeps",
+      "requiredDeps": [
+        "ruleRevisions",
+        "idempotency",
+        "now",
+        "newId"
+      ],
+      "arity": 2,
       "confidence": "high",
       "candidates": [
         {
@@ -2428,6 +3299,12 @@
       "file": "src/rule/subcontractLoss/rule.subcontractLoss.createDraft.handler.ts",
       "entry": "handleSubcontractLossCreateDraft",
       "kind": "direct",
+      "invoke": "direct",
+      "depsLooksRequired": false,
+      "needsRepository": false,
+      "depsType": null,
+      "requiredDeps": [],
+      "arity": 0,
       "confidence": "high",
       "candidates": [
         {
@@ -2453,7 +3330,15 @@
       "apiId": "rule.submitDraft",
       "file": "src/rule/submitDraft/rule.submitDraft.handler.ts",
       "entry": "submitDraft",
-      "kind": "direct",
+      "kind": "factory",
+      "invoke": "with-deps",
+      "depsLooksRequired": true,
+      "needsRepository": true,
+      "depsType": "SubmitDraftDeps",
+      "requiredDeps": [
+        "repo"
+      ],
+      "arity": 2,
       "confidence": "high",
       "candidates": [
         {
@@ -2472,6 +3357,12 @@
       "file": "src/rule/trustGovernance/rule.trustGovernance.createDraft.handler.ts",
       "entry": "handleCreateDraft",
       "kind": "direct",
+      "invoke": "direct",
+      "depsLooksRequired": false,
+      "needsRepository": false,
+      "depsType": null,
+      "requiredDeps": [],
+      "arity": 0,
       "confidence": "high",
       "candidates": [
         {
@@ -2489,7 +3380,13 @@
       "apiId": "rule.validateDraft",
       "file": "src/rule/validateDraft/rule.validateDraft.handler.ts",
       "entry": "handleValidateDraft",
-      "kind": "direct",
+      "kind": "factory",
+      "invoke": "with-deps",
+      "depsLooksRequired": false,
+      "needsRepository": false,
+      "depsType": "RuleValidateDraftDeps",
+      "requiredDeps": [],
+      "arity": 2,
       "confidence": "high",
       "candidates": [
         {
@@ -2511,7 +3408,13 @@
       "apiId": "rule.wageSharing.createDraft",
       "file": "src/rule/wageSharing/rule.wageSharing.createDraft.handler.ts",
       "entry": "handleCreateDraft",
-      "kind": "direct",
+      "kind": "factory",
+      "invoke": "with-deps",
+      "depsLooksRequired": false,
+      "needsRepository": false,
+      "depsType": "HandlerDeps",
+      "requiredDeps": [],
+      "arity": 2,
       "confidence": "high",
       "candidates": [
         {
@@ -2526,6 +3429,12 @@
       "file": "src/simulation/profileAdoption/simulation.profileAdoption.createDraft.handler.ts",
       "entry": "handleCreateDraft",
       "kind": "direct",
+      "invoke": "direct",
+      "depsLooksRequired": false,
+      "needsRepository": false,
+      "depsType": null,
+      "requiredDeps": [],
+      "arity": 0,
       "confidence": "high",
       "candidates": [
         {
@@ -2547,7 +3456,15 @@
       "apiId": "simulation.profileRegistration.createDraft",
       "file": "src/simulation/profileRegistration/simulation.profileRegistration.createDraft.handler.ts",
       "entry": "createDraft",
-      "kind": "direct",
+      "kind": "factory",
+      "invoke": "with-deps",
+      "depsLooksRequired": true,
+      "needsRepository": true,
+      "depsType": "CreateDraftDeps",
+      "requiredDeps": [
+        "repo"
+      ],
+      "arity": 2,
       "confidence": "high",
       "candidates": [
         {
@@ -2569,7 +3486,13 @@
       "apiId": "simulation.profileRevocation.createDraft",
       "file": "src/simulation/profileRevocation/simulation.profileRevocation.createDraft.handler.ts",
       "entry": "handleCreateDraftRequest",
-      "kind": "direct",
+      "kind": "factory",
+      "invoke": "with-deps",
+      "depsLooksRequired": false,
+      "needsRepository": false,
+      "depsType": "CreateDraftDeps",
+      "requiredDeps": [],
+      "arity": 2,
       "confidence": "high",
       "candidates": [
         {
@@ -2591,7 +3514,13 @@
       "apiId": "subcontract.order.createDraft",
       "file": "src/subcontract/order/subcontract.order.createDraft.handler.ts",
       "entry": "handleCreateDraft",
-      "kind": "direct",
+      "kind": "factory",
+      "invoke": "with-deps",
+      "depsLooksRequired": false,
+      "needsRepository": false,
+      "depsType": "CreateDraftDeps",
+      "requiredDeps": [],
+      "arity": 2,
       "confidence": "high",
       "candidates": [
         {
@@ -2609,7 +3538,15 @@
       "apiId": "supplier.agreement.createDraft",
       "file": "src/supplier/agreement/supplier.agreement.createDraft.handler.ts",
       "entry": "handleCreateDraft",
-      "kind": "direct",
+      "kind": "factory",
+      "invoke": "with-deps",
+      "depsLooksRequired": true,
+      "needsRepository": true,
+      "depsType": "CreateDraftDeps",
+      "requiredDeps": [
+        "repo"
+      ],
+      "arity": 2,
       "confidence": "high",
       "candidates": [
         {
@@ -2623,7 +3560,13 @@
       "apiId": "transport.event.record",
       "file": "src/transport/event/transport.event.record.handler.ts",
       "entry": "createTransportEventRecordHandler",
-      "kind": "direct",
+      "kind": "instance",
+      "invoke": "factory-instance",
+      "depsLooksRequired": false,
+      "needsRepository": true,
+      "depsType": "TransportEventRecordOverrides",
+      "requiredDeps": [],
+      "arity": 1,
       "confidence": "medium",
       "candidates": [
         {
@@ -2638,6 +3581,12 @@
       "file": "src/transport/freight/transport.freight.createDraft.handler.ts",
       "entry": "handleCreateDraft",
       "kind": "direct",
+      "invoke": "direct",
+      "depsLooksRequired": false,
+      "needsRepository": false,
+      "depsType": null,
+      "requiredDeps": [],
+      "arity": 0,
       "confidence": "high",
       "candidates": [
         {
@@ -2663,7 +3612,13 @@
       "apiId": "transport.route.createDraft",
       "file": "src/transport/route/transport.route.createDraft.handler.ts",
       "entry": "createTransportRouteCreateDraftHandler",
-      "kind": "direct",
+      "kind": "instance",
+      "invoke": "factory-instance",
+      "depsLooksRequired": false,
+      "needsRepository": true,
+      "depsType": "CreateDraftRepository",
+      "requiredDeps": [],
+      "arity": 1,
       "confidence": "medium",
       "candidates": [
         {

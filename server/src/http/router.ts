@@ -136,14 +136,17 @@ export function match(table: RouteTable, rawPath: string): MatchResult {
   }
   if (path.startsWith(TNET_PREFIX)) {
     const tnet = path.slice(TNET_PREFIX.length);
-    // 前端路径可能带层级（如 admin/task-routes/r1），登记表按前缀最长匹配
-    let hit = table.rest.get(tnet);
-    if (!hit) {
-      for (const [key, entry] of table.rest) {
-        if (tnet.startsWith(key + '/')) {
-          hit = entry;
-          break;
-        }
+    const direct = table.rest.get(tnet);
+    if (direct) return { type: 'rest', rest: direct };
+    // 前端路径会带层级（如 admin/task-routes/r1），登记表取**最长前缀**命中。
+    // M2 收口修正：原实现 break 于首个命中（Map 插入序），而 239 条里有 44 对前缀关系；
+    // 当前状态全同故无行为差异，但 M4 映射后状态分化就是真错报。
+    let hit: RestEntry | undefined;
+    let hitLen = -1;
+    for (const [key, entry] of table.rest) {
+      if (key.length > hitLen && tnet.startsWith(key + '/')) {
+        hit = entry;
+        hitLen = key.length;
       }
     }
     return hit ? { type: 'rest', rest: hit } : { type: 'unknown' };

@@ -1,0 +1,411 @@
+{
+  "note": "由 scripts/gen-handler-manifest.ts 依据「非 direct 形态 + deps 类型含必填属性」生成。M2 无持久化库，这些 handler 不注册，HTTP 层返 501 NEEDS_REPOSITORY。M3 接 pg 时按 depsType/requiredDeps 注入真 repo 即翻绿。",
+  "generated_from": "handler-manifest.json",
+  "count": 43,
+  "ids": [
+    "delegation.grantLimited",
+    "master.department.createDraft",
+    "master.equipment.createDraft",
+    "master.legalEntity.createDraft",
+    "master.team.createDraft",
+    "master.uom.createDraft",
+    "mold.approveMaintenanceRequest",
+    "mold.completeMaintenance",
+    "mold.correctCustodyRecord",
+    "mold.createMaintenanceRequest",
+    "mold.receiveCustodyTransfer",
+    "mold.recordMaintenanceExpense",
+    "mold.restoreQualified",
+    "mold.retire",
+    "production.releaseOrder",
+    "production.report.createDraft",
+    "purchase.adoptSupplierQuotation",
+    "purchase.order.createDraft",
+    "quality.consumerSelection.get",
+    "quality.grantPieceRelease",
+    "quality.measurementAttempt.reconcileUnknown",
+    "quality.openInspection",
+    "quality.publishDraftPlan",
+    "quality.reverseExemptQuantity",
+    "quality.samplePiece.dispose",
+    "quality.samplePiece.extendRetention",
+    "quality.samplingCollection.appendAmendment",
+    "rule.countVariance.createDraft",
+    "rule.credit.createDraft",
+    "rule.energyMeter.createDraft",
+    "rule.interestCommission.createDraft",
+    "rule.partitionCapacity.createDraft",
+    "rule.profileAdoption.createDraft",
+    "rule.retireFuture",
+    "rule.sampling_sharing.createDraft",
+    "rule.scenarioSuite.createDraft",
+    "rule.sharedAllocation.createDraft",
+    "rule.simulateDraft",
+    "rule.submitDraft",
+    "simulation.profileRegistration.createDraft",
+    "supplier.agreement.createDraft",
+    "transport.event.record",
+    "transport.route.createDraft"
+  ],
+  "by_deps": [
+    {
+      "apiId": "delegation.grantLimited",
+      "invoke": "with-deps",
+      "depsType": "GrantLimitedDeps",
+      "requiredDeps": [
+        "repo"
+      ]
+    },
+    {
+      "apiId": "master.department.createDraft",
+      "invoke": "factory",
+      "depsType": "HandlerDeps",
+      "requiredDeps": [
+        "repo",
+        "ports"
+      ]
+    },
+    {
+      "apiId": "master.equipment.createDraft",
+      "invoke": "factory",
+      "depsType": "CreateDraftDeps",
+      "requiredDeps": [
+        "repository"
+      ]
+    },
+    {
+      "apiId": "master.legalEntity.createDraft",
+      "invoke": "with-deps",
+      "depsType": "HandlerDeps",
+      "requiredDeps": [
+        "repo",
+        "clock",
+        "newId"
+      ]
+    },
+    {
+      "apiId": "master.team.createDraft",
+      "invoke": "factory",
+      "depsType": "MasterTeamCreateDraftDeps",
+      "requiredDeps": [
+        "repo",
+        "clock",
+        "ids"
+      ]
+    },
+    {
+      "apiId": "master.uom.createDraft",
+      "invoke": "factory-instance",
+      "depsType": "MasterUomCreateDraftServiceDeps",
+      "requiredDeps": [
+        "uomRepository",
+        "evidenceRepository",
+        "policyRepository",
+        "idempotencyStore"
+      ]
+    },
+    {
+      "apiId": "mold.approveMaintenanceRequest",
+      "invoke": "factory-object",
+      "depsType": "ApproveMaintenanceRequestDeps",
+      "requiredDeps": []
+    },
+    {
+      "apiId": "mold.completeMaintenance",
+      "invoke": "with-deps",
+      "depsType": "CompleteMaintenanceDeps",
+      "requiredDeps": [
+        "repo"
+      ]
+    },
+    {
+      "apiId": "mold.correctCustodyRecord",
+      "invoke": "factory-instance",
+      "depsType": "CorrectCustodyRecordOptions",
+      "requiredDeps": []
+    },
+    {
+      "apiId": "mold.createMaintenanceRequest",
+      "invoke": "with-deps",
+      "depsType": "HandlerDeps",
+      "requiredDeps": [
+        "molds",
+        "receipts",
+        "clock"
+      ]
+    },
+    {
+      "apiId": "mold.receiveCustodyTransfer",
+      "invoke": "with-deps",
+      "depsType": "HandlerDeps",
+      "requiredDeps": [
+        "repo",
+        "now",
+        "newId"
+      ]
+    },
+    {
+      "apiId": "mold.recordMaintenanceExpense",
+      "invoke": "with-deps",
+      "depsType": "HandlerDeps",
+      "requiredDeps": [
+        "repo"
+      ]
+    },
+    {
+      "apiId": "mold.restoreQualified",
+      "invoke": "with-deps",
+      "depsType": "MoldRestoreQualifiedDeps",
+      "requiredDeps": [
+        "repo"
+      ]
+    },
+    {
+      "apiId": "mold.retire",
+      "invoke": "with-deps",
+      "depsType": "MoldRetireDeps",
+      "requiredDeps": [
+        "molds",
+        "receipts",
+        "dependencies"
+      ]
+    },
+    {
+      "apiId": "production.releaseOrder",
+      "invoke": "with-deps",
+      "depsType": "ReleaseOrderDeps",
+      "requiredDeps": [
+        "now",
+        "store"
+      ]
+    },
+    {
+      "apiId": "production.report.createDraft",
+      "invoke": "factory",
+      "depsType": "CreateDraftDeps",
+      "requiredDeps": [
+        "repo"
+      ]
+    },
+    {
+      "apiId": "purchase.adoptSupplierQuotation",
+      "invoke": "with-deps",
+      "depsType": "AdoptionDeps",
+      "requiredDeps": [
+        "repo",
+        "now",
+        "newId"
+      ]
+    },
+    {
+      "apiId": "purchase.order.createDraft",
+      "invoke": "factory-instance",
+      "depsType": "HandlerDependencies",
+      "requiredDeps": []
+    },
+    {
+      "apiId": "quality.consumerSelection.get",
+      "invoke": "factory",
+      "depsType": "ConsumerSelectionGetHandlerDeps",
+      "requiredDeps": [
+        "repo"
+      ]
+    },
+    {
+      "apiId": "quality.grantPieceRelease",
+      "invoke": "factory-object",
+      "depsType": "unknown",
+      "requiredDeps": []
+    },
+    {
+      "apiId": "quality.measurementAttempt.reconcileUnknown",
+      "invoke": "factory",
+      "depsType": "ReconcileUnknownHandlerDeps",
+      "requiredDeps": [
+        "store"
+      ]
+    },
+    {
+      "apiId": "quality.openInspection",
+      "invoke": "with-deps",
+      "depsType": "OpenInspectionHandlerOptions",
+      "requiredDeps": [
+        "repo"
+      ]
+    },
+    {
+      "apiId": "quality.publishDraftPlan",
+      "invoke": "with-deps",
+      "depsType": "PublishDraftPlanDeps",
+      "requiredDeps": [
+        "repo"
+      ]
+    },
+    {
+      "apiId": "quality.reverseExemptQuantity",
+      "invoke": "with-deps",
+      "depsType": "ReverseExemptQuantityDeps",
+      "requiredDeps": [
+        "repo"
+      ]
+    },
+    {
+      "apiId": "quality.samplePiece.dispose",
+      "invoke": "factory",
+      "depsType": "DisposeHandlerDeps",
+      "requiredDeps": [
+        "store"
+      ]
+    },
+    {
+      "apiId": "quality.samplePiece.extendRetention",
+      "invoke": "with-deps",
+      "depsType": "ExtendRetentionDeps",
+      "requiredDeps": [
+        "repo"
+      ]
+    },
+    {
+      "apiId": "quality.samplingCollection.appendAmendment",
+      "invoke": "factory-object",
+      "depsType": "AppendAmendmentHandlerDeps",
+      "requiredDeps": [
+        "repo",
+        "idempotency"
+      ]
+    },
+    {
+      "apiId": "rule.countVariance.createDraft",
+      "invoke": "with-deps",
+      "depsType": "HandlerDeps",
+      "requiredDeps": [
+        "repo"
+      ]
+    },
+    {
+      "apiId": "rule.credit.createDraft",
+      "invoke": "factory",
+      "depsType": "RuleCreditCreateDraftHandlerDeps",
+      "requiredDeps": [
+        "repository"
+      ]
+    },
+    {
+      "apiId": "rule.energyMeter.createDraft",
+      "invoke": "with-deps",
+      "depsType": "CreateDraftDeps",
+      "requiredDeps": [
+        "repo"
+      ]
+    },
+    {
+      "apiId": "rule.interestCommission.createDraft",
+      "invoke": "factory",
+      "depsType": "CreateDraftHandlerDeps",
+      "requiredDeps": [
+        "repo"
+      ]
+    },
+    {
+      "apiId": "rule.partitionCapacity.createDraft",
+      "invoke": "with-deps",
+      "depsType": "CreateDraftDeps",
+      "requiredDeps": [
+        "repo",
+        "clock",
+        "newId"
+      ]
+    },
+    {
+      "apiId": "rule.profileAdoption.createDraft",
+      "invoke": "factory",
+      "depsType": "CreateDraftHandlerDeps",
+      "requiredDeps": [
+        "repo"
+      ]
+    },
+    {
+      "apiId": "rule.retireFuture",
+      "invoke": "factory",
+      "depsType": "RetireFutureDeps",
+      "requiredDeps": [
+        "repo"
+      ]
+    },
+    {
+      "apiId": "rule.sampling_sharing.createDraft",
+      "invoke": "factory-instance",
+      "depsType": "HandlerDeps",
+      "requiredDeps": [
+        "repo"
+      ]
+    },
+    {
+      "apiId": "rule.scenarioSuite.createDraft",
+      "invoke": "factory",
+      "depsType": "HandlerDeps",
+      "requiredDeps": [
+        "drafts",
+        "definitions",
+        "now",
+        "newId",
+        "digest"
+      ]
+    },
+    {
+      "apiId": "rule.sharedAllocation.createDraft",
+      "invoke": "with-deps",
+      "depsType": "HandlerContext",
+      "requiredDeps": [
+        "store"
+      ]
+    },
+    {
+      "apiId": "rule.simulateDraft",
+      "invoke": "with-deps",
+      "depsType": "SimulateDraftDeps",
+      "requiredDeps": [
+        "ruleRevisions",
+        "idempotency",
+        "now",
+        "newId"
+      ]
+    },
+    {
+      "apiId": "rule.submitDraft",
+      "invoke": "with-deps",
+      "depsType": "SubmitDraftDeps",
+      "requiredDeps": [
+        "repo"
+      ]
+    },
+    {
+      "apiId": "simulation.profileRegistration.createDraft",
+      "invoke": "with-deps",
+      "depsType": "CreateDraftDeps",
+      "requiredDeps": [
+        "repo"
+      ]
+    },
+    {
+      "apiId": "supplier.agreement.createDraft",
+      "invoke": "with-deps",
+      "depsType": "CreateDraftDeps",
+      "requiredDeps": [
+        "repo"
+      ]
+    },
+    {
+      "apiId": "transport.event.record",
+      "invoke": "factory-instance",
+      "depsType": "TransportEventRecordOverrides",
+      "requiredDeps": []
+    },
+    {
+      "apiId": "transport.route.createDraft",
+      "invoke": "factory-instance",
+      "depsType": "CreateDraftRepository",
+      "requiredDeps": []
+    }
+  ]
+}

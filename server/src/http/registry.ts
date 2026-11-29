@@ -20,8 +20,14 @@ interface ManifestEntry {
   file: string;
   entry: string | null;
   kind: 'direct' | 'factory' | 'instance';
+  /** AST 判定的调用协议（M2 收口新增，供 M3 接库时按协议装配）。 */
+  invoke?: 'direct' | 'with-deps' | 'factory' | 'factory-instance' | 'factory-object';
+  /** 实测确认必须外部注入 repo/store（M2 无库）→ 不注册，返 501 NEEDS_REPOSITORY。 */
+  needsRepository?: boolean;
+  depsType?: string | null;
+  requiredDeps?: string[];
   confidence: 'high' | 'medium' | 'needsReview';
-  resultShape: 'result-union' | 'ok-result' | 'unknown';
+  resultShape: 'result-union' | 'ok-result' | 'http-envelope' | 'unknown';
 }
 
 export interface RegistryOptions {
@@ -32,12 +38,19 @@ export interface RegistryOptions {
   repoOverrides?: Map<string, unknown>;
 }
 
+/** 不可用原因（供 HTTP 层决定 501 的 code）。 */
+export type UnavailableReason = 'NEEDS_REPOSITORY';
+
 export interface Registry extends HandlerResolver {
   size(): number;
   apiIds(): string[];
   /** 预加载全部（起服时调用，暴露 import 失败而不是等第一个请求）。 */
-  preload(): Promise<{ loaded: number; failed: Array<{ apiId: string; error: string }> }>;
+  preload(): Promise<{ loaded: number; skipped: number; failed: Array<{ apiId: string; error: string }> }>;
   shapes(): Map<string, string>;
+  /** 未注册但已登记的原因（needsRepository 等）。 */
+  unavailable(apiId: string): UnavailableReason | undefined;
+  /** 实测确认需外部注入的 apiId 清单（M3 接库清单）。 */
+  needsRepositoryIds(): string[];
 }
 
 export function createRegistry(opts: RegistryOptions): Registry {
@@ -45,8 +58,16 @@ export function createRegistry(opts: RegistryOptions): Registry {
   const cache = new Map<string, HandlerFn>();
   const shapes = new Map<string, string>();
   const index = new Map<string, ManifestEntry>();
+  const blocked = new Map<string, UnavailableReason>();
   for (const e of manifest.entries) {
-    if (e.entry) index.set(e.apiId, e);
+    if (!e.entry) continue;
+    // needsRepository：M2 无库可注入。不注册 → resolve 返 undefined → HTTP 层 501。
+    // 这是**显性失败**，不是假成功（M2 收口前的 8 条假 201 就是缺这道）。
+    if (e.needsRepository) {
+      blocked.set(e.apiId, 'NEEDS_REPOSITORY');
+      continue;
+    }
+    index.set(e.apiId, e);
     shapes.set(e.apiId, e.resultShape);
   }
 
@@ -103,6 +124,12 @@ export function createRegistry(opts: RegistryOptions): Registry {
     shapes(): Map<string, string> {
       return shapes;
     },
+    unavailable(apiId: string): UnavailableReason | undefined {
+      return blocked.get(apiId);
+    },
+    needsRepositoryIds(): string[] {
+      return [...blocked.keys()].sort();
+    },
     async preload() {
       const failed: Array<{ apiId: string; error: string }> = [];
       let loaded = 0;
@@ -115,7 +142,7 @@ export function createRegistry(opts: RegistryOptions): Registry {
           failed.push({ apiId, error: (err as Error).message.slice(0, 200) });
         }
       }
-      return { loaded, failed };
+      return { loaded, skipped: blocked.size, failed };
     },
   };
 }

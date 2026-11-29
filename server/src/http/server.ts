@@ -26,6 +26,8 @@ export type HandlerFn = (input: unknown) => Promise<unknown>;
 
 export interface HandlerResolver {
   resolve(apiId: string): HandlerFn | undefined;
+  /** 已登记但不可用的原因（如 NEEDS_REPOSITORY），用于把 501 的 code 说清楚。 */
+  unavailable?(apiId: string): string | undefined;
 }
 
 export interface ServerOptions {
@@ -116,6 +118,136 @@ function idempotencyKeyOf(body: unknown, req: IncomingMessage): string {
   return `auto-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
+/**
+ * 业务错误码 → HTTP 状态（M2 收口修：原词表把 23 条业务错误落成 500）。
+ * 顺序敏感：具体码派生的分支必须排在泛化词之前（如 IDEMPOTENCY_KEY_MISSING 是 400 不是 409）。
+ */
+export function businessStatus(code?: string): number {
+  if (!code) return 500;
+  if (/METHOD_NOT_ALLOWED/.test(code)) return 405;
+  if (/UNAUTHENTICATED|UNAUTHORIZED/.test(code)) return 401;
+  if (/FORBIDDEN/.test(code)) return 403;
+  if (/NOT_FOUND/.test(code)) return 404;
+  if (/IDEMPOTENCY_KEY_MISSING|MISSING_FIELD|MISSING_REQUIRED|REQUIRED_FIELD/.test(code)) return 400;
+  if (/IDEMPOTENCY|DUPLICATE|CONFLICT|ALREADY/.test(code)) return 409;
+  // schemaVersion / wireVersion 不支持 = 调用方传错，不是服务故障
+  if (/UNSUPPORTED|SCHEMA_VERSION|WIRE_VERSION/.test(code)) return 400;
+  if (/INVALID|VALIDATION|MALFORMED|E_INPUT|E_ARGUMENT/.test(code)) return 400;
+  return 500;
+}
+
+/** 从任意形状的错误体里挖业务码（顶层 code / errorCode，或 error.code / error.errorCode）。 */
+export function errorCodeOf(v: unknown): string | undefined {
+  if (!v || typeof v !== 'object') return undefined;
+  const o = v as Record<string, unknown>;
+  if (typeof o.errorCode === 'string' && o.errorCode) return o.errorCode;
+  if (typeof o.code === 'string' && o.code) return o.code;
+  const err = o.error;
+  if (typeof err === 'string' && err) return err;
+  if (err && typeof err === 'object') {
+    const e = err as Record<string, unknown>;
+    if (typeof e.errorCode === 'string' && e.errorCode) return e.errorCode;
+    if (typeof e.code === 'string' && e.code) return e.code;
+  }
+  return undefined;
+}
+
+/** 同上，挖 message。 */
+export function errorMessageOf(v: unknown): string | undefined {
+  if (!v || typeof v !== 'object') return typeof v === 'string' ? v : undefined;
+  const o = v as Record<string, unknown>;
+  if (typeof o.message === 'string' && o.message) return o.message;
+  const err = o.error;
+  if (typeof err === 'string') return err;
+  if (err && typeof err === 'object') {
+    const e = err as Record<string, unknown>;
+    if (typeof e.message === 'string' && e.message) return e.message;
+  }
+  return undefined;
+}
+
+/** 把错误体压平成 M2 约定的顶层形状，保留 details/issues/field 等细节。 */
+function shapeError(body: unknown, status: number, apiId: string): Record<string, unknown> {
+  if (body === null || typeof body !== 'object') {
+    return { code: `HTTP_${status}`, message: String(body ?? ''), apiId };
+  }
+  const o = body as Record<string, unknown>;
+  const err = (o.error && typeof o.error === 'object' ? o.error : {}) as Record<string, unknown>;
+  const out: Record<string, unknown> = {
+    code: errorCodeOf(o) ?? `HTTP_${status}`,
+    message: errorMessageOf(o) ?? '',
+    apiId,
+  };
+  const details = o.details ?? err.details;
+  if (details !== undefined) out.details = details;
+  const issues = o.issues ?? err.issues;
+  if (issues !== undefined) out.issues = issues;
+  if (o.field !== undefined) out.field = o.field;
+  if (o.replayed !== undefined) out.replayed = o.replayed;
+  return out;
+}
+
+function describeShape(v: unknown): string {
+  if (v === null) return 'null';
+  if (typeof v !== 'object') return typeof v;
+  const keys = Object.keys(v as Record<string, unknown>);
+  return keys.length === 0 ? 'object{}' : `object{${keys.slice(0, 4).join(',')}}`;
+}
+
+export interface NormalizedResponse {
+  status: number;
+  body: unknown;
+}
+
+/**
+ * 统一解包 handler 返回（M2 收口新增）。返回 null 表示「不是结果」——
+ * 这类返回值必须被 HTTP 层显性拒绝，不允许当 201 返回。
+ *
+ * 支持的形状（全部来自 139 handler 实测）：
+ *   ① { status:number, body }                      HTTP 信封（无 ok）
+ *   ② { ok:true, value|body|result }               成功
+ *   ③ { ok:false, status|httpStatus, body }        失败带信封
+ *   ④ { ok:false, error:{code,message} }           失败带错误对象
+ *   ⑤ { ok:false, code, message, field? }          失败扁平
+ *   ✗ { service|repo|deps|repository } / {}        工厂装配泄漏 → null
+ */
+export function normalizeResult(
+  r: unknown, kind: 'command' | 'query', apiId: string,
+): NormalizedResponse | null {
+  if (r === null || typeof r !== 'object' || Array.isArray(r)) return null;
+  const o = r as Record<string, unknown>;
+  const okStatus = kind === 'query' ? 200 : 201;
+
+  // ① HTTP 信封：有数值 status 且带 body，且没有 ok 字段
+  if (!('ok' in o) && typeof o.status === 'number' && 'body' in o) {
+    return { status: o.status, body: o.status < 400 ? o.body : shapeError(o.body, o.status, apiId) };
+  }
+
+  // ② Result 联合
+  if ('ok' in o) {
+    const httpStatus = typeof o.status === 'number'
+      ? o.status
+      : (typeof o.httpStatus === 'number' ? o.httpStatus : undefined);
+
+    if (o.ok === true) {
+      const payload = 'value' in o ? o.value : ('body' in o ? o.body : (o.result ?? {}));
+      return { status: httpStatus ?? okStatus, body: payload };
+    }
+
+    // ③ 失败但带信封 body（内层还有真状态码）
+    if (httpStatus !== undefined && 'body' in o) {
+      return { status: httpStatus, body: shapeError(o.body, httpStatus, apiId) };
+    }
+
+    // ④/⑤ 失败：错误对象或扁平码
+    const code = errorCodeOf(o) ?? 'HANDLER_ERROR';
+    const status = httpStatus ?? businessStatus(code);
+    return { status, body: shapeError('body' in o ? o.body : (o.error ?? o), status, apiId) };
+  }
+
+  return null;
+}
+
 export function createApiServer(opts: ServerOptions): ApiServer {
   const host = opts.host ?? '127.0.0.1';
   const ledger: ReceiptLedger = { entries: [], limit: 10_000, dropped: 0 };
@@ -160,6 +292,10 @@ export function createApiServer(opts: ServerOptions): ApiServer {
 
     // ── body 防御 ────────────────────────────────────────────────
     let body: unknown = undefined;
+    if (route.method === 'GET') {
+      // 客户端误给 GET 带 body 时必须消费掉，否则 keep-alive 连接复用会串包
+      req.resume();
+    }
     if (route.method === 'POST') {
       if (!isJsonContentType(req)) {
         req.resume();
@@ -184,7 +320,15 @@ export function createApiServer(opts: ServerOptions): ApiServer {
     // ── handler 存在性：501 ──────────────────────────────────────
     const handler = opts.handlers.resolve(route.apiId);
     if (!handler) {
-      record(res, route.apiId, 501, { code: 'NOT_IMPLEMENTED', message: 'contract exists; handler not implemented', apiId: route.apiId }, startedAt, req);
+      const why = opts.handlers.unavailable?.(route.apiId);
+      const isRepo = why === 'NEEDS_REPOSITORY';
+      record(res, route.apiId, 501, {
+        code: why ?? 'NOT_IMPLEMENTED',
+        message: isRepo
+          ? 'handler requires an injected repository; M2 has no persistent store (deferred to M3)'
+          : 'contract exists; handler not implemented',
+        apiId: route.apiId,
+      }, startedAt, req);
       return;
     }
 
@@ -203,24 +347,18 @@ export function createApiServer(opts: ServerOptions): ApiServer {
     // ── 调 handler ───────────────────────────────────────────────
     try {
       const result = await handler(body);
-      // 统一解开 Result 形状：{ok:true,value} / {ok:false,error}
-      const r = result as { ok?: boolean; value?: unknown; error?: unknown };
-      if (r !== null && typeof r === 'object' && 'ok' in r) {
-        if (r.ok) {
-          record(res, route.apiId, route.kind === 'query' ? 200 : 201, r.value ?? {}, startedAt, req, body);
-          return;
-        }
-        const err = r.error as { code?: string; message?: string } | undefined;
-        const status = statusForCode(err?.code);
-        record(res, route.apiId, status, {
-          code: err?.code ?? 'HANDLER_ERROR',
-          message: err?.message ?? 'handler returned error',
+      const norm = normalizeResult(result, route.kind, route.apiId);
+      if (!norm) {
+        // 非结果形状（工厂装配对象 {service|repo|deps|repository}、空实例 {}）——
+        // 绝不当 201 返回：那会让前端以为写成功而数据没落（M2 收口实测 8 条）。
+        record(res, route.apiId, 500, {
+          code: 'HANDLER_SHAPE_INVALID',
+          message: `handler returned a non-result object (factory assembly leaked): ${describeShape(result)}`,
           apiId: route.apiId,
         }, startedAt, req);
         return;
       }
-      // 非 Result 形状（如 {ok,result} 之外的自定义返回）→ 原样 200
-      record(res, route.apiId, route.kind === 'query' ? 200 : 201, result, startedAt, req, body);
+      record(res, route.apiId, norm.status, norm.body, startedAt, req, body);
     } catch (e) {
       // 自审用：把真实栈打出来（生产可降级为日志级别控制）
       if (process.env.M2_DEBUG === '1') console.error('[handler-throw]', (e as Error).stack);
@@ -233,15 +371,9 @@ export function createApiServer(opts: ServerOptions): ApiServer {
     }
   }
 
-  /** 业务错误码 → HTTP 状态（409 语义细分由 code 决定，见 v5 风险4）。 */
+  /** 业务错误码 → HTTP 状态。表驱动 + 顺序敏感（先具体后泛化）。 */
   function statusForCode(code?: string): number {
-    if (!code) return 500;
-    if (code.includes('NOT_FOUND')) return 404;
-    if (code.includes('IDEMPOTENCY') || code.includes('DUPLICATE') || code.includes('CONFLICT') || code.includes('ALREADY')) return 409;
-    if (code.includes('INVALID') || code.includes('VALIDATION') || code.includes('MISSING_FIELD')) return 400;
-    if (code.includes('FORBIDDEN')) return 403;
-    if (code.includes('UNAUTHORIZED')) return 401;
-    return 500;
+    return businessStatus(code);
   }
 
   function record(

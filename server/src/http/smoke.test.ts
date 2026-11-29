@@ -59,20 +59,24 @@ beforeAll(async () => {
   const table = loadRouteTable(CONTRACTS, join(HERE, 'rest-map.json'), join(CLOUD_ROOT, 'contracts', 'INDEX.json'));
   const registry = createRegistry({ manifestPath: join(HERE, 'handler-manifest.json'), baseDir: SERVER_ROOT });
   const pre = await registry.preload();
-  expect(pre.loaded).toBe(139);
+  // 139 = 96 注册 + 43 需接库（M2 收口口径，见 handler-contract.test.ts）
+  expect(pre.loaded).toBe(96);
+  expect(pre.skipped).toBe(43);
+  expect(pre.failed).toEqual([]);
   api = createApiServer({ table, handlers: registry, contractsDir: CONTRACTS, port: 0 });
   const port = await api.listen(0);
   base = `http://127.0.0.1:${port}`;
 });
 
 afterAll(async () => {
-  await api.close();
+  if (api) await api.close();
 });
 
 describe('M2 HTTP smoke（六形态）', () => {
   it('1. 成功：合法 createDraft → 201', async () => {
     const r = await call('/api/cmd/delivery.notice.createDraft', { body: validNoticeBody });
-    expect([200, 201]).toContain(r.status);
+    expect(r.status).toBe(201);
+    expect(String(r.json.code ?? '')).not.toBe('HANDLER_SHAPE_INVALID');
   });
 
   it('2. 参数错：空 body → 400', async () => {
@@ -80,12 +84,17 @@ describe('M2 HTTP smoke（六形态）', () => {
     expect(r.status).toBe(400);
   });
 
-  it('3. 幂等：同 idempotencyKey 再发 → 409 或幂等命中(2xx)', async () => {
-    const r = await call('/api/cmd/delivery.notice.createDraft', { body: validNoticeBody });
-    expect([200, 201, 409]).toContain(r.status);
-    if (r.status === 409) {
-      expect(String(r.json.code ?? '')).toMatch(/IDEMPOTENCY|DUPLICATE|CONFLICT|ALREADY/);
-    }
+  it('3. 幂等：同 idempotencyKey 同 body 再发 → 返回同一份回执（receiptId 相同）', async () => {
+    // 收口修正：原断言 [200,201,409] 全放行，等于没验幂等。
+    // 契约里 response.replayed 是 const:false，所以幂等只能靠「回执同一」来验。
+    const body = JSON.stringify({ ...JSON.parse(validNoticeBody), idempotencyKey: 'smoke-idem-0002' });
+    const a = await call('/api/cmd/delivery.notice.createDraft', { body });
+    const b = await call('/api/cmd/delivery.notice.createDraft', { body });
+    expect(a.status).toBe(201);
+    expect(b.status).toBe(201);
+    expect(b.json.receiptId).toBe(a.json.receiptId);
+    expect(b.json.snapshotId).toBe(a.json.snapshotId);
+    expect(b.json.replayed).toBe(false); // 契约 const:false
   });
 
   it('4. 未知路径 → 404 NOT_FOUND', async () => {
