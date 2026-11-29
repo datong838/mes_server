@@ -1,0 +1,195 @@
+#!/usr/bin/env tsx
+/**
+ * e2e-m4.ts —— M4 端到端门禁（真进程 / 真 HTTP / 真库，零 mock）。
+ *
+ * 为什么不用 Playwright：本机 pnpm 链接失败，装不上 @playwright/test（2026-11-29 实测）。
+ * 但 M4 的核心风险不是"浏览器能不能渲染"，而是"**页面调用的端点是否真能打通并落库**"。
+ * 本脚本覆盖后者：登录 → 三页各发真请求 → 各做一次真实变更 → 再查断言 → 查库核对。
+ * UI 级 e2e（Playwright）待环境具备后补，判据已写在 M4 v2 §五。
+ *
+ * 用法：npx tsx scripts/e2e-m4.ts
+ *   前置：PG 可连（默认 mes_shard_01_test）；脚本自己起服、造数、清场。
+ */
+import { spawn } from 'node:child_process';
+import type { ChildProcess } from 'node:child_process';
+import { createConnection } from 'node:net';
+import { Pool } from 'pg';
+import bcrypt from 'bcryptjs';
+
+const PORT = Number(process.env.E2E_PORT ?? 18250);
+const BASE = `http://127.0.0.1:${PORT}`;
+const DB = process.env.MES_TEST_DATABASE_URL
+  ?? 'postgres://mrpmes@127.0.0.1:5432/mes_shard_01_test';
+const TENANT = '22222222-2222-4222-8222-222222222222';
+const USER = 'e2e';
+const PASS = 'E2E-Pass-2026';
+
+const rows: Array<[string, boolean, string]> = [];
+function check(name: string, ok: boolean, detail = ''): void {
+  rows.push([name, ok, detail]);
+  console.log(`  ${ok ? '[PASS]' : '[FAIL]'} ${name}${detail ? ` :: ${detail}` : ''}`);
+}
+
+let srv: ChildProcess | null = null;
+let logs = '';
+
+function start(): Promise<void> {
+  logs = '';
+  srv = spawn('npx', ['tsx', 'src/index.ts', '--port', String(PORT)], {
+    cwd: process.cwd(),
+    env: { ...process.env, MES_DATABASE_URL: DB, AUTH_MODE: 'on', PORT: String(PORT) },
+    stdio: ['ignore', 'pipe', 'pipe'],
+    detached: true,
+  });
+  return new Promise<void>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(`起服 60s 未就绪：${logs.slice(-400)}`)), 60_000);
+    const on = (d: Buffer): void => {
+      logs += d.toString();
+      if (logs.includes('✓ 监听 http://127.0.0.1:')) { clearTimeout(timer); resolve(); }
+    };
+    srv!.stdout?.on('data', on);
+    srv!.stderr?.on('data', on);
+    srv!.once('exit', (c) => {
+      if (!logs.includes('✓ 监听')) { clearTimeout(timer); reject(new Error(`起服退出 ${c}`)); }
+    });
+  });
+}
+
+async function portFree(): Promise<void> {
+  for (let i = 0; i < 60; i++) {
+    const busy = await new Promise<boolean>((r) => {
+      const s = createConnection({ host: '127.0.0.1', port: PORT });
+      s.once('connect', () => { s.destroy(); r(true); });
+      s.once('error', () => { s.destroy(); r(false); });
+    });
+    if (!busy) return;
+    await new Promise((r) => setTimeout(r, 200));
+  }
+}
+
+async function stop(): Promise<void> {
+  if (srv?.pid !== undefined) {
+    try { process.kill(-srv.pid, 'SIGKILL'); } catch { /* 已退出 */ }
+  }
+  srv = null;
+  await portFree();
+}
+
+async function call(method: string, path: string, token?: string, body?: unknown): Promise<{ status: number; json: any }> {
+  const headers: Record<string, string> = { 'content-type': 'application/json' };
+  if (token) headers.authorization = `Bearer ${token}`;
+  const r = await fetch(`${BASE}${path}`, {
+    method, headers, body: method === 'GET' ? undefined : JSON.stringify(body ?? {}),
+  });
+  const text = await r.text();
+  let json: any = null;
+  try { json = text ? JSON.parse(text) : null; } catch { json = { _raw: text.slice(0, 200) }; }
+  return { status: r.status, json };
+}
+
+async function main(): Promise<void> {
+  const pool = new Pool({ connectionString: DB, max: 4 });
+  try {
+    // ── 造数（只动本脚本的测试租户）
+    await pool.query('delete from records_data where tenant_id = $1 and kind = any($2)', [TENANT, [
+      'customerProjectDoc', 'warehouseReceivingLine', 'ruleDraft',
+      'idempotency:page.customerConfirm.confirm', 'idempotency:page.ruleDrafts.create',
+    ]]);
+    await pool.query('delete from auth.auth_credential where username = $1', [USER]);
+    await pool.query(
+      `insert into auth.auth_credential
+         (credential_id, tenant_id, username, password_hash, role, status, failed_attempts, created_at, updated_at)
+       values (gen_random_uuid(), $1, $2, $3, 'admin', 'active', 0, now(), now())`,
+      [TENANT, USER, bcrypt.hashSync(PASS, 8)],
+    );
+    const now = new Date().toISOString();
+    await pool.query(
+      `insert into records_data (tenant_id, kind, key, doc, version, created_at, updated_at)
+       values ($1,'customerProjectDoc','e2e-c1',$2::jsonb,1,now(),now()),
+              ($1,'warehouseReceivingLine','e2e-l1',$3::jsonb,1,now(),now())`,
+      [TENANT,
+        JSON.stringify({ id: 'e2e-c1', customerCode: 'C9', projectCode: 'P9', docType: 'DRAWING', docNo: 'D9', version: '1', status: 'DRAFT', confirmedAt: null }),
+        JSON.stringify({ id: 'e2e-l1', materialCode: 'M9', materialName: '钢', batchNo: 'B9', quantity: 5, unit: 'kg', supplier: 'S9', receivedAt: now, inspectionStatus: 'PENDING', version: 1 })],
+    );
+    check('E0 造数完成（1 客户资料 + 1 收货行）', true);
+
+    await start();
+    check('E1 起服就绪（真进程）', true, BASE);
+
+    const login = await call('POST', '/api/auth/login', undefined, { username: USER, password: PASS });
+    const token = login.json?.data?.accessToken ?? login.json?.accessToken;
+    check('E2 真登录拿到 token', typeof token === 'string' && token.length > 20, `status=${login.status}`);
+    if (typeof token !== 'string') throw new Error('登录失败');
+
+    // ── 三页：列表
+    const cc = await call('GET', '/api/tnet/page/customerConfirm/list?page=1&pageSize=10', token);
+    check('E3 客户资料确认页：列表返回真数据', cc.status === 200 && (cc.json?.total ?? 0) >= 1,
+      `status=${cc.status} total=${cc.json?.total}`);
+
+    const wr = await call('GET', '/api/tnet/page/warehouseReceiving?page=1&pageSize=10', token);
+    check('E4 仓库收货页：列表返回真数据（带 page/pageSize）', wr.status === 200 && (wr.json?.total ?? 0) >= 1,
+      `status=${wr.status} total=${wr.json?.total} page=${wr.json?.page}`);
+
+    const rd0 = await call('GET', '/api/tnet/page/ruleDrafts?page=1&pageSize=10', token);
+    check('E5 规则草稿页：初始为空列表', rd0.status === 200 && (rd0.json?.total ?? -1) === 0,
+      `status=${rd0.status} total=${rd0.json?.total}`);
+
+    // ── 三页：各做一次真实变更
+    const conf = await call('POST', '/api/tnet/page/customerConfirm/confirm', token,
+      { docId: 'e2e-c1', requestId: 'e2e-req-1' });
+    check('E6 确认客户资料 → CONFIRMED 且版本推进', conf.status === 200 && conf.json?.status === 'CONFIRMED',
+      `status=${conf.status} version=${conf.json?.version} replayed=${conf.json?.replayed}`);
+    const confReplay = await call('POST', '/api/tnet/page/customerConfirm/confirm', token,
+      { docId: 'e2e-c1', requestId: 'e2e-req-1' });
+    check('E7 同 requestId 重放 → replayed=true', confReplay.json?.replayed === true, `replayed=${confReplay.json?.replayed}`);
+
+    const prep = await call('POST', '/api/tnet/page/warehouseReceiving/prepareInspection', token, { lineId: 'e2e-l1' });
+    check('E8 收货行准备检验 → 记录 preparedAt', prep.status === 200 && typeof prep.json?.preparedAt === 'string',
+      `status=${prep.status} preparedAt=${String(prep.json?.preparedAt).slice(0, 19)}`);
+
+    const created = await call('POST', '/api/tnet/page/ruleDrafts', token,
+      { ruleKey: 'E2E-RK', title: 'E2E 规则', expression: 'amount<=1' });
+    check('E9 创建规则草稿 → 200 且 replayed=false', created.status === 200 && created.json?.replayed === false,
+      `status=${created.status} id=${created.json?.id}`);
+
+    // ── 变更后复查
+    const rd1 = await call('GET', '/api/tnet/page/ruleDrafts?page=1&pageSize=10', token);
+    check('E10 规则草稿页：创建后列表可见', rd1.status === 200 && (rd1.json?.total ?? 0) === 1,
+      `total=${rd1.json?.total}`);
+
+    const ccAfter = await call('GET', '/api/tnet/page/customerConfirm/list?page=1&pageSize=10&status=CONFIRMED', token);
+    check('E11 确认后按状态过滤可见（筛选真生效）', ccAfter.status === 200 && (ccAfter.json?.total ?? 0) === 1,
+      `status=${ccAfter.status} total=${ccAfter.json?.total}`);
+
+    // ── 查库复核（不看 UI 提示，看真行）
+    const dbC = await pool.query(
+      'select doc, version from records_data where tenant_id=$1 and kind=$2 and key=$3',
+      [TENANT, 'customerProjectDoc', 'e2e-c1']);
+    check('E12 查库：客户资料真落库为 CONFIRMED/v2',
+      dbC.rows[0]?.doc?.status === 'CONFIRMED' && String(dbC.rows[0]?.doc?.version) === '2',
+      `status=${dbC.rows[0]?.doc?.status} version=${String(dbC.rows[0]?.doc?.version)}`);
+
+    const dbL = await pool.query(
+      'select doc from records_data where tenant_id=$1 and kind=$2 and key=$3',
+      [TENANT, 'warehouseReceivingLine', 'e2e-l1']);
+    check('E13 查库：收货行 preparedAt 已写入', typeof dbL.rows[0]?.doc?.inspectionPreparedAt === 'string',
+      `preparedAt=${String(dbL.rows[0]?.doc?.inspectionPreparedAt).slice(0, 19)}`);
+  } finally {
+    await stop();
+    await pool.end().catch(() => undefined);
+  }
+
+  const failed = rows.filter((r) => !r[1]);
+  console.log(`\n通过 ${rows.length - failed.length}/${rows.length}`);
+  if (failed.length > 0) {
+    console.log(`M4-E2E-FAIL（${failed.length} 项）`);
+    process.exit(1);
+  }
+  console.log('M4-E2E-PASS');
+  process.exit(0);
+}
+
+void main().catch((e: unknown) => {
+  console.error(`M4-E2E-FAIL（异常）：${(e as Error)?.message ?? String(e)}`);
+  void stop().finally(() => process.exit(1));
+});
