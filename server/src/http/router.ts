@@ -58,6 +58,12 @@ export interface RouteTable {
   rest: Map<string, RestEntry>;
   /** key = tnet 路径（`{}` 表示路径参数），M4-1 新增。 */
   alias: Map<string, RestAlias>;
+  /**
+   * page 聚合层端点（M4-2）：key = tnet 路径，value = 方法/kind。
+   * 命中后同样返回**契约路由**（apiId 加 `page:` 前缀），从而复用鉴权/ALS/归一全套；
+   * 契约表本身仍是冻结的 594 条，不因 page 层而变化。
+   */
+  pages?: Map<string, { method: 'GET' | 'POST'; kind: 'command' | 'query' }>;
   /** 幽灵 api（设计库有、schema 无）——不注册，只留档。 */
   ghostApiIds: string[];
   stats: {
@@ -199,6 +205,12 @@ export function match(table: RouteTable, rawPath: string): MatchResult {
   }
   if (path.startsWith(TNET_PREFIX)) {
     const tnet = path.slice(TNET_PREFIX.length);
+
+    // ── M4-2：page 聚合层端点（M4-2）优先于 REST 别名
+    const page = table.pages?.get(tnet);
+    if (page !== undefined) {
+      return { type: 'contract', route: { apiId: `page:${tnet}`, kind: page.kind, method: page.method } };
+    }
 
     // ── M4-1：先查语义别名（命中即按契约路由分发，鉴权/ALS/方法校验/结果归一闪全复用）
     const viaAlias = resolveAlias(table, tnet);

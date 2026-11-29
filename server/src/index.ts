@@ -25,6 +25,8 @@ import { createRegistry } from './http/registry.js';
 import { currentTenantId } from './http/request-context.js';
 import { AuthService } from './auth/service.js';
 import { createAuthRoutes } from './auth/routes.js';
+import { CUSTOMER_CONFIRM_PAGES, createCustomerConfirmHandlers } from './page/customer-confirm.page.js';
+import type { HandlerFn, HandlerResolver } from './http/server.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url)); // .../src（本文件在 src/ 根）
 const SERVER_ROOT = join(HERE, '..');                 // .../server
@@ -187,8 +189,22 @@ async function main(): Promise<void> {
       }
     : undefined;
 
+  // ── M4-2 page 聚合层（试点 1 页 2 端点）──────────────────────
+  // 只在有库时启用（page 层直接读 records_data）；无库模式保持 404，绝不假装成功。
+  const pageHandlers = new Map<string, HandlerFn>();
+  if (pool) {
+    for (const [path, h] of createCustomerConfirmHandlers(pool)) pageHandlers.set(`page:${path}`, h);
+    table.pages = new Map(
+      CUSTOMER_CONFIRM_PAGES.map((p) => [p.path, { method: p.method, kind: p.kind }] as const),
+    );
+  }
+  const handlers: HandlerResolver = {
+    resolve: (apiId: string) => pageHandlers.get(apiId) ?? registry.resolve(apiId),
+    unavailable: (apiId: string) => registry.unavailable?.(apiId),
+  };
+
   const api = createApiServer({
-    table, handlers: registry, contractsDir, port,
+    table, handlers, contractsDir, port,
     beforeRoute: authRoutes ? (req, res, path) => authRoutes!.handle(req, res, path) : undefined,
     authorize,
   });

@@ -412,9 +412,22 @@ export function createApiServer(opts: ServerOptions): ApiServer {
     // currentTenantId() 取租户（来自会话、不取 body）。无鉴权模式（AUTH_MODE=off/
     // 测试）principal 缺失，直接调用，保持 M2 既有行为不变。
     try {
-      const invoke = () => handler(body);
+      // page 聚合层（M4-2）需要同时拿到 query 与 body（GET 无 body，过滤条件在 query）
+      const handlerInput: unknown = route.apiId.startsWith('page:')
+        ? { query: Object.fromEntries(new URL(rawPath, 'http://127.0.0.1').searchParams), body }
+        : body;
+      const invoke = () => handler(handlerInput);
       const principal = (req as IncomingMessage & { principal?: PrincipalLike }).principal;
       const result = principal ? await withRequestContext(principal, invoke) : await invoke();
+
+      // page 聚合层（M4-2）**不套包络**：它对前端承诺的是原生形状（`{items,total}` /
+      // `{docId,status,...}`），套 `normalizeResult` 会被判成"工厂装配泄漏"。
+      // 这是显式设计：page 层形状由 page 模块自证，cmd 层才用 receipt/result 包络。
+      if (route.apiId.startsWith('page:')) {
+        record(res, route.apiId, 200, result, startedAt, req, body);
+        return;
+      }
+
       const norm = normalizeResult(result, route.kind, route.apiId);
       if (!norm) {
         // 非结果形状（工厂装配对象 {service|repo|deps|repository}、空实例 {}）——
@@ -430,6 +443,14 @@ export function createApiServer(opts: ServerOptions): ApiServer {
     } catch (e) {
       // 自审用：把真实栈打出来（生产可降级为日志级别控制）
       if (process.env.M2_DEBUG === '1') console.error('[handler-throw]', (e as Error).stack);
+      if (route.apiId.startsWith('page:')) {
+        const pe = e as { code?: string; status?: number; message?: string };
+        const status = typeof pe.status === 'number' ? pe.status : 500;
+        record(res, route.apiId, status, {
+          code: pe.code ?? 'PAGE_ERROR', message: pe.message ?? 'page handler failed', apiId: route.apiId,
+        }, startedAt, req);
+        return;
+      }
       const body = errorResponseOf(e, route.apiId);
       record(res, route.apiId, statusForCode(body['code'] as string | undefined) || 500, body, startedAt, req);
     }
