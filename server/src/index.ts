@@ -96,6 +96,12 @@ async function main(): Promise<void> {
   // ── 启动自检 ────────────────────────────────────────────────
   const problems: string[] = [];
   if (authProblem) problems.push(authProblem);
+
+  // 生产环境必须开鉴权：AUTH_MODE 默认 off（开发方便），但生产忘记打开就是裸奔
+  const authMode = (process.env.AUTH_MODE ?? 'off').toLowerCase();
+  if (process.env.NODE_ENV === 'production' && authMode !== 'on') {
+    problems.push('生产环境（NODE_ENV=production）必须 AUTH_MODE=on，否则业务路由无鉴权');
+  }
   if (table.stats.contract !== EXPECT.contracts) problems.push(`契约路由 ${table.stats.contract} ≠ ${EXPECT.contracts}`);
   if (table.ghostApiIds.length !== EXPECT.ghosts) problems.push(`幽灵 api ${table.ghostApiIds.length} ≠ ${EXPECT.ghosts}`);
   if (table.stats.rest !== EXPECT.rest) problems.push(`REST 登记 ${table.stats.rest} ≠ ${EXPECT.rest}`);
@@ -120,7 +126,6 @@ async function main(): Promise<void> {
   }
 
   // AUTH_MODE=on 才拦业务路由；默认 off（M3 联调前保持 M2 行为）
-  const authMode = (process.env.AUTH_MODE ?? 'off').toLowerCase();
   const authorize = authMode === 'on' && authService
     ? async (req: IncomingMessage) => {
         const token = bearerOf(req);
