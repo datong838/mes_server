@@ -264,7 +264,7 @@ function compareDecimal(left: string, right: string): number {
   return left < right ? -1 : 1;
 }
 
-function incrementDecimal(value: string): string {
+export function incrementDecimal(value: string): string {
   const digits = value.split('');
   let carry = 1;
   for (let index = digits.length - 1; index >= 0 && carry > 0; index -= 1) {

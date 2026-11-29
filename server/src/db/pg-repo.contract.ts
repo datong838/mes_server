@@ -20,6 +20,12 @@ import type { Pool, PoolClient } from 'pg';
 export interface PgRepoDeps {
   /** 该租户所属分片的连接池（由 db/pool.ts 按 shardId 缓存）。 */
   pool: Pool;
+  /**
+   * 会话租户。**必须来自会话**（登录态解析出来的 tenantId），不得从请求 body 取，
+   * 否则越权：body 里的 tenantId 是客户端可伪造的。
+   * records_data 的每一行都带它，跨租户读不到。
+   */
+  tenantId: string;
   /** 服务端时钟。created_at 必须用它赋值，禁止用 now() 或调用方传入。 */
   now: () => Date;
 }

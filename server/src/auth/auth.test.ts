@@ -27,8 +27,14 @@ if (!DB_NAME.endsWith('_test')) {
 
 const T = describe;
 
-/** 固定测试租户（单租户），与生产租户 id 不同，避免误触生产数据。 */
-const TENANT_ID = '22222222-2222-4222-8222-222222222222';
+/**
+ * 鉴权测试**独占**的租户。
+ *
+ * 原值曾是 2222…，与 setup-test-db 的**夹具租户**相同；而 afterAll 会级联删除它，
+ * 结果跑完鉴权测试后测试库里没有租户了，任何写 records_data 的测试都会撞外键。
+ * 现在分出独立 id：夹具归夹具，鉴权测试自建自删。
+ */
+const TENANT_ID = '99999999-9999-4999-8999-999999999999';
 const USER = 'auth-test-user';
 const PASS = 'test-pass-9182';
 
