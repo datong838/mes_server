@@ -1,0 +1,1357 @@
+{
+  "generated_by": "scripts/audit-sync-repos.ts",
+  "generated_at": "2026-11-29T07:09:12.236Z",
+  "scope": {
+    "apis": 43,
+    "missing": []
+  },
+  "summary": {
+    "apis_with_sync": 17,
+    "apis_clean": 26,
+    "sync_methods": 80,
+    "unawaited_calls": 86,
+    "tsc_blind_calls": 27,
+    "dangerous_cond_sites": 2,
+    "generic_dirty": 7,
+    "custom_dirty": 10
+  },
+  "apis": [
+    {
+      "apiId": "delegation.grantLimited",
+      "batch": "custom",
+      "file": "src/delegation/grantLimited/delegation.grantLimited.handler.ts",
+      "interfaces": [
+        "GrantLimitedRepo"
+      ],
+      "syncMethods": [],
+      "asyncMethods": 6,
+      "unawaitedTotal": 0,
+      "blindTotal": 0
+    },
+    {
+      "apiId": "master.department.createDraft",
+      "batch": "generic",
+      "file": "src/master/department/master.department.createDraft.handler.ts",
+      "interfaces": [
+        "DepartmentDraftRepository"
+      ],
+      "syncMethods": [],
+      "asyncMethods": 2,
+      "unawaitedTotal": 0,
+      "blindTotal": 0
+    },
+    {
+      "apiId": "master.equipment.createDraft",
+      "batch": "generic",
+      "file": "src/master/equipment/master.equipment.createDraft.handler.ts",
+      "interfaces": [
+        "EquipmentDraftRepository"
+      ],
+      "syncMethods": [],
+      "asyncMethods": 4,
+      "unawaitedTotal": 0,
+      "blindTotal": 0
+    },
+    {
+      "apiId": "master.legalEntity.createDraft",
+      "batch": "generic",
+      "file": "src/master/legalEntity/master.legalEntity.createDraft.handler.ts",
+      "interfaces": [
+        "LegalEntityDraftRepo"
+      ],
+      "syncMethods": [
+        {
+          "iface": "LegalEntityDraftRepo",
+          "method": "findCommand",
+          "returns": "StoredCommandRecord|undefined",
+          "tscBlind": false,
+          "calls": 1,
+          "awaited": 0,
+          "unawaited": 1,
+          "dangerousLines": []
+        },
+        {
+          "iface": "LegalEntityDraftRepo",
+          "method": "saveCommand",
+          "returns": "void",
+          "tscBlind": true,
+          "calls": 1,
+          "awaited": 0,
+          "unawaited": 1,
+          "dangerousLines": []
+        },
+        {
+          "iface": "LegalEntityDraftRepo",
+          "method": "insertDraft",
+          "returns": "void",
+          "tscBlind": true,
+          "calls": 1,
+          "awaited": 0,
+          "unawaited": 1,
+          "dangerousLines": []
+        },
+        {
+          "iface": "LegalEntityDraftRepo",
+          "method": "findDraft",
+          "returns": "DraftRecord|undefined",
+          "tscBlind": false,
+          "calls": 0,
+          "awaited": 0,
+          "unawaited": 0,
+          "dangerousLines": []
+        },
+        {
+          "iface": "LegalEntityDraftRepo",
+          "method": "countDrafts",
+          "returns": "number",
+          "tscBlind": false,
+          "calls": 0,
+          "awaited": 0,
+          "unawaited": 0,
+          "dangerousLines": []
+        }
+      ],
+      "asyncMethods": 0,
+      "unawaitedTotal": 3,
+      "blindTotal": 2
+    },
+    {
+      "apiId": "master.team.createDraft",
+      "batch": "custom",
+      "file": "src/master/team/master.team.createDraft.handler.ts",
+      "interfaces": [
+        "TeamMasterDataRepository"
+      ],
+      "syncMethods": [],
+      "asyncMethods": 7,
+      "unawaitedTotal": 0,
+      "blindTotal": 0
+    },
+    {
+      "apiId": "master.uom.createDraft",
+      "batch": "custom",
+      "file": "src/master/uom/master.uom.createDraft.handler.ts",
+      "interfaces": [
+        "UomRepository",
+        "EvidenceRepository",
+        "PolicyRepository",
+        "IdempotencyStore"
+      ],
+      "syncMethods": [
+        {
+          "iface": "UomRepository",
+          "method": "getUnit",
+          "returns": "UnitRecord|undefined",
+          "tscBlind": false,
+          "calls": 1,
+          "awaited": 0,
+          "unawaited": 1,
+          "dangerousLines": []
+        },
+        {
+          "iface": "UomRepository",
+          "method": "findUnitByCode",
+          "returns": "UnitRecord|undefined",
+          "tscBlind": false,
+          "calls": 1,
+          "awaited": 0,
+          "unawaited": 1,
+          "dangerousLines": []
+        },
+        {
+          "iface": "EvidenceRepository",
+          "method": "isAccessibleRevision",
+          "returns": "boolean",
+          "tscBlind": true,
+          "calls": 1,
+          "awaited": 0,
+          "unawaited": 1,
+          "dangerousLines": []
+        },
+        {
+          "iface": "PolicyRepository",
+          "method": "hasRevision",
+          "returns": "boolean",
+          "tscBlind": true,
+          "calls": 1,
+          "awaited": 0,
+          "unawaited": 1,
+          "dangerousLines": [
+            505
+          ]
+        },
+        {
+          "iface": "IdempotencyStore",
+          "method": "get",
+          "returns": "IdempotencySnapshot|undefined",
+          "tscBlind": false,
+          "calls": 3,
+          "awaited": 0,
+          "unawaited": 3,
+          "dangerousLines": []
+        },
+        {
+          "iface": "IdempotencyStore",
+          "method": "save",
+          "returns": "void",
+          "tscBlind": true,
+          "calls": 1,
+          "awaited": 0,
+          "unawaited": 1,
+          "dangerousLines": []
+        }
+      ],
+      "asyncMethods": 0,
+      "unawaitedTotal": 8,
+      "blindTotal": 3
+    },
+    {
+      "apiId": "mold.approveMaintenanceRequest",
+      "batch": "generic",
+      "file": "src/mold/approveMaintenanceRequest/mold.approveMaintenanceRequest.handler.ts",
+      "interfaces": [],
+      "syncMethods": [],
+      "asyncMethods": 0,
+      "unawaitedTotal": 0,
+      "blindTotal": 0
+    },
+    {
+      "apiId": "mold.completeMaintenance",
+      "batch": "custom",
+      "file": "src/mold/completeMaintenance/mold.completeMaintenance.handler.ts",
+      "interfaces": [
+        "CompleteMaintenanceRepo"
+      ],
+      "syncMethods": [],
+      "asyncMethods": 3,
+      "unawaitedTotal": 0,
+      "blindTotal": 0
+    },
+    {
+      "apiId": "mold.correctCustodyRecord",
+      "batch": "custom",
+      "file": "src/mold/correctCustodyRecord/mold.correctCustodyRecord.handler.ts",
+      "interfaces": [
+        "MoldCustodyRepo"
+      ],
+      "syncMethods": [
+        {
+          "iface": "MoldCustodyRepo",
+          "method": "getEvent",
+          "returns": "CustodyEventRecord|undefined",
+          "tscBlind": false,
+          "calls": 1,
+          "awaited": 0,
+          "unawaited": 1,
+          "dangerousLines": []
+        },
+        {
+          "iface": "MoldCustodyRepo",
+          "method": "getEvidence",
+          "returns": "EvidenceRevisionRecord|undefined",
+          "tscBlind": false,
+          "calls": 2,
+          "awaited": 0,
+          "unawaited": 2,
+          "dangerousLines": []
+        },
+        {
+          "iface": "MoldCustodyRepo",
+          "method": "findCorrectionForOriginalEvent",
+          "returns": "CustodyEventRecord|undefined",
+          "tscBlind": false,
+          "calls": 1,
+          "awaited": 0,
+          "unawaited": 1,
+          "dangerousLines": []
+        },
+        {
+          "iface": "MoldCustodyRepo",
+          "method": "currentStreamVersion",
+          "returns": "number",
+          "tscBlind": false,
+          "calls": 1,
+          "awaited": 0,
+          "unawaited": 1,
+          "dangerousLines": []
+        },
+        {
+          "iface": "MoldCustodyRepo",
+          "method": "appendEvent",
+          "returns": "void",
+          "tscBlind": true,
+          "calls": 1,
+          "awaited": 0,
+          "unawaited": 1,
+          "dangerousLines": []
+        },
+        {
+          "iface": "MoldCustodyRepo",
+          "method": "getReceipt",
+          "returns": "StoredReceipt|undefined",
+          "tscBlind": false,
+          "calls": 1,
+          "awaited": 0,
+          "unawaited": 1,
+          "dangerousLines": [
+            498
+          ]
+        },
+        {
+          "iface": "MoldCustodyRepo",
+          "method": "saveReceipt",
+          "returns": "void",
+          "tscBlind": true,
+          "calls": 1,
+          "awaited": 0,
+          "unawaited": 1,
+          "dangerousLines": []
+        }
+      ],
+      "asyncMethods": 0,
+      "unawaitedTotal": 8,
+      "blindTotal": 2
+    },
+    {
+      "apiId": "mold.createMaintenanceRequest",
+      "batch": "generic",
+      "file": "src/mold/createMaintenanceRequest/mold.createMaintenanceRequest.handler.ts",
+      "interfaces": [
+        "MoldRepository",
+        "ReceiptStore"
+      ],
+      "syncMethods": [],
+      "asyncMethods": 3,
+      "unawaitedTotal": 0,
+      "blindTotal": 0
+    },
+    {
+      "apiId": "mold.receiveCustodyTransfer",
+      "batch": "generic",
+      "file": "src/mold/receiveCustodyTransfer/mold.receiveCustodyTransfer.handler.ts",
+      "interfaces": [],
+      "syncMethods": [],
+      "asyncMethods": 0,
+      "unawaitedTotal": 0,
+      "blindTotal": 0
+    },
+    {
+      "apiId": "mold.recordMaintenanceExpense",
+      "batch": "generic",
+      "file": "src/mold/recordMaintenanceExpense/mold.recordMaintenanceExpense.handler.ts",
+      "interfaces": [
+        "MoldExpenseRepo"
+      ],
+      "syncMethods": [
+        {
+          "iface": "MoldExpenseRepo",
+          "method": "getMaintenance",
+          "returns": "MaintenanceRecord|undefined",
+          "tscBlind": false,
+          "calls": 1,
+          "awaited": 0,
+          "unawaited": 1,
+          "dangerousLines": []
+        },
+        {
+          "iface": "MoldExpenseRepo",
+          "method": "saveMaintenance",
+          "returns": "void",
+          "tscBlind": true,
+          "calls": 1,
+          "awaited": 0,
+          "unawaited": 1,
+          "dangerousLines": []
+        },
+        {
+          "iface": "MoldExpenseRepo",
+          "method": "getReceipt",
+          "returns": "StoredReceipt|undefined",
+          "tscBlind": false,
+          "calls": 1,
+          "awaited": 0,
+          "unawaited": 1,
+          "dangerousLines": []
+        },
+        {
+          "iface": "MoldExpenseRepo",
+          "method": "saveReceipt",
+          "returns": "void",
+          "tscBlind": true,
+          "calls": 1,
+          "awaited": 0,
+          "unawaited": 1,
+          "dangerousLines": []
+        }
+      ],
+      "asyncMethods": 0,
+      "unawaitedTotal": 4,
+      "blindTotal": 2
+    },
+    {
+      "apiId": "mold.restoreQualified",
+      "batch": "generic",
+      "file": "src/mold/restoreQualified/mold.restoreQualified.handler.ts",
+      "interfaces": [
+        "MoldRestoreQualifiedRepo"
+      ],
+      "syncMethods": [
+        {
+          "iface": "MoldRestoreQualifiedRepo",
+          "method": "findMold",
+          "returns": "MoldRecord|undefined",
+          "tscBlind": false,
+          "calls": 1,
+          "awaited": 0,
+          "unawaited": 1,
+          "dangerousLines": []
+        },
+        {
+          "iface": "MoldRestoreQualifiedRepo",
+          "method": "saveMold",
+          "returns": "void",
+          "tscBlind": true,
+          "calls": 1,
+          "awaited": 0,
+          "unawaited": 1,
+          "dangerousLines": []
+        },
+        {
+          "iface": "MoldRestoreQualifiedRepo",
+          "method": "findIdempotency",
+          "returns": "IdempotencyRecord|undefined",
+          "tscBlind": false,
+          "calls": 1,
+          "awaited": 0,
+          "unawaited": 1,
+          "dangerousLines": []
+        },
+        {
+          "iface": "MoldRestoreQualifiedRepo",
+          "method": "saveIdempotency",
+          "returns": "void",
+          "tscBlind": true,
+          "calls": 1,
+          "awaited": 0,
+          "unawaited": 1,
+          "dangerousLines": []
+        }
+      ],
+      "asyncMethods": 0,
+      "unawaitedTotal": 4,
+      "blindTotal": 2
+    },
+    {
+      "apiId": "mold.retire",
+      "batch": "generic",
+      "file": "src/mold/retire/mold.retire.handler.ts",
+      "interfaces": [
+        "MoldRepository",
+        "ReceiptRepository",
+        "RetireDependencyGateway"
+      ],
+      "syncMethods": [],
+      "asyncMethods": 7,
+      "unawaitedTotal": 0,
+      "blindTotal": 0
+    },
+    {
+      "apiId": "production.releaseOrder",
+      "batch": "generic",
+      "file": "src/production/releaseOrder/production.releaseOrder.handler.ts",
+      "interfaces": [],
+      "syncMethods": [],
+      "asyncMethods": 0,
+      "unawaitedTotal": 0,
+      "blindTotal": 0
+    },
+    {
+      "apiId": "production.report.createDraft",
+      "batch": "custom",
+      "file": "src/production/report/production.report.createDraft.handler.ts",
+      "interfaces": [
+        "DraftRepository"
+      ],
+      "syncMethods": [],
+      "asyncMethods": 4,
+      "unawaitedTotal": 0,
+      "blindTotal": 0
+    },
+    {
+      "apiId": "purchase.adoptSupplierQuotation",
+      "batch": "custom",
+      "file": "src/purchase/adoptSupplierQuotation/purchase.adoptSupplierQuotation.handler.ts",
+      "interfaces": [
+        "AdoptionRepo",
+        "InMemoryAdoptionRepo"
+      ],
+      "syncMethods": [
+        {
+          "iface": "InMemoryAdoptionRepo",
+          "method": "scopeState",
+          "returns": "QuoteScopeState|undefined",
+          "tscBlind": false,
+          "calls": 0,
+          "awaited": 0,
+          "unawaited": 0,
+          "dangerousLines": []
+        }
+      ],
+      "asyncMethods": 3,
+      "unawaitedTotal": 0,
+      "blindTotal": 0
+    },
+    {
+      "apiId": "purchase.order.createDraft",
+      "batch": "generic",
+      "file": "src/purchase/order/purchase.order.createDraft.handler.ts",
+      "interfaces": [
+        "PurchaseOrderDraftRepo"
+      ],
+      "syncMethods": [],
+      "asyncMethods": 2,
+      "unawaitedTotal": 0,
+      "blindTotal": 0
+    },
+    {
+      "apiId": "quality.consumerSelection.get",
+      "batch": "generic",
+      "file": "src/quality/consumerSelection/quality.consumerSelection.get.handler.ts",
+      "interfaces": [
+        "ConsumerSelectionReadRepo"
+      ],
+      "syncMethods": [],
+      "asyncMethods": 1,
+      "unawaitedTotal": 0,
+      "blindTotal": 0
+    },
+    {
+      "apiId": "quality.grantPieceRelease",
+      "batch": "generic",
+      "file": "src/quality/grantPieceRelease/quality.grantPieceRelease.handler.ts",
+      "interfaces": [],
+      "syncMethods": [],
+      "asyncMethods": 0,
+      "unawaitedTotal": 0,
+      "blindTotal": 0
+    },
+    {
+      "apiId": "quality.measurementAttempt.reconcileUnknown",
+      "batch": "custom",
+      "file": "src/quality/measurementAttempt/quality.measurementAttempt.reconcileUnknown.handler.ts",
+      "interfaces": [
+        "ReconcileUnknownStore"
+      ],
+      "syncMethods": [
+        {
+          "iface": "ReconcileUnknownStore",
+          "method": "getAttemptControl",
+          "returns": "AttemptControlRecord|undefined",
+          "tscBlind": false,
+          "calls": 1,
+          "awaited": 0,
+          "unawaited": 1,
+          "dangerousLines": []
+        },
+        {
+          "iface": "ReconcileUnknownStore",
+          "method": "getSamplePieceControl",
+          "returns": "SamplePieceControlRecord|undefined",
+          "tscBlind": false,
+          "calls": 1,
+          "awaited": 0,
+          "unawaited": 1,
+          "dangerousLines": []
+        },
+        {
+          "iface": "ReconcileUnknownStore",
+          "method": "getApprovalBinding",
+          "returns": "ApprovalBindingRecord|undefined",
+          "tscBlind": false,
+          "calls": 1,
+          "awaited": 0,
+          "unawaited": 1,
+          "dangerousLines": []
+        },
+        {
+          "iface": "ReconcileUnknownStore",
+          "method": "commit",
+          "returns": "ReconcileCommitResult",
+          "tscBlind": false,
+          "calls": 1,
+          "awaited": 0,
+          "unawaited": 1,
+          "dangerousLines": []
+        },
+        {
+          "iface": "ReconcileUnknownStore",
+          "method": "getIdempotencyRecord",
+          "returns": "IdempotencyRecord|undefined",
+          "tscBlind": false,
+          "calls": 1,
+          "awaited": 0,
+          "unawaited": 1,
+          "dangerousLines": []
+        },
+        {
+          "iface": "ReconcileUnknownStore",
+          "method": "putIdempotencyRecord",
+          "returns": "void",
+          "tscBlind": true,
+          "calls": 1,
+          "awaited": 0,
+          "unawaited": 1,
+          "dangerousLines": []
+        }
+      ],
+      "asyncMethods": 0,
+      "unawaitedTotal": 6,
+      "blindTotal": 1
+    },
+    {
+      "apiId": "quality.openInspection",
+      "batch": "generic",
+      "file": "src/quality/openInspection/quality.openInspection.handler.ts",
+      "interfaces": [
+        "QualityCommandRepo"
+      ],
+      "syncMethods": [],
+      "asyncMethods": 10,
+      "unawaitedTotal": 0,
+      "blindTotal": 0
+    },
+    {
+      "apiId": "quality.publishDraftPlan",
+      "batch": "generic",
+      "file": "src/quality/publishDraftPlan/quality.publishDraftPlan.handler.ts",
+      "interfaces": [
+        "QualityPublishRepo"
+      ],
+      "syncMethods": [
+        {
+          "iface": "QualityPublishRepo",
+          "method": "getDraft",
+          "returns": "QualityPlanDraft|undefined",
+          "tscBlind": false,
+          "calls": 1,
+          "awaited": 0,
+          "unawaited": 1,
+          "dangerousLines": []
+        },
+        {
+          "iface": "QualityPublishRepo",
+          "method": "saveDraft",
+          "returns": "void",
+          "tscBlind": true,
+          "calls": 1,
+          "awaited": 0,
+          "unawaited": 1,
+          "dangerousLines": []
+        },
+        {
+          "iface": "QualityPublishRepo",
+          "method": "getValidationReport",
+          "returns": "ValidationReport|undefined",
+          "tscBlind": false,
+          "calls": 1,
+          "awaited": 0,
+          "unawaited": 1,
+          "dangerousLines": []
+        },
+        {
+          "iface": "QualityPublishRepo",
+          "method": "getScopePolicyRevision",
+          "returns": "ScopePolicyRevision|undefined",
+          "tscBlind": false,
+          "calls": 1,
+          "awaited": 0,
+          "unawaited": 1,
+          "dangerousLines": []
+        },
+        {
+          "iface": "QualityPublishRepo",
+          "method": "getDependencySnapshot",
+          "returns": "DependencySnapshot|undefined",
+          "tscBlind": false,
+          "calls": 1,
+          "awaited": 0,
+          "unawaited": 1,
+          "dangerousLines": []
+        },
+        {
+          "iface": "QualityPublishRepo",
+          "method": "getApproval",
+          "returns": "ApprovalDecision|undefined",
+          "tscBlind": false,
+          "calls": 1,
+          "awaited": 0,
+          "unawaited": 1,
+          "dangerousLines": []
+        },
+        {
+          "iface": "QualityPublishRepo",
+          "method": "getIdempotency",
+          "returns": "StoredCommandReceipt|undefined",
+          "tscBlind": false,
+          "calls": 1,
+          "awaited": 0,
+          "unawaited": 1,
+          "dangerousLines": []
+        },
+        {
+          "iface": "QualityPublishRepo",
+          "method": "saveIdempotency",
+          "returns": "void",
+          "tscBlind": true,
+          "calls": 1,
+          "awaited": 0,
+          "unawaited": 1,
+          "dangerousLines": []
+        }
+      ],
+      "asyncMethods": 0,
+      "unawaitedTotal": 8,
+      "blindTotal": 2
+    },
+    {
+      "apiId": "quality.reverseExemptQuantity",
+      "batch": "custom",
+      "file": "src/quality/reverseExemptQuantity/quality.reverseExemptQuantity.handler.ts",
+      "interfaces": [
+        "ReverseExemptQuantityRepo"
+      ],
+      "syncMethods": [],
+      "asyncMethods": 3,
+      "unawaitedTotal": 0,
+      "blindTotal": 0
+    },
+    {
+      "apiId": "quality.samplePiece.dispose",
+      "batch": "custom",
+      "file": "src/quality/samplePiece/quality.samplePiece.dispose.handler.ts",
+      "interfaces": [
+        "DisposePieceStore",
+        "InMemoryDisposeStore"
+      ],
+      "syncMethods": [
+        {
+          "iface": "DisposePieceStore",
+          "method": "getPieceControl",
+          "returns": "PieceControlRecord|undefined",
+          "tscBlind": false,
+          "calls": 1,
+          "awaited": 0,
+          "unawaited": 1,
+          "dangerousLines": []
+        },
+        {
+          "iface": "DisposePieceStore",
+          "method": "getCasObject",
+          "returns": "CasObjectRecord|undefined",
+          "tscBlind": false,
+          "calls": 2,
+          "awaited": 0,
+          "unawaited": 2,
+          "dangerousLines": []
+        },
+        {
+          "iface": "DisposePieceStore",
+          "method": "findReceipt",
+          "returns": "StoredReceipt|undefined",
+          "tscBlind": false,
+          "calls": 1,
+          "awaited": 0,
+          "unawaited": 1,
+          "dangerousLines": []
+        },
+        {
+          "iface": "DisposePieceStore",
+          "method": "commit",
+          "returns": "void",
+          "tscBlind": true,
+          "calls": 1,
+          "awaited": 0,
+          "unawaited": 1,
+          "dangerousLines": []
+        },
+        {
+          "iface": "InMemoryDisposeStore",
+          "method": "listDisposals",
+          "returns": "readonlyDisposalRecord[]",
+          "tscBlind": false,
+          "calls": 0,
+          "awaited": 0,
+          "unawaited": 0,
+          "dangerousLines": []
+        }
+      ],
+      "asyncMethods": 0,
+      "unawaitedTotal": 5,
+      "blindTotal": 1
+    },
+    {
+      "apiId": "quality.samplePiece.extendRetention",
+      "batch": "custom",
+      "file": "src/quality/samplePiece/quality.samplePiece.extendRetention.handler.ts",
+      "interfaces": [
+        "ExtensionRepo"
+      ],
+      "syncMethods": [
+        {
+          "iface": "ExtensionRepo",
+          "method": "getIdempotencyRecord",
+          "returns": "IdempotencyRecord|undefined",
+          "tscBlind": false,
+          "calls": 1,
+          "awaited": 0,
+          "unawaited": 1,
+          "dangerousLines": []
+        },
+        {
+          "iface": "ExtensionRepo",
+          "method": "saveIdempotencyRecord",
+          "returns": "void",
+          "tscBlind": true,
+          "calls": 1,
+          "awaited": 0,
+          "unawaited": 1,
+          "dangerousLines": []
+        },
+        {
+          "iface": "ExtensionRepo",
+          "method": "getPieceControl",
+          "returns": "PieceControlRecord|undefined",
+          "tscBlind": false,
+          "calls": 1,
+          "awaited": 0,
+          "unawaited": 1,
+          "dangerousLines": []
+        },
+        {
+          "iface": "ExtensionRepo",
+          "method": "casPieceControl",
+          "returns": "PieceControlRecord|undefined",
+          "tscBlind": false,
+          "calls": 1,
+          "awaited": 0,
+          "unawaited": 1,
+          "dangerousLines": []
+        },
+        {
+          "iface": "ExtensionRepo",
+          "method": "getApprovalBinding",
+          "returns": "ApprovalBindingRecord|undefined",
+          "tscBlind": false,
+          "calls": 1,
+          "awaited": 0,
+          "unawaited": 1,
+          "dangerousLines": []
+        },
+        {
+          "iface": "ExtensionRepo",
+          "method": "casApprovalBinding",
+          "returns": "ApprovalBindingRecord|undefined",
+          "tscBlind": false,
+          "calls": 1,
+          "awaited": 0,
+          "unawaited": 1,
+          "dangerousLines": []
+        },
+        {
+          "iface": "ExtensionRepo",
+          "method": "getDependencySnapshot",
+          "returns": "DependencySnapshotRecord|undefined",
+          "tscBlind": false,
+          "calls": 1,
+          "awaited": 0,
+          "unawaited": 1,
+          "dangerousLines": []
+        }
+      ],
+      "asyncMethods": 0,
+      "unawaitedTotal": 7,
+      "blindTotal": 1
+    },
+    {
+      "apiId": "quality.samplingCollection.appendAmendment",
+      "batch": "custom",
+      "file": "src/quality/samplingCollection/quality.samplingCollection.appendAmendment.handler.ts",
+      "interfaces": [
+        "SamplingCollectionRepo",
+        "IdempotencyStore"
+      ],
+      "syncMethods": [
+        {
+          "iface": "SamplingCollectionRepo",
+          "method": "findCollection",
+          "returns": "CollectionControlRecord|undefined",
+          "tscBlind": false,
+          "calls": 1,
+          "awaited": 0,
+          "unawaited": 1,
+          "dangerousLines": []
+        },
+        {
+          "iface": "SamplingCollectionRepo",
+          "method": "applyAmendment",
+          "returns": "CollectionControlRecord",
+          "tscBlind": false,
+          "calls": 1,
+          "awaited": 0,
+          "unawaited": 1,
+          "dangerousLines": []
+        },
+        {
+          "iface": "SamplingCollectionRepo",
+          "method": "listAmendments",
+          "returns": "CollectionAmendmentRecord[]",
+          "tscBlind": false,
+          "calls": 0,
+          "awaited": 0,
+          "unawaited": 0,
+          "dangerousLines": []
+        },
+        {
+          "iface": "IdempotencyStore",
+          "method": "get",
+          "returns": "IdempotencyRecord|undefined",
+          "tscBlind": false,
+          "calls": 6,
+          "awaited": 0,
+          "unawaited": 6,
+          "dangerousLines": []
+        },
+        {
+          "iface": "IdempotencyStore",
+          "method": "put",
+          "returns": "void",
+          "tscBlind": true,
+          "calls": 1,
+          "awaited": 0,
+          "unawaited": 1,
+          "dangerousLines": []
+        }
+      ],
+      "asyncMethods": 0,
+      "unawaitedTotal": 9,
+      "blindTotal": 1
+    },
+    {
+      "apiId": "rule.countVariance.createDraft",
+      "batch": "custom",
+      "file": "src/rule/countVariance/rule.countVariance.createDraft.handler.ts",
+      "interfaces": [
+        "CountVarianceRepo"
+      ],
+      "syncMethods": [],
+      "asyncMethods": 4,
+      "unawaitedTotal": 0,
+      "blindTotal": 0
+    },
+    {
+      "apiId": "rule.credit.createDraft",
+      "batch": "custom",
+      "file": "src/rule/credit/rule.credit.createDraft.handler.ts",
+      "interfaces": [
+        "RuleCreditDraftRepository"
+      ],
+      "syncMethods": [],
+      "asyncMethods": 4,
+      "unawaitedTotal": 0,
+      "blindTotal": 0
+    },
+    {
+      "apiId": "rule.energyMeter.createDraft",
+      "batch": "generic",
+      "file": "src/rule/energyMeter/rule.energyMeter.createDraft.handler.ts",
+      "interfaces": [
+        "EnergyMeterRuleRepo"
+      ],
+      "syncMethods": [],
+      "asyncMethods": 6,
+      "unawaitedTotal": 0,
+      "blindTotal": 0
+    },
+    {
+      "apiId": "rule.interestCommission.createDraft",
+      "batch": "custom",
+      "file": "src/rule/interestCommission/rule.interestCommission.createDraft.handler.ts",
+      "interfaces": [
+        "CreateDraftRepo"
+      ],
+      "syncMethods": [],
+      "asyncMethods": 3,
+      "unawaitedTotal": 0,
+      "blindTotal": 0
+    },
+    {
+      "apiId": "rule.partitionCapacity.createDraft",
+      "batch": "custom",
+      "file": "src/rule/partitionCapacity/rule.partitionCapacity.createDraft.handler.ts",
+      "interfaces": [
+        "CreateDraftRepo"
+      ],
+      "syncMethods": [],
+      "asyncMethods": 4,
+      "unawaitedTotal": 0,
+      "blindTotal": 0
+    },
+    {
+      "apiId": "rule.profileAdoption.createDraft",
+      "batch": "custom",
+      "file": "src/rule/profileAdoption/rule.profileAdoption.createDraft.handler.ts",
+      "interfaces": [
+        "ProfileAdoptionDraftRepo"
+      ],
+      "syncMethods": [],
+      "asyncMethods": 3,
+      "unawaitedTotal": 0,
+      "blindTotal": 0
+    },
+    {
+      "apiId": "rule.retireFuture",
+      "batch": "custom",
+      "file": "src/rule/retireFuture/rule.retireFuture.handler.ts",
+      "interfaces": [
+        "RetireFutureRepo"
+      ],
+      "syncMethods": [
+        {
+          "iface": "RetireFutureRepo",
+          "method": "getIdempotency",
+          "returns": "StoredIdempotencyRecord|undefined",
+          "tscBlind": false,
+          "calls": 1,
+          "awaited": 0,
+          "unawaited": 1,
+          "dangerousLines": []
+        },
+        {
+          "iface": "RetireFutureRepo",
+          "method": "saveIdempotency",
+          "returns": "void",
+          "tscBlind": true,
+          "calls": 1,
+          "awaited": 0,
+          "unawaited": 1,
+          "dangerousLines": []
+        },
+        {
+          "iface": "RetireFutureRepo",
+          "method": "commitRetire",
+          "returns": "CommitResult",
+          "tscBlind": false,
+          "calls": 1,
+          "awaited": 0,
+          "unawaited": 1,
+          "dangerousLines": []
+        }
+      ],
+      "asyncMethods": 0,
+      "unawaitedTotal": 3,
+      "blindTotal": 1
+    },
+    {
+      "apiId": "rule.sampling_sharing.createDraft",
+      "batch": "custom",
+      "file": "src/rule/sampling_sharing/rule.sampling_sharing.createDraft.handler.ts",
+      "interfaces": [
+        "DraftCommandRepo"
+      ],
+      "syncMethods": [
+        {
+          "iface": "DraftCommandRepo",
+          "method": "findReceipt",
+          "returns": "StoredReceipt|undefined",
+          "tscBlind": false,
+          "calls": 1,
+          "awaited": 0,
+          "unawaited": 1,
+          "dangerousLines": []
+        },
+        {
+          "iface": "DraftCommandRepo",
+          "method": "saveReceipt",
+          "returns": "void",
+          "tscBlind": true,
+          "calls": 1,
+          "awaited": 0,
+          "unawaited": 1,
+          "dangerousLines": []
+        },
+        {
+          "iface": "DraftCommandRepo",
+          "method": "getCurrentRuleVersion",
+          "returns": "string|undefined",
+          "tscBlind": false,
+          "calls": 1,
+          "awaited": 0,
+          "unawaited": 1,
+          "dangerousLines": []
+        },
+        {
+          "iface": "DraftCommandRepo",
+          "method": "setRuleVersion",
+          "returns": "void",
+          "tscBlind": true,
+          "calls": 1,
+          "awaited": 0,
+          "unawaited": 1,
+          "dangerousLines": []
+        }
+      ],
+      "asyncMethods": 0,
+      "unawaitedTotal": 4,
+      "blindTotal": 2
+    },
+    {
+      "apiId": "rule.scenarioSuite.createDraft",
+      "batch": "custom",
+      "file": "src/rule/scenarioSuite/rule.scenarioSuite.createDraft.handler.ts",
+      "interfaces": [
+        "DefinitionRepo",
+        "DraftRepo"
+      ],
+      "syncMethods": [
+        {
+          "iface": "DefinitionRepo",
+          "method": "get",
+          "returns": "DefinitionRecord|undefined",
+          "tscBlind": false,
+          "calls": 4,
+          "awaited": 0,
+          "unawaited": 4,
+          "dangerousLines": []
+        },
+        {
+          "iface": "DraftRepo",
+          "method": "findReceipt",
+          "returns": "StoredReceipt|undefined",
+          "tscBlind": false,
+          "calls": 1,
+          "awaited": 0,
+          "unawaited": 1,
+          "dangerousLines": []
+        },
+        {
+          "iface": "DraftRepo",
+          "method": "saveReceipt",
+          "returns": "void",
+          "tscBlind": true,
+          "calls": 1,
+          "awaited": 0,
+          "unawaited": 1,
+          "dangerousLines": []
+        },
+        {
+          "iface": "DraftRepo",
+          "method": "insertDraft",
+          "returns": "void",
+          "tscBlind": true,
+          "calls": 1,
+          "awaited": 0,
+          "unawaited": 1,
+          "dangerousLines": []
+        },
+        {
+          "iface": "DraftRepo",
+          "method": "findDraft",
+          "returns": "DraftRecord|undefined",
+          "tscBlind": false,
+          "calls": 0,
+          "awaited": 0,
+          "unawaited": 0,
+          "dangerousLines": []
+        }
+      ],
+      "asyncMethods": 0,
+      "unawaitedTotal": 7,
+      "blindTotal": 2
+    },
+    {
+      "apiId": "rule.sharedAllocation.createDraft",
+      "batch": "generic",
+      "file": "src/rule/sharedAllocation/rule.sharedAllocation.createDraft.handler.ts",
+      "interfaces": [
+        "DraftStore"
+      ],
+      "syncMethods": [
+        {
+          "iface": "DraftStore",
+          "method": "findCommand",
+          "returns": "DraftCommandRecord|undefined",
+          "tscBlind": false,
+          "calls": 1,
+          "awaited": 0,
+          "unawaited": 1,
+          "dangerousLines": []
+        },
+        {
+          "iface": "DraftStore",
+          "method": "saveCommand",
+          "returns": "void",
+          "tscBlind": true,
+          "calls": 1,
+          "awaited": 0,
+          "unawaited": 1,
+          "dangerousLines": []
+        },
+        {
+          "iface": "DraftStore",
+          "method": "getControl",
+          "returns": "ControlRecord|undefined",
+          "tscBlind": false,
+          "calls": 1,
+          "awaited": 0,
+          "unawaited": 1,
+          "dangerousLines": []
+        },
+        {
+          "iface": "DraftStore",
+          "method": "saveControl",
+          "returns": "void",
+          "tscBlind": true,
+          "calls": 1,
+          "awaited": 0,
+          "unawaited": 1,
+          "dangerousLines": []
+        },
+        {
+          "iface": "DraftStore",
+          "method": "saveRuleRevision",
+          "returns": "void",
+          "tscBlind": true,
+          "calls": 1,
+          "awaited": 0,
+          "unawaited": 1,
+          "dangerousLines": []
+        }
+      ],
+      "asyncMethods": 0,
+      "unawaitedTotal": 5,
+      "blindTotal": 3
+    },
+    {
+      "apiId": "rule.simulateDraft",
+      "batch": "generic",
+      "file": "src/rule/simulateDraft/rule.simulateDraft.handler.ts",
+      "interfaces": [],
+      "syncMethods": [],
+      "asyncMethods": 0,
+      "unawaitedTotal": 0,
+      "blindTotal": 0
+    },
+    {
+      "apiId": "rule.submitDraft",
+      "batch": "custom",
+      "file": "src/rule/submitDraft/rule.submitDraft.handler.ts",
+      "interfaces": [
+        "SubmitDraftRepo"
+      ],
+      "syncMethods": [],
+      "asyncMethods": 3,
+      "unawaitedTotal": 0,
+      "blindTotal": 0
+    },
+    {
+      "apiId": "simulation.profileRegistration.createDraft",
+      "batch": "generic",
+      "file": "src/simulation/profileRegistration/simulation.profileRegistration.createDraft.handler.ts",
+      "interfaces": [
+        "DraftRepository"
+      ],
+      "syncMethods": [],
+      "asyncMethods": 2,
+      "unawaitedTotal": 0,
+      "blindTotal": 0
+    },
+    {
+      "apiId": "supplier.agreement.createDraft",
+      "batch": "generic",
+      "file": "src/supplier/agreement/supplier.agreement.createDraft.handler.ts",
+      "interfaces": [
+        "CreateDraftRepo"
+      ],
+      "syncMethods": [],
+      "asyncMethods": 5,
+      "unawaitedTotal": 0,
+      "blindTotal": 0
+    },
+    {
+      "apiId": "transport.event.record",
+      "batch": "generic",
+      "file": "src/transport/event/transport.event.record.handler.ts",
+      "interfaces": [
+        "TransportEventRecordStore"
+      ],
+      "syncMethods": [
+        {
+          "iface": "TransportEventRecordStore",
+          "method": "findByIdempotencyKey",
+          "returns": "RecordedTransportEvent|undefined",
+          "tscBlind": false,
+          "calls": 1,
+          "awaited": 0,
+          "unawaited": 1,
+          "dangerousLines": []
+        },
+        {
+          "iface": "TransportEventRecordStore",
+          "method": "findBySourceKey",
+          "returns": "RecordedTransportEvent|undefined",
+          "tscBlind": false,
+          "calls": 1,
+          "awaited": 0,
+          "unawaited": 1,
+          "dangerousLines": []
+        },
+        {
+          "iface": "TransportEventRecordStore",
+          "method": "save",
+          "returns": "void",
+          "tscBlind": true,
+          "calls": 1,
+          "awaited": 0,
+          "unawaited": 1,
+          "dangerousLines": []
+        }
+      ],
+      "asyncMethods": 0,
+      "unawaitedTotal": 3,
+      "blindTotal": 1
+    },
+    {
+      "apiId": "transport.route.createDraft",
+      "batch": "generic",
+      "file": "src/transport/route/transport.route.createDraft.handler.ts",
+      "interfaces": [
+        "CreateDraftRepository"
+      ],
+      "syncMethods": [
+        {
+          "iface": "CreateDraftRepository",
+          "method": "findByIdempotencyKey",
+          "returns": "IdempotencyRecord|undefined",
+          "tscBlind": false,
+          "calls": 1,
+          "awaited": 0,
+          "unawaited": 1,
+          "dangerousLines": []
+        },
+        {
+          "iface": "CreateDraftRepository",
+          "method": "save",
+          "returns": "void",
+          "tscBlind": true,
+          "calls": 1,
+          "awaited": 0,
+          "unawaited": 1,
+          "dangerousLines": []
+        }
+      ],
+      "asyncMethods": 0,
+      "unawaitedTotal": 2,
+      "blindTotal": 1
+    }
+  ]
+}

@@ -88,9 +88,13 @@ function setup(options: { seed?: InMemoryRepoSeed; pageSize?: number } = {}): Ha
   return { repo, handler };
 }
 
-function captureError(run: () => unknown): CommandError {
+/**
+ * 捕获 CommandError。handler 自 M3 起为异步（仓储端口异步化），
+ * 但入参校验仍在 await 之前同步抛出，所以这里同时处理同步抛错与异步 reject。
+ */
+async function captureError(run: () => unknown): Promise<CommandError> {
   try {
-    run();
+    await run();
   } catch (error) {
     if (error instanceof CommandError) return error;
     throw error;
@@ -99,10 +103,10 @@ function captureError(run: () => unknown): CommandError {
 }
 
 describe('quality.openInspection', () => {
-  it('opens a pending-inspection task from a validated draft (happy path)', () => {
+  it('opens a pending-inspection task from a validated draft (happy path)', async () => {
     const { repo, handler } = setup();
 
-    const response = handler(makeRequest());
+    const response = await handler(makeRequest());
 
     expect(response.status).toBe('completed');
     expect(response.receipt.commandCode).toBe(COMMAND_CODE);
@@ -121,53 +125,53 @@ describe('quality.openInspection', () => {
     expect(response.result.hasMore).toBe(false);
     expect('nextCursor' in response.result).toBe(false);
 
-    expect(repo.getDraft(DRAFT_ID)?.version).toBe(4);
-    expect(repo.getInspection(response.result.inspectionId)?.sourceDraftId).toBe(DRAFT_ID);
-    expect(repo.listInspections()).toHaveLength(1);
+    expect((await repo.getDraft(DRAFT_ID))?.version).toBe(4);
+    expect((await repo.getInspection(response.result.inspectionId))?.sourceDraftId).toBe(DRAFT_ID);
+    expect(await repo.listInspections()).toHaveLength(1);
   });
 
-  it('rejects malformed requests with explicit error codes and paths', () => {
+  it('rejects malformed requests with explicit error codes and paths', async () => {
     const { handler } = setup();
 
-    const notAnObject = captureError(() => handler(null));
+    const notAnObject = await captureError(() => handler(null));
     expect(notAnObject.code).toBe('INVALID_ARGUMENT');
     expect(notAnObject.status).toBe(400);
     expect(notAnObject.path).toBe('$');
 
     const missingKey = makeRequest();
     missingKey['idempotencyKey'] = undefined;
-    const missingKeyError = captureError(() => handler(missingKey));
+    const missingKeyError = await captureError(() => handler(missingKey));
     expect(missingKeyError.code).toBe('INVALID_ARGUMENT');
     expect(missingKeyError.path).toBe('$.idempotencyKey');
 
     const badDate = makeRequest();
     badDate['businessDate'] = '2025-02-30';
-    const badDateError = captureError(() => handler(badDate));
+    const badDateError = await captureError(() => handler(badDate));
     expect(badDateError.code).toBe('INVALID_ARGUMENT');
     expect(badDateError.path).toBe('$.businessDate');
 
     const extraKey = makeRequest();
     extraKey['unexpectedField'] = true;
-    const extraKeyError = captureError(() => handler(extraKey));
+    const extraKeyError = await captureError(() => handler(extraKey));
     expect(extraKeyError.code).toBe('INVALID_ARGUMENT');
     expect(extraKeyError.path).toBe('$.unexpectedField');
 
     const badVersion = makeRequest();
     draftOf(badVersion)['expectedVersion'] = 0;
-    const badVersionError = captureError(() => handler(badVersion));
+    const badVersionError = await captureError(() => handler(badVersion));
     expect(badVersionError.code).toBe('INVALID_ARGUMENT');
     expect(badVersionError.path).toBe('$.payload.draft.expectedVersion');
 
     const badSchema = makeRequest();
     badSchema['schemaVersion'] = 'u21-core.2';
-    expect(captureError(() => handler(badSchema)).code).toBe('UNSUPPORTED_SCHEMA_VERSION');
+    expect((await captureError(() => handler(badSchema))).code).toBe('UNSUPPORTED_SCHEMA_VERSION');
   });
 
-  it('replays the original receipt when the same command is submitted twice (idempotency)', () => {
+  it('replays the original receipt when the same command is submitted twice (idempotency)', async () => {
     const { repo, handler } = setup();
 
-    const first = handler(makeRequest());
-    const second = handler(makeRequest());
+    const first = await handler(makeRequest());
+    const second = await handler(makeRequest());
 
     expect(second.status).toBe('completed');
     expect(second.receipt.replayed).toBe(true);
@@ -177,80 +181,80 @@ describe('quality.openInspection', () => {
     expect(second.receipt.affectedObjects).toEqual(first.receipt.affectedObjects);
     expect(second.result.inspectionId).toBe(first.result.inspectionId);
     expect(second.result.lineMappings).toEqual(first.result.lineMappings);
-    expect(repo.listInspections()).toHaveLength(1);
-    expect(repo.getDraft(DRAFT_ID)?.version).toBe(4);
+    expect(await repo.listInspections()).toHaveLength(1);
+    expect((await repo.getDraft(DRAFT_ID))?.version).toBe(4);
   });
 
-  it('rejects reuse of an idempotency key with a different payload', () => {
+  it('rejects reuse of an idempotency key with a different payload', async () => {
     const { handler } = setup();
 
-    handler(makeRequest());
+    await handler(makeRequest());
     const conflicting = makeRequest();
     conflicting['reason'] = '同一幂等键但内容不同';
 
-    const error = captureError(() => handler(conflicting));
+    const error = await captureError(() => handler(conflicting));
     expect(error.code).toBe('IDEMPOTENCY_KEY_REUSED');
     expect(error.status).toBe(409);
     expect(error.path).toBe('$.idempotencyKey');
   });
 
-  it('rejects a stale draft version and leaves the draft untouched', () => {
+  it('rejects a stale draft version and leaves the draft untouched', async () => {
     const { repo, handler } = setup();
 
     const stale = makeRequest();
     stale['idempotencyKey'] = 'idem-open-inspection-stale';
     draftOf(stale)['expectedVersion'] = 2;
 
-    const error = captureError(() => handler(stale));
+    const error = await captureError(() => handler(stale));
     expect(error.code).toBe('VERSION_CONFLICT');
     expect(error.status).toBe(409);
     expect(error.details?.['expectedVersion']).toBe(2);
     expect(error.details?.['actualVersion']).toBe(3);
-    expect(repo.getDraft(DRAFT_ID)?.version).toBe(3);
-    expect(repo.listInspections()).toHaveLength(0);
+    expect((await repo.getDraft(DRAFT_ID))?.version).toBe(3);
+    expect(await repo.listInspections()).toHaveLength(0);
   });
 
-  it('rejects a content digest that does not match the frozen draft', () => {
+  it('rejects a content digest that does not match the frozen draft', async () => {
     const { handler } = setup();
 
     const tampered = makeRequest();
     payloadOf(tampered)['contentDigest'] = 'b'.repeat(64);
 
-    const error = captureError(() => handler(tampered));
+    const error = await captureError(() => handler(tampered));
     expect(error.code).toBe('CONTENT_DIGEST_MISMATCH');
     expect(error.status).toBe(409);
     expect(error.path).toBe('$.payload.contentDigest');
   });
 
-  it('rejects unknown dependency snapshots and validation reports', () => {
+  it('rejects unknown dependency snapshots and validation reports', async () => {
     const { handler } = setup({
       seed: makeSeed({ dependencySnapshotIds: [], validationReportIds: [VALIDATION_REPORT_ID] }),
     });
 
-    const error = captureError(() => handler(makeRequest()));
+    const error = await captureError(() => handler(makeRequest()));
     expect(error.code).toBe('DEPENDENCY_SNAPSHOT_NOT_FOUND');
     expect(error.path).toBe('$.payload.dependencySnapshotId');
 
     const { handler: reportLessHandler } = setup({
       seed: makeSeed({ validationReportIds: [] }),
     });
-    expect(captureError(() => reportLessHandler(makeRequest())).code).toBe('VALIDATION_REPORT_NOT_FOUND');
+    expect((await captureError(() => reportLessHandler(makeRequest()))).code).toBe('VALIDATION_REPORT_NOT_FOUND');
   });
 
-  it('rejects an approval reference the server cannot verify', () => {
+  it('rejects an approval reference the server cannot verify', async () => {
     const { handler } = setup({ seed: makeSeed({ approvalRefs: [] }) });
 
-    const error = captureError(() => handler(makeRequest()));
+    const error = await captureError(() => handler(makeRequest()));
     expect(error.code).toBe('APPROVAL_NOT_FOUND');
     expect(error.status).toBe(403);
     expect(error.path).toBe('$.approvalRef');
   });
 
-  it('pages line mappings and returns a frozen cursor when the draft is large', () => {
+  it('pages line mappings and returns a frozen cursor when the draft is large', async () => {
     const lineKeys = Array.from({ length: 7 }, (_unused, index) => `L${index + 1}`);
     const { handler } = setup({ seed: makeSeed({ drafts: [makeDraft({ lineKeys })] }), pageSize: 5 });
 
-    const response: OpenInspectionResponse = handler(makeRequest());
+    const response: OpenInspectionResponse = await handler(makeRequest());
 
     expect(response.result.lineMappings).toHaveLength(5);
     expect(response.result.hasMore).toBe(true);
@@ -262,7 +266,7 @@ describe('quality.openInspection', () => {
     expect(decoded.offset).toBe(5);
   });
 
-  it('validates the request shape before touching the repository', () => {
+  it('validates the request shape before touching the repository', async () => {
     const parsed = validateOpenInspectionRequest(makeRequest());
     expect(parsed.schemaVersion).toBe('u21-core.1');
     expect(parsed.payload.draft.id).toBe(DRAFT_ID);
@@ -271,7 +275,7 @@ describe('quality.openInspection', () => {
 
     const broken = makeRequest();
     payloadOf(broken)['draft'] = { id: DRAFT_ID };
-    const error = captureError(() => validateOpenInspectionRequest(broken));
+    const error = await captureError(() => validateOpenInspectionRequest(broken));
     expect(error.code).toBe('INVALID_ARGUMENT');
     expect(error.path).toBe('$.payload.draft.expectedVersion');
   });

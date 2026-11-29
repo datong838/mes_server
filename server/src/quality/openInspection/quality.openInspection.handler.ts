@@ -364,17 +364,21 @@ export interface StoredReceipt {
   response: OpenInspectionResponse;
 }
 
+/**
+ * 仓储端口。**全部方法异步**：M3 起由 PG 实现，Node 没有同步 IO，
+ * 同步签名只能靠 worker 阻塞或内存镜像伪装，两者都会让「落库」变成假象。
+ */
 export interface QualityCommandRepo {
-  getDraft(draftId: string): DraftRecord | undefined;
-  updateDraftVersion(draftId: string, expectedVersion: number, nextVersion: number): boolean;
-  hasDependencySnapshot(snapshotId: string): boolean;
-  hasValidationReport(reportId: string): boolean;
-  hasApprovalRef(approvalRef: string): boolean;
-  findReceipt(idempotencyKey: string): StoredReceipt | undefined;
-  saveReceipt(receipt: StoredReceipt): void;
-  createInspection(input: CreateInspectionInput): InspectionRecord;
-  getInspection(inspectionId: string): InspectionRecord | undefined;
-  listInspections(): InspectionRecord[];
+  getDraft(draftId: string): Promise<DraftRecord | undefined>;
+  updateDraftVersion(draftId: string, expectedVersion: number, nextVersion: number): Promise<boolean>;
+  hasDependencySnapshot(snapshotId: string): Promise<boolean>;
+  hasValidationReport(reportId: string): Promise<boolean>;
+  hasApprovalRef(approvalRef: string): Promise<boolean>;
+  findReceipt(idempotencyKey: string): Promise<StoredReceipt | undefined>;
+  saveReceipt(receipt: StoredReceipt): Promise<void>;
+  createInspection(input: CreateInspectionInput): Promise<InspectionRecord>;
+  getInspection(inspectionId: string): Promise<InspectionRecord | undefined>;
+  listInspections(): Promise<InspectionRecord[]>;
 }
 
 export interface InMemoryRepoSeed {
@@ -416,34 +420,34 @@ export function createInMemoryRepo(seed: InMemoryRepoSeed = {}): QualityCommandR
   const inspections = new Map<string, InspectionRecord>();
 
   return {
-    getDraft(draftId: string): DraftRecord | undefined {
+    async getDraft(draftId: string): Promise<DraftRecord | undefined> {
       const draft = drafts.get(draftId);
       return draft === undefined ? undefined : cloneDraft(draft);
     },
-    updateDraftVersion(draftId: string, expectedVersion: number, nextVersion: number): boolean {
+    async updateDraftVersion(draftId: string, expectedVersion: number, nextVersion: number): Promise<boolean> {
       const draft = drafts.get(draftId);
       if (draft === undefined) return false;
       if (draft.version !== expectedVersion) return false;
       draft.version = nextVersion;
       return true;
     },
-    hasDependencySnapshot(snapshotId: string): boolean {
+    async hasDependencySnapshot(snapshotId: string): Promise<boolean> {
       return dependencySnapshots.has(snapshotId);
     },
-    hasValidationReport(reportId: string): boolean {
+    async hasValidationReport(reportId: string): Promise<boolean> {
       return validationReports.has(reportId);
     },
-    hasApprovalRef(approvalRef: string): boolean {
+    async hasApprovalRef(approvalRef: string): Promise<boolean> {
       return approvals.has(approvalRef);
     },
-    findReceipt(idempotencyKey: string): StoredReceipt | undefined {
+    async findReceipt(idempotencyKey: string): Promise<StoredReceipt | undefined> {
       const stored = receipts.get(idempotencyKey);
       return stored === undefined ? undefined : cloneJson(stored);
     },
-    saveReceipt(receipt: StoredReceipt): void {
+    async saveReceipt(receipt: StoredReceipt): Promise<void> {
       receipts.set(receipt.idempotencyKey, cloneJson(receipt));
     },
-    createInspection(input: CreateInspectionInput): InspectionRecord {
+    async createInspection(input: CreateInspectionInput): Promise<InspectionRecord> {
       const record: InspectionRecord = {
         id: input.id,
         sourceDraftId: input.sourceDraftId,
@@ -455,11 +459,11 @@ export function createInMemoryRepo(seed: InMemoryRepoSeed = {}): QualityCommandR
       inspections.set(record.id, record);
       return cloneInspection(record);
     },
-    getInspection(inspectionId: string): InspectionRecord | undefined {
+    async getInspection(inspectionId: string): Promise<InspectionRecord | undefined> {
       const record = inspections.get(inspectionId);
       return record === undefined ? undefined : cloneInspection(record);
     },
-    listInspections(): InspectionRecord[] {
+    async listInspections(): Promise<InspectionRecord[]> {
       return [...inspections.values()].map((record) => cloneInspection(record));
     },
   };
@@ -476,7 +480,7 @@ export interface OpenInspectionHandlerOptions {
   pageSize?: number;
 }
 
-export type OpenInspectionHandler = (rawBody: unknown) => OpenInspectionResponse;
+export type OpenInspectionHandler = (rawBody: unknown) => Promise<OpenInspectionResponse>;
 
 export function createOpenInspectionHandler(options: OpenInspectionHandlerOptions): OpenInspectionHandler {
   const repo = options.repo;
@@ -493,13 +497,13 @@ export function createOpenInspectionHandler(options: OpenInspectionHandlerOption
   }
   const pageSize = requestedPageSize;
 
-  return (rawBody: unknown): OpenInspectionResponse => {
+  return async (rawBody: unknown): Promise<OpenInspectionResponse> => {
     // ---- handler：入参校验（schema 冻结，只读不改） ----
     const request = validateOpenInspectionRequest(rawBody);
     const requestHash = sha256(stableStringify(request));
 
     // ---- service：幂等重放（同 key 同载荷直接回放原回执） ----
-    const stored = repo.findReceipt(request.idempotencyKey);
+    const stored = await repo.findReceipt(request.idempotencyKey);
     if (stored !== undefined) {
       if (stored.requestHash !== requestHash) {
         throw new CommandError(
@@ -514,7 +518,7 @@ export function createOpenInspectionHandler(options: OpenInspectionHandlerOption
     }
 
     // ---- service：读取并核验草稿 ----
-    const draft = repo.getDraft(request.payload.draft.id);
+    const draft = await repo.getDraft(request.payload.draft.id);
     if (draft === undefined) {
       throw new CommandError(
         'DRAFT_NOT_FOUND',
@@ -542,7 +546,7 @@ export function createOpenInspectionHandler(options: OpenInspectionHandlerOption
       );
     }
 
-    if (!repo.hasDependencySnapshot(request.payload.dependencySnapshotId)) {
+    if (!(await repo.hasDependencySnapshot(request.payload.dependencySnapshotId))) {
       throw new CommandError(
         'DEPENDENCY_SNAPSHOT_NOT_FOUND',
         `dependency snapshot ${request.payload.dependencySnapshotId} is unknown or expired`,
@@ -550,7 +554,7 @@ export function createOpenInspectionHandler(options: OpenInspectionHandlerOption
       );
     }
 
-    if (request.dependencySnapshotId !== undefined && !repo.hasDependencySnapshot(request.dependencySnapshotId)) {
+    if (request.dependencySnapshotId !== undefined && !(await repo.hasDependencySnapshot(request.dependencySnapshotId))) {
       throw new CommandError(
         'DEPENDENCY_SNAPSHOT_NOT_FOUND',
         `dependency snapshot ${request.dependencySnapshotId} is unknown or expired`,
@@ -558,7 +562,7 @@ export function createOpenInspectionHandler(options: OpenInspectionHandlerOption
       );
     }
 
-    if (!repo.hasValidationReport(request.payload.validationReportId)) {
+    if (!(await repo.hasValidationReport(request.payload.validationReportId))) {
       throw new CommandError(
         'VALIDATION_REPORT_NOT_FOUND',
         `validation report ${request.payload.validationReportId} is unknown or expired`,
@@ -566,7 +570,7 @@ export function createOpenInspectionHandler(options: OpenInspectionHandlerOption
       );
     }
 
-    if (request.approvalRef !== undefined && !repo.hasApprovalRef(request.approvalRef)) {
+    if (request.approvalRef !== undefined && !(await repo.hasApprovalRef(request.approvalRef))) {
       throw new CommandError(
         'APPROVAL_NOT_FOUND',
         `approval ${request.approvalRef} could not be verified by the server`,
@@ -578,8 +582,8 @@ export function createOpenInspectionHandler(options: OpenInspectionHandlerOption
     const completedAt = now().toISOString();
     const nextDraftVersion = draft.version + 1;
 
-    if (!repo.updateDraftVersion(draft.id, draft.version, nextDraftVersion)) {
-      const actual = repo.getDraft(draft.id)?.version ?? null;
+    if (!(await repo.updateDraftVersion(draft.id, draft.version, nextDraftVersion))) {
+      const actual = (await repo.getDraft(draft.id))?.version ?? null;
       throw new CommandError(
         'VERSION_CONFLICT',
         `draft ${draft.id} was modified concurrently while opening the inspection task`,
@@ -595,7 +599,7 @@ export function createOpenInspectionHandler(options: OpenInspectionHandlerOption
       version: 1,
     }));
 
-    const inspection = repo.createInspection({
+    const inspection = await repo.createInspection({
       id: inspectionId,
       sourceDraftId: draft.id,
       createdAt: completedAt,
@@ -633,7 +637,7 @@ export function createOpenInspectionHandler(options: OpenInspectionHandlerOption
       result,
     };
 
-    repo.saveReceipt({
+    await repo.saveReceipt({
       receiptId: response.receipt.receiptId,
       idempotencyKey: request.idempotencyKey,
       commandCode: COMMAND_CODE,
@@ -645,6 +649,9 @@ export function createOpenInspectionHandler(options: OpenInspectionHandlerOption
   };
 }
 
-export function openInspection(rawBody: unknown, options: OpenInspectionHandlerOptions): OpenInspectionResponse {
+export async function openInspection(
+  rawBody: unknown,
+  options: OpenInspectionHandlerOptions,
+): Promise<OpenInspectionResponse> {
   return createOpenInspectionHandler(options)(rawBody);
 }
