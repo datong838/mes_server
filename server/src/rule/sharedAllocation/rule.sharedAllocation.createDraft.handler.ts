@@ -167,11 +167,11 @@ export interface DraftCommandRecord {
 }
 
 export interface DraftStore {
-  findCommand(idempotencyKey: string): DraftCommandRecord | undefined;
-  saveCommand(record: DraftCommandRecord): void;
-  getControl(definitionId: string): ControlRecord | undefined;
-  saveControl(record: ControlRecord): void;
-  saveRuleRevision(record: RuleRevisionRecord): void;
+  findCommand(idempotencyKey: string): Promise<DraftCommandRecord | undefined>;
+  saveCommand(record: DraftCommandRecord): Promise<void>;
+  getControl(definitionId: string): Promise<ControlRecord | undefined>;
+  saveControl(record: ControlRecord): Promise<void>;
+  saveRuleRevision(record: RuleRevisionRecord): Promise<void>;
 }
 
 export class InMemoryDraftStore implements DraftStore {
@@ -179,23 +179,23 @@ export class InMemoryDraftStore implements DraftStore {
   private readonly controls = new Map<string, ControlRecord>();
   private readonly ruleRevisions = new Map<string, RuleRevisionRecord>();
 
-  findCommand(idempotencyKey: string): DraftCommandRecord | undefined {
+  async findCommand(idempotencyKey: string): Promise<DraftCommandRecord | undefined> {
     return this.commands.get(idempotencyKey);
   }
 
-  saveCommand(record: DraftCommandRecord): void {
+  async saveCommand(record: DraftCommandRecord): Promise<void> {
     this.commands.set(record.idempotencyKey, record);
   }
 
-  getControl(definitionId: string): ControlRecord | undefined {
+  async getControl(definitionId: string): Promise<ControlRecord | undefined> {
     return this.controls.get(definitionId);
   }
 
-  saveControl(record: ControlRecord): void {
+  async saveControl(record: ControlRecord): Promise<void> {
     this.controls.set(record.definitionId, record);
   }
 
-  saveRuleRevision(record: RuleRevisionRecord): void {
+  async saveRuleRevision(record: RuleRevisionRecord): Promise<void> {
     this.ruleRevisions.set(record.ruleRevisionId, record);
   }
 
@@ -550,13 +550,13 @@ export function formatMicroseconds(date: Date): string {
  * Service: applyCreateDraft
  * ------------------------------------------------------------------ */
 
-export function applyCreateDraft(
+export async function applyCreateDraft(
   request: CreateDraftRequest,
   ctx: HandlerContext,
-): CreateDraftResponse {
+): Promise<CreateDraftResponse> {
   const requestFingerprint = fingerprintOf(request);
 
-  const existing = ctx.store.findCommand(request.idempotencyKey);
+  const existing = await ctx.store.findCommand(request.idempotencyKey);
   if (existing !== undefined) {
     if (existing.fingerprint !== requestFingerprint) {
       throw new RuleCommandError(
@@ -581,7 +581,7 @@ export function applyCreateDraft(
   const definition = request.payload.definition;
   const parameters = request.payload.parameters;
 
-  const control = ctx.store.getControl(definition.id);
+  const control = await ctx.store.getControl(definition.id);
   if (control !== undefined && control.version !== definition.expectedVersion) {
     throw new RuleCommandError(
       'E_VERSION_CONFLICT',
@@ -629,8 +629,8 @@ export function applyCreateDraft(
     result: { ruleRevisionId, ruleVersion: committedVersion },
   };
 
-  ctx.store.saveControl({ controlId, definitionId: definition.id, version: committedVersion });
-  ctx.store.saveRuleRevision({
+  await ctx.store.saveControl({ controlId, definitionId: definition.id, version: committedVersion });
+  await ctx.store.saveRuleRevision({
     ruleRevisionId,
     definitionId: definition.id,
     ruleVersion: committedVersion,
@@ -641,7 +641,7 @@ export function applyCreateDraft(
     orderTieBreak: parameters.orderTieBreak,
     createdAt: completedAt,
   });
-  ctx.store.saveCommand({
+  await ctx.store.saveCommand({
     idempotencyKey: request.idempotencyKey,
     fingerprint: requestFingerprint,
     response,
@@ -654,10 +654,10 @@ export function applyCreateDraft(
  * Handler entry point
  * ------------------------------------------------------------------ */
 
-export function handleCreateSharedAllocationDraft(
+export async function handleCreateSharedAllocationDraft(
   input: unknown,
   ctx: HandlerContext,
-): CreateDraftResponse {
+): Promise<CreateDraftResponse> {
   const request = parseCreateDraftRequest(input);
   return applyCreateDraft(request, ctx);
 }

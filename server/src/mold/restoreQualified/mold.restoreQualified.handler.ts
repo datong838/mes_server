@@ -147,10 +147,10 @@ export interface IdempotencyRecord {
 }
 
 export interface MoldRestoreQualifiedRepo {
-  findMold(moldId: string): MoldRecord | undefined;
-  saveMold(record: MoldRecord): void;
-  findIdempotency(key: string): IdempotencyRecord | undefined;
-  saveIdempotency(record: IdempotencyRecord): void;
+  findMold(moldId: string): Promise<MoldRecord | undefined>;
+  saveMold(record: MoldRecord): Promise<void>;
+  findIdempotency(key: string): Promise<IdempotencyRecord | undefined>;
+  saveIdempotency(record: IdempotencyRecord): Promise<void>;
 }
 
 export class InMemoryMoldRestoreQualifiedRepo implements MoldRestoreQualifiedRepo {
@@ -163,21 +163,21 @@ export class InMemoryMoldRestoreQualifiedRepo implements MoldRestoreQualifiedRep
     }
   }
 
-  findMold(moldId: string): MoldRecord | undefined {
+  async findMold(moldId: string): Promise<MoldRecord | undefined> {
     const found = this.molds.get(moldId);
     return found === undefined ? undefined : { ...found };
   }
 
-  saveMold(record: MoldRecord): void {
+  async saveMold(record: MoldRecord): Promise<void> {
     this.molds.set(record.moldId, { ...record });
   }
 
-  findIdempotency(key: string): IdempotencyRecord | undefined {
+  async findIdempotency(key: string): Promise<IdempotencyRecord | undefined> {
     const found = this.idempotency.get(key);
     return found === undefined ? undefined : { ...found };
   }
 
-  saveIdempotency(record: IdempotencyRecord): void {
+  async saveIdempotency(record: IdempotencyRecord): Promise<void> {
     this.idempotency.set(record.key, { ...record });
   }
 }
@@ -314,10 +314,10 @@ const defaultNow = (): Date => new Date();
 /* handler 入口                                                        */
 /* ------------------------------------------------------------------ */
 
-export function restoreQualified(
+export async function restoreQualified(
   input: unknown,
   deps: MoldRestoreQualifiedDeps,
-): HandlerResult<RestoreQualifiedResponse> {
+): Promise<HandlerResult<RestoreQualifiedResponse>> {
   let request: RestoreQualifiedRequest;
   try {
     request = parseRequest(input);
@@ -338,7 +338,7 @@ export function restoreQualified(
   const fingerprint = fingerprintOf(request);
 
   /* service: 幂等重放 / 冲突 */
-  const cached = repo.findIdempotency(idempotencyKey);
+  const cached = await repo.findIdempotency(idempotencyKey);
   if (cached !== undefined) {
     if (cached.fingerprint !== fingerprint) {
       return fail(
@@ -367,7 +367,7 @@ export function restoreQualified(
   }
 
   /* service: 模具状态机 */
-  const mold = repo.findMold(baseRequest.moldId);
+  const mold = await repo.findMold(baseRequest.moldId);
   if (mold === undefined) {
     return fail('MOLD_NOT_FOUND', `mold "${baseRequest.moldId}" not found`, {
       moldId: baseRequest.moldId,
@@ -385,7 +385,7 @@ export function restoreQualified(
   const restored = previousStatus !== 'QUALIFIED';
   const currentStatus: MoldStatus = 'QUALIFIED';
 
-  repo.saveMold({
+  await repo.saveMold({
     moldId: mold.moldId,
     status: currentStatus,
     version: restored ? mold.version + 1 : mold.version,
@@ -409,7 +409,7 @@ export function restoreQualified(
     },
   };
 
-  repo.saveIdempotency({ key: idempotencyKey, fingerprint, response });
+  await repo.saveIdempotency({ key: idempotencyKey, fingerprint, response });
 
   return { ok: true, value: response };
 }

@@ -17,7 +17,7 @@
  *   tsx scripts/audit-sync-repos.ts --gate           # 门禁：不同步即红
  *   tsx scripts/audit-sync-repos.ts --json           # 只输出 JSON（给流水线用）
  */
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, readdirSync, existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
@@ -159,6 +159,59 @@ function auditApi(apiId: string, file: string): ApiAudit {
   };
 }
 
+/**
+ * 收集一个 handler 文件里所有 repo 类接口的方法名（不论同步/异步）。
+ * 用于在测试里识别「对 repo 的调用」——这些方法自 M3 起都返回 Promise。
+ */
+function repoMethodNames(file: string): Set<string> {
+  const full = join(SERVER, file);
+  if (!existsSync(full)) return new Set();
+  const sf = ts.createSourceFile(full, readFileSync(full, 'utf8'), ts.ScriptTarget.Latest, true);
+  const names = new Set<string>();
+  for (const stmt of sf.statements) {
+    if (!ts.isInterfaceDeclaration(stmt)) continue;
+    if (!/(Repo|Repository|Store|Gateway)$/.test(stmt.name.text)) continue;
+    for (const m of stmt.members) {
+      if (ts.isMethodSignature(m)) names.add(m.name.getText(sf));
+    }
+  }
+  return names;
+}
+
+interface TestHit { file: string; line: number; code: string }
+
+/**
+ * 扫描同目录测试文件里的**断言盲区**：`expect(repo.findX(...)).toBe(...)`。
+ *
+ * 为什么单独查：`expect()` 的实参是 any，把 Promise 传给 toBe/toHaveLength 时
+ * tsc 不报错，只有运行时才露馅（实测踩过三次：correctCustodyRecord /
+ * sharedAllocation / sampling_sharing）。这类必须机器扫，不能靠"测试绿了"。
+ */
+function scanTestAssertions(dir: string, names: Set<string>): TestHit[] {
+  const hits: TestHit[] = [];
+  const abs = join(SERVER, dir);
+  if (!existsSync(abs) || names.size === 0) return hits;
+  const recvRe = /\b(?:repo|store|repository|deps\.repo|deps\.store|this\.repo|this\.store)\s*\.\s*([A-Za-z_$][\w$]*)\s*\(/g;
+  for (const entry of readdirSync(abs)) {
+    if (!/\.test\.ts$/.test(entry)) continue;
+    const rel = join(dir, entry);
+    const lines = readFileSync(join(SERVER, rel), 'utf8').split('\n');
+    lines.forEach((line, i) => {
+      if (!/expect\s*\(/.test(line)) return;
+      if (/\bawait\b/.test(line)) return;
+      recvRe.lastIndex = 0;
+      let m: RegExpExecArray | null;
+      while ((m = recvRe.exec(line)) !== null) {
+        if (names.has(m[1])) {
+          hits.push({ file: rel, line: i + 1, code: line.trim().slice(0, 120) });
+          break;
+        }
+      }
+    });
+  }
+  return hits;
+}
+
 function main(): number {
   const gate = process.argv.includes('--gate');
   const jsonOnly = process.argv.includes('--json');
@@ -179,6 +232,17 @@ function main(): number {
     audits.push(auditApi(d.apiId, f));
   }
 
+  // 测试侧断言盲区：按目录聚合 repo 方法名后扫描
+  const namesByDir = new Map<string, Set<string>>();
+  for (const a of audits) {
+    const dir = a.file.replace(/\/[^/]+$/, '');
+    const set = namesByDir.get(dir) ?? new Set<string>();
+    for (const n of repoMethodNames(a.file)) set.add(n);
+    namesByDir.set(dir, set);
+  }
+  const testHits: TestHit[] = [];
+  for (const [dir, names] of namesByDir) testHits.push(...scanTestAssertions(dir, names));
+
   const dirty = audits.filter((a) => a.syncMethods.length > 0).sort((a, b) => b.unawaitedTotal - a.unawaitedTotal);
   const clean = audits.filter((a) => a.syncMethods.length === 0);
   const syncTotal = dirty.reduce((s, a) => s + a.syncMethods.length, 0);
@@ -197,9 +261,11 @@ function main(): number {
       unawaited_calls: unawaitedTotal,
       tsc_blind_calls: blindTotal,
       dangerous_cond_sites: dangerousLines,
+      test_assertions_unawaited: testHits.length,
       generic_dirty: dirty.filter((a) => a.batch === 'generic').length,
       custom_dirty: dirty.filter((a) => a.batch === 'custom').length,
     },
+    test_assertion_hits: testHits,
     apis: audits,
   };
 
@@ -219,6 +285,7 @@ function main(): number {
   console.log(`  需要补 await 的调用点 ${unawaitedTotal}`);
   console.log(`  tsc 抓不到的盲区      ${blindTotal}（boolean/void 返回，把 Promise 当值用不报错）`);
   console.log(`  条件语境里的危险点    ${dangerousLines}（未 await 且用作 if/!/&& 条件 → 恒真）`);
+  console.log(`  测试断言盲区          ${testHits.length}（expect(repo.x()) 未 await：tsc 不报，只有运行时露馅）`);
 
   if (dirty.length > 0) {
     console.log('\n== 待改清单（按未 await 调用点降序）==');
@@ -233,10 +300,20 @@ function main(): number {
     }
   }
 
+  if (testHits.length > 0) {
+    console.log('\n== 测试断言盲区明细 ==');
+    for (const h of testHits) console.log(`  ${h.file}:${h.line}  ${h.code}`);
+  }
+
   console.log(`\n工作单已写：${OUT.replace(SERVER + '/', '')}`);
 
-  if (gate && syncTotal > 0) {
-    console.log(`\n✗ 门禁失败：仍有 ${syncTotal} 个同步 repo 方法（${dirty.length} 个 api）。PG 无法同步返回，必须 async 化。`);
+  if (gate && (syncTotal > 0 || testHits.length > 0)) {
+    if (syncTotal > 0) {
+      console.log(`\n✗ 门禁失败：仍有 ${syncTotal} 个同步 repo 方法（${dirty.length} 个 api）。PG 无法同步返回，必须 async 化。`);
+    }
+    if (testHits.length > 0) {
+      console.log(`\n✗ 门禁失败：${testHits.length} 处断言直接对 Promise 求值（tsc 抓不到，必须补 await）。`);
+    }
     return 1;
   }
   if (gate) {

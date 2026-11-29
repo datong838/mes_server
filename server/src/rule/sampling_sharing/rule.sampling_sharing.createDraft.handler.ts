@@ -483,10 +483,10 @@ export interface StoredReceipt {
 }
 
 export interface DraftCommandRepo {
-  findReceipt(idempotencyKey: string): StoredReceipt | undefined;
-  saveReceipt(record: StoredReceipt): void;
-  getCurrentRuleVersion(ruleId: string): string | undefined;
-  setRuleVersion(ruleId: string, version: string): void;
+  findReceipt(idempotencyKey: string): Promise<StoredReceipt | undefined>;
+  saveReceipt(record: StoredReceipt): Promise<void>;
+  getCurrentRuleVersion(ruleId: string): Promise<string | undefined>;
+  setRuleVersion(ruleId: string, version: string): Promise<void>;
 }
 
 export class InMemoryDraftCommandRepo implements DraftCommandRepo {
@@ -497,19 +497,19 @@ export class InMemoryDraftCommandRepo implements DraftCommandRepo {
     this.ruleVersions.set(ruleId, currentVersion);
   }
 
-  findReceipt(idempotencyKey: string): StoredReceipt | undefined {
+  async findReceipt(idempotencyKey: string): Promise<StoredReceipt | undefined> {
     return this.receipts.get(idempotencyKey);
   }
 
-  saveReceipt(record: StoredReceipt): void {
+  async saveReceipt(record: StoredReceipt): Promise<void> {
     this.receipts.set(record.idempotencyKey, record);
   }
 
-  getCurrentRuleVersion(ruleId: string): string | undefined {
+  async getCurrentRuleVersion(ruleId: string): Promise<string | undefined> {
     return this.ruleVersions.get(ruleId);
   }
 
-  setRuleVersion(ruleId: string, version: string): void {
+  async setRuleVersion(ruleId: string, version: string): Promise<void> {
     this.ruleVersions.set(ruleId, version);
   }
 }
@@ -531,19 +531,19 @@ export class CreateDraftHandler {
     this.newId = deps.newId ?? (() => randomUUID());
   }
 
-  execute(raw: unknown): CommandOutcome {
+  async execute(raw: unknown): Promise<CommandOutcome> {
     try {
       const request = parseCreateDraftRequest(raw);
-      return { ok: true, value: this.handle(request) };
+      return { ok: true, value: await this.handle(request) };
     } catch (error) {
       return { ok: false, error: toFailure(error) };
     }
   }
 
-  private handle(request: CreateDraftRequest): CreateDraftResponse {
+  private async handle(request: CreateDraftRequest): Promise<CreateDraftResponse> {
     const fingerprint = fingerprintOf(request);
 
-    const stored = this.repo.findReceipt(request.idempotencyKey);
+    const stored = await this.repo.findReceipt(request.idempotencyKey);
     if (stored !== undefined) {
       if (stored.fingerprint !== fingerprint) {
         throw new CommandError(
@@ -556,7 +556,7 @@ export class CreateDraftHandler {
     }
 
     const ruleId = request.payload.definition.id;
-    const currentVersion = this.repo.getCurrentRuleVersion(ruleId);
+    const currentVersion = await this.repo.getCurrentRuleVersion(ruleId);
     if (currentVersion === undefined) {
       throw new CommandError('RULE_NOT_FOUND', 'rule definition ' + ruleId + ' does not exist', [
         { path: 'payload.definition.id', message: 'unknown rule definition' },
@@ -606,8 +606,8 @@ export class CreateDraftHandler {
       result: { ruleRevisionId, ruleVersion: committedVersion },
     };
 
-    this.repo.saveReceipt({ idempotencyKey: request.idempotencyKey, fingerprint, response });
-    this.repo.setRuleVersion(ruleId, committedVersion);
+    await this.repo.saveReceipt({ idempotencyKey: request.idempotencyKey, fingerprint, response });
+    await this.repo.setRuleVersion(ruleId, committedVersion);
     return response;
   }
 }

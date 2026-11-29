@@ -168,7 +168,7 @@ export interface AdoptionDeps {
 export interface InMemoryAdoptionRepo extends AdoptionRepo {
   readonly records: ReadonlyMap<string, IdempotencyRecord>;
   readonly commitments: readonly AdoptionCommit[];
-  scopeState(quoteScopeId: string): QuoteScopeState | undefined;
+  scopeState(quoteScopeId: string): Promise<QuoteScopeState | undefined>;
 }
 
 /** Reference adapter used by tests and local runs; production wires a SQL-backed adapter. */
@@ -183,7 +183,7 @@ export function createInMemoryAdoptionRepo(seed: readonly QuoteScopeState[] = []
   return {
     records,
     commitments,
-    scopeState(quoteScopeId: string): QuoteScopeState | undefined {
+    async scopeState(quoteScopeId: string): Promise<QuoteScopeState | undefined> {
       return scopes.get(quoteScopeId);
     },
     async findIdempotencyRecord(idempotencyKey: string): Promise<IdempotencyRecord | undefined> {

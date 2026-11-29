@@ -74,9 +74,10 @@ function parametersOf(request: Record<string, unknown>): Record<string, unknown>
   return payloadOf(request).parameters as Record<string, unknown>;
 }
 
-function expectRuleError(fn: () => unknown, code: RuleErrorCode): RuleCommandError {
+/** handler 自 M3 起异步：同步抛错与异步 reject 都要能捕获。 */
+async function expectRuleError(fn: () => unknown, code: RuleErrorCode): Promise<RuleCommandError> {
   try {
-    fn();
+    await fn();
   } catch (error) {
     expect(error).toBeInstanceOf(RuleCommandError);
     const ruleError = error as RuleCommandError;
@@ -88,10 +89,10 @@ function expectRuleError(fn: () => unknown, code: RuleErrorCode): RuleCommandErr
 }
 
 describe('rule.sharedAllocation.createDraft — happy path', () => {
-  it('authors a native rule revision and returns a completed receipt', () => {
+  it('authors a native rule revision and returns a completed receipt', async () => {
     const { ctx, store } = makeContext();
 
-    const response = handleCreateSharedAllocationDraft(validRequest(), ctx);
+    const response = await handleCreateSharedAllocationDraft(validRequest(), ctx);
 
     expect(response.status).toBe('completed');
     expect(response.receipt.commandCode).toBe(COMMAND_CODE);
@@ -128,7 +129,7 @@ describe('rule.sharedAllocation.createDraft — happy path', () => {
     expect(store.listControls()[0]?.version).toBe('2');
   });
 
-  it('accepts an explicit method with several legal entities and no optional ids', () => {
+  it('accepts an explicit method with several legal entities and no optional ids', async () => {
     const { ctx } = makeContext();
     const request = validRequest();
     const payload = payloadOf(request);
@@ -141,7 +142,7 @@ describe('rule.sharedAllocation.createDraft — happy path', () => {
     parameters.minimumUnit = { value: '1.000001', uomId: UOM_ID };
     payload.scope = { legalEntityIds: [LEGAL_ENTITY_ID, LEGAL_ENTITY_ID_2] };
 
-    const response = handleCreateSharedAllocationDraft(request, ctx);
+    const response = await handleCreateSharedAllocationDraft(request, ctx);
 
     expect(response.status).toBe('completed');
     expect(response.result.ruleVersion).toBe('2');
@@ -149,31 +150,31 @@ describe('rule.sharedAllocation.createDraft — happy path', () => {
 });
 
 describe('rule.sharedAllocation.createDraft — invalid input', () => {
-  it('rejects a request that violates the frozen request contract', () => {
+  it('rejects a request that violates the frozen request contract', async () => {
     const { ctx } = makeContext();
 
-    expectRuleError(
+    await expectRuleError(
       () => handleCreateSharedAllocationDraft(requestWith((r) => {
         r.schemaVersion = 'u21-native-rule-authoring.1';
       }), ctx),
       'E_INPUT_INVALID',
     );
 
-    expectRuleError(
+    await expectRuleError(
       () => handleCreateSharedAllocationDraft(requestWith((r) => {
         r.reason = '';
       }), ctx),
       'E_INPUT_INVALID',
     );
 
-    expectRuleError(
+    await expectRuleError(
       () => handleCreateSharedAllocationDraft(requestWith((r) => {
         r.businessDate = '2025-02-30';
       }), ctx),
       'E_INPUT_INVALID',
     );
 
-    expectRuleError(
+    await expectRuleError(
       () => handleCreateSharedAllocationDraft(requestWith((r) => {
         r.idempotencyKey = 'x'.repeat(129);
       }), ctx),
@@ -181,59 +182,59 @@ describe('rule.sharedAllocation.createDraft — invalid input', () => {
     );
   });
 
-  it('rejects malformed payload fields (uuid, bigint, quantity, extra keys)', () => {
+  it('rejects malformed payload fields (uuid, bigint, quantity, extra keys)', async () => {
     const { ctx } = makeContext();
 
-    expectRuleError(
+    await expectRuleError(
       () => handleCreateSharedAllocationDraft(requestWith((r) => {
         (payloadOf(r).definition as Record<string, unknown>).id = 'not-a-uuid';
       }), ctx),
       'E_INPUT_INVALID',
     );
 
-    expectRuleError(
+    await expectRuleError(
       () => handleCreateSharedAllocationDraft(requestWith((r) => {
         (payloadOf(r).definition as Record<string, unknown>).expectedVersion = '9223372036854775808';
       }), ctx),
       'E_INPUT_INVALID',
     );
 
-    expectRuleError(
+    await expectRuleError(
       () => handleCreateSharedAllocationDraft(requestWith((r) => {
         (payloadOf(r).definition as Record<string, unknown>).expectedVersion = 1;
       }), ctx),
       'E_INPUT_INVALID',
     );
 
-    expectRuleError(
+    await expectRuleError(
       () => handleCreateSharedAllocationDraft(requestWith((r) => {
         parametersOf(r).minimumUnit = { value: '0.000000', uomId: UOM_ID };
       }), ctx),
       'E_INPUT_INVALID',
     );
 
-    expectRuleError(
+    await expectRuleError(
       () => handleCreateSharedAllocationDraft(requestWith((r) => {
         parametersOf(r).method = 'waterfall';
       }), ctx),
       'E_INPUT_INVALID',
     );
 
-    expectRuleError(
+    await expectRuleError(
       () => handleCreateSharedAllocationDraft(requestWith((r) => {
         payloadOf(r).scope = { legalEntityIds: [] };
       }), ctx),
       'E_INPUT_INVALID',
     );
 
-    expectRuleError(
+    await expectRuleError(
       () => handleCreateSharedAllocationDraft(requestWith((r) => {
         payloadOf(r).scope = { legalEntityIds: [LEGAL_ENTITY_ID, LEGAL_ENTITY_ID] };
       }), ctx),
       'E_INPUT_INVALID',
     );
 
-    const error = expectRuleError(
+    const error = await expectRuleError(
       () => handleCreateSharedAllocationDraft(requestWith((r) => {
         payloadOf(r).unexpected = true;
       }), ctx),
@@ -241,16 +242,16 @@ describe('rule.sharedAllocation.createDraft — invalid input', () => {
     );
     expect(error.path).toBe('$.payload.unexpected');
 
-    expectRuleError(
+    await expectRuleError(
       () => handleCreateSharedAllocationDraft('not-an-object', ctx),
       'E_INPUT_INVALID',
     );
   });
 
-  it('does not persist anything when validation fails', () => {
+  it('does not persist anything when validation fails', async () => {
     const { ctx, store } = makeContext();
 
-    expectRuleError(
+    await expectRuleError(
       () => handleCreateSharedAllocationDraft(requestWith((r) => {
         r.reason = '';
       }), ctx),
@@ -259,16 +260,16 @@ describe('rule.sharedAllocation.createDraft — invalid input', () => {
 
     expect(store.listRuleRevisions()).toHaveLength(0);
     expect(store.listControls()).toHaveLength(0);
-    expect(store.findCommand('idem-shared-allocation-0001')).toBeUndefined();
+    expect(await store.findCommand('idem-shared-allocation-0001')).toBeUndefined();
   });
 });
 
 describe('rule.sharedAllocation.createDraft — idempotency', () => {
-  it('replays the recorded receipt for a duplicate submission', () => {
+  it('replays the recorded receipt for a duplicate submission', async () => {
     const { ctx, store } = makeContext();
 
-    const first = handleCreateSharedAllocationDraft(validRequest(), ctx);
-    const second = handleCreateSharedAllocationDraft(validRequest(), ctx);
+    const first = await handleCreateSharedAllocationDraft(validRequest(), ctx);
+    const second = await handleCreateSharedAllocationDraft(validRequest(), ctx);
 
     expect(second.receipt.replayed).toBe(true);
     expect(second.receipt.receiptId).toBe(first.receipt.receiptId);
@@ -280,12 +281,12 @@ describe('rule.sharedAllocation.createDraft — idempotency', () => {
     expect(store.listControls()).toHaveLength(1);
   });
 
-  it('rejects reuse of an idempotency key with a different body', () => {
+  it('rejects reuse of an idempotency key with a different body', async () => {
     const { ctx } = makeContext();
 
-    handleCreateSharedAllocationDraft(validRequest(), ctx);
+    await handleCreateSharedAllocationDraft(validRequest(), ctx);
 
-    expectRuleError(
+    await expectRuleError(
       () => handleCreateSharedAllocationDraft(requestWith((r) => {
         r.reason = 'a completely different reason for the same key';
       }), ctx),
@@ -293,12 +294,12 @@ describe('rule.sharedAllocation.createDraft — idempotency', () => {
     );
   });
 
-  it('rejects a stale definition version for a new idempotency key (CAS)', () => {
+  it('rejects a stale definition version for a new idempotency key (CAS)', async () => {
     const { ctx, store } = makeContext();
 
-    handleCreateSharedAllocationDraft(validRequest(), ctx);
+    await handleCreateSharedAllocationDraft(validRequest(), ctx);
 
-    expectRuleError(
+    await expectRuleError(
       () => handleCreateSharedAllocationDraft(requestWith((r) => {
         r.idempotencyKey = 'idem-shared-allocation-0002';
       }), ctx),

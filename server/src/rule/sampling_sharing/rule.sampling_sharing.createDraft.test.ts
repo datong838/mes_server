@@ -98,10 +98,10 @@ function expectSuccess(outcome: CommandOutcome): CreateDraftResponse {
 }
 
 describe('rule.sampling_sharing.createDraft', () => {
-  it('creates the draft revision and returns a completed native-rule receipt', () => {
+  it('creates the draft revision and returns a completed native-rule receipt', async () => {
     const { handler, repo } = setup();
 
-    const response = expectSuccess(handler.execute(baseRequest()));
+    const response = expectSuccess(await handler.execute(baseRequest()));
 
     expect(response.status).toBe('completed');
     expect(response.receipt.commandCode).toBe(COMMAND_CODE);
@@ -126,49 +126,49 @@ describe('rule.sampling_sharing.createDraft', () => {
     expect(response.result.ruleRevisionId).toMatch(UUID_PATTERN);
     expect(response.result.ruleVersion).toBe('8');
     expect(response.receipt.affectedObjects[0]?.objectId).toBe(response.result.ruleRevisionId);
-    expect(repo.getCurrentRuleVersion(RULE_ID)).toBe('8');
+    expect(await repo.getCurrentRuleVersion(RULE_ID)).toBe('8');
   });
 
-  it('rejects malformed requests with VALIDATION_FAILED and writes nothing', () => {
+  it('rejects malformed requests with VALIDATION_FAILED and writes nothing', async () => {
     const { handler, repo } = setup();
 
     const missingKey = baseRequest();
     delete missingKey.idempotencyKey;
-    const keyFailure = expectFailure(handler.execute(missingKey));
+    const keyFailure = expectFailure(await handler.execute(missingKey));
     expect(keyFailure.code).toBe('VALIDATION_FAILED');
     expect(keyFailure.details[0]?.path).toBe('request.idempotencyKey');
 
     const badVersion = baseRequest();
     payloadOf(badVersion).definition = { id: RULE_ID, expectedVersion: '007' };
-    const versionFailure = expectFailure(handler.execute(badVersion));
+    const versionFailure = expectFailure(await handler.execute(badVersion));
     expect(versionFailure.code).toBe('VALIDATION_FAILED');
     expect(versionFailure.details[0]?.path).toBe('request.payload.definition.expectedVersion');
 
     const badDate = baseRequest();
     badDate.businessDate = '2024-02-31';
-    const dateFailure = expectFailure(handler.execute(badDate));
+    const dateFailure = expectFailure(await handler.execute(badDate));
     expect(dateFailure.code).toBe('VALIDATION_FAILED');
     expect(dateFailure.details[0]?.path).toBe('request.businessDate');
 
     const badSharingMode = baseRequest();
     const parameters = payloadOf(badSharingMode).parameters as Json;
     parameters.sharingMode = 'shared_ok';
-    const modeFailure = expectFailure(handler.execute(badSharingMode));
+    const modeFailure = expectFailure(await handler.execute(badSharingMode));
     expect(modeFailure.code).toBe('VALIDATION_FAILED');
     expect(modeFailure.details[0]?.path).toBe('request.payload.parameters.sharingMode');
 
     const extraProperty = { ...baseRequest(), unexpected: true };
-    expect(expectFailure(handler.execute(extraProperty)).code).toBe('VALIDATION_FAILED');
+    expect(expectFailure(await handler.execute(extraProperty)).code).toBe('VALIDATION_FAILED');
 
-    expect(expectFailure(handler.execute(null)).code).toBe('VALIDATION_FAILED');
-    expect(repo.getCurrentRuleVersion(RULE_ID)).toBe('7');
+    expect(expectFailure(await handler.execute(null)).code).toBe('VALIDATION_FAILED');
+    expect(await repo.getCurrentRuleVersion(RULE_ID)).toBe('7');
   });
 
-  it('replays the stored receipt for a repeated idempotent submission', () => {
+  it('replays the stored receipt for a repeated idempotent submission', async () => {
     const { handler, repo } = setup();
 
-    const first = expectSuccess(handler.execute(baseRequest()));
-    const second = expectSuccess(handler.execute(baseRequest()));
+    const first = expectSuccess(await handler.execute(baseRequest()));
+    const second = expectSuccess(await handler.execute(baseRequest()));
 
     expect(second.receipt.replayed).toBe(true);
     expect(second.receipt.receiptId).toBe(first.receipt.receiptId);
@@ -176,46 +176,46 @@ describe('rule.sampling_sharing.createDraft', () => {
     expect(second.result.ruleRevisionId).toBe(first.result.ruleRevisionId);
     expect(second.result.ruleVersion).toBe(first.result.ruleVersion);
     expect(second.receipt.affectedObjects).toEqual(first.receipt.affectedObjects);
-    expect(repo.getCurrentRuleVersion(RULE_ID)).toBe('8');
+    expect(await repo.getCurrentRuleVersion(RULE_ID)).toBe('8');
 
     const freshKey = baseRequest();
     freshKey.idempotencyKey = 'draft-key-0002';
-    expect(expectFailure(handler.execute(freshKey)).code).toBe('VERSION_CONFLICT');
+    expect(expectFailure(await handler.execute(freshKey)).code).toBe('VERSION_CONFLICT');
   });
 
-  it('rejects reuse of an idempotency key with a different payload', () => {
+  it('rejects reuse of an idempotency key with a different payload', async () => {
     const { handler } = setup();
 
-    expectSuccess(handler.execute(baseRequest()));
+    expectSuccess(await handler.execute(baseRequest()));
 
     const differentReason = baseRequest();
     differentReason.reason = 'a different reason for the same key';
-    const failure = expectFailure(handler.execute(differentReason));
+    const failure = expectFailure(await handler.execute(differentReason));
     expect(failure.code).toBe('IDEMPOTENCY_KEY_REUSED');
     expect(failure.details[0]?.path).toBe('idempotencyKey');
   });
 
-  it('enforces CAS on the rule definition version and rule existence', () => {
+  it('enforces CAS on the rule definition version and rule existence', async () => {
     const { handler, repo } = setup();
 
     const stale = baseRequest();
     payloadOf(stale).definition = { id: RULE_ID, expectedVersion: '6' };
-    const staleFailure = expectFailure(handler.execute(stale));
+    const staleFailure = expectFailure(await handler.execute(stale));
     expect(staleFailure.code).toBe('VERSION_CONFLICT');
     expect(staleFailure.details[0]?.path).toBe('payload.definition.expectedVersion');
 
     const unknownRule = baseRequest();
     unknownRule.idempotencyKey = 'draft-key-unknown';
     payloadOf(unknownRule).definition = { id: UNKNOWN_RULE_ID, expectedVersion: '1' };
-    const missingFailure = expectFailure(handler.execute(unknownRule));
+    const missingFailure = expectFailure(await handler.execute(unknownRule));
     expect(missingFailure.code).toBe('RULE_NOT_FOUND');
     expect(missingFailure.details[0]?.path).toBe('payload.definition.id');
 
-    expect(repo.getCurrentRuleVersion(RULE_ID)).toBe('7');
-    expect(repo.getCurrentRuleVersion(UNKNOWN_RULE_ID)).toBeUndefined();
+    expect(await repo.getCurrentRuleVersion(RULE_ID)).toBe('7');
+    expect(await repo.getCurrentRuleVersion(UNKNOWN_RULE_ID)).toBeUndefined();
   });
 
-  it('normalizes optional fields while parsing', () => {
+  it('normalizes optional fields while parsing', async () => {
     const body = baseRequest();
     const payload = payloadOf(body);
     delete payload.profileAdoptionId;

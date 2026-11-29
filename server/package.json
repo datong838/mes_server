@@ -6,7 +6,9 @@
   "scripts": {
     "dev": "tsx watch src/index.ts",
     "build": "tsc -p .",
-    "test": "vitest run"
+    "test": "vitest run",
+    "audit:sync": "tsx scripts/audit-sync-repos.ts --gate",
+    "check:protocol": "tsx scripts/check-pg-repo-protocol.ts"
   },
   "devDependencies": {
     "@types/node": "^22.9.0",

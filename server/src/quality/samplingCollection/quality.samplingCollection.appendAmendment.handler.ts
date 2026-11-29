@@ -399,9 +399,9 @@ export interface ApplyAmendmentInput {
 }
 
 export interface SamplingCollectionRepo {
-  findCollection(collectionId: string): CollectionControlRecord | undefined;
-  applyAmendment(input: ApplyAmendmentInput): CollectionControlRecord;
-  listAmendments(collectionId: string): CollectionAmendmentRecord[];
+  findCollection(collectionId: string): Promise<CollectionControlRecord | undefined>;
+  applyAmendment(input: ApplyAmendmentInput): Promise<CollectionControlRecord>;
+  listAmendments(collectionId: string): Promise<CollectionAmendmentRecord[]>;
 }
 
 export class InMemorySamplingCollectionRepo implements SamplingCollectionRepo {
@@ -412,12 +412,12 @@ export class InMemorySamplingCollectionRepo implements SamplingCollectionRepo {
     this.collections.set(record.id, { ...record });
   }
 
-  findCollection(collectionId: string): CollectionControlRecord | undefined {
+  async findCollection(collectionId: string): Promise<CollectionControlRecord | undefined> {
     const found = this.collections.get(collectionId);
     return found === undefined ? undefined : { ...found };
   }
 
-  applyAmendment(input: ApplyAmendmentInput): CollectionControlRecord {
+  async applyAmendment(input: ApplyAmendmentInput): Promise<CollectionControlRecord> {
     const current = this.collections.get(input.collectionId);
     if (current === undefined) {
       throw new AppendAmendmentError(
@@ -456,7 +456,7 @@ export class InMemorySamplingCollectionRepo implements SamplingCollectionRepo {
     return { ...updated };
   }
 
-  listAmendments(collectionId: string): CollectionAmendmentRecord[] {
+  async listAmendments(collectionId: string): Promise<CollectionAmendmentRecord[]> {
     const history = this.amendments.get(collectionId) ?? [];
     return history.map((record) => ({ ...record }));
   }
@@ -472,18 +472,18 @@ export interface IdempotencyRecord {
 }
 
 export interface IdempotencyStore {
-  get(key: string): IdempotencyRecord | undefined;
-  put(key: string, record: IdempotencyRecord): void;
+  get(key: string): Promise<IdempotencyRecord | undefined>;
+  put(key: string, record: IdempotencyRecord): Promise<void>;
 }
 
 export class InMemoryIdempotencyStore implements IdempotencyStore {
   private readonly records = new Map<string, IdempotencyRecord>();
 
-  get(key: string): IdempotencyRecord | undefined {
+  async get(key: string): Promise<IdempotencyRecord | undefined> {
     return this.records.get(key);
   }
 
-  put(key: string, record: IdempotencyRecord): void {
+  async put(key: string, record: IdempotencyRecord): Promise<void> {
     this.records.set(key, record);
   }
 }
@@ -516,7 +516,7 @@ export function createAppendAmendmentHandler(
       const fingerprint = fingerprintOf(request);
 
       // 2) 幂等短路：同键同载荷 → 重放；同键不同载荷 → 拒绝
-      const existing = deps.idempotency.get(request.idempotencyKey);
+      const existing = await deps.idempotency.get(request.idempotencyKey);
       if (existing !== undefined) {
         if (existing.fingerprint !== fingerprint) {
           throw new AppendAmendmentError(
@@ -533,7 +533,7 @@ export function createAppendAmendmentHandler(
       // 3) 业务校验：存在性 + CAS + 修订链
       const collectionId = request.payload.collectionControl.id;
       const expectedVersion = request.payload.collectionControl.expectedVersion;
-      const collection = deps.repo.findCollection(collectionId);
+      const collection = await deps.repo.findCollection(collectionId);
       if (collection === undefined) {
         throw new AppendAmendmentError('COLLECTION_NOT_FOUND', `采样控制对象不存在：${collectionId}`);
       }
@@ -568,7 +568,7 @@ export function createAppendAmendmentHandler(
       const contentDigest = sha256Hex(canonicalize(amendment));
       const completedAt = formatCompletedAt(now());
 
-      const applied = deps.repo.applyAmendment({
+      const applied = await deps.repo.applyAmendment({
         collectionId,
         expectedVersion,
         amendmentId,
@@ -612,7 +612,7 @@ export function createAppendAmendmentHandler(
         },
       };
 
-      deps.idempotency.put(request.idempotencyKey, { fingerprint, response });
+      await deps.idempotency.put(request.idempotencyKey, { fingerprint, response });
       return response;
     },
   };

@@ -79,10 +79,10 @@ function expectError(outcome: ReconcileUnknownOutcome) {
 }
 
 describe('quality.measurementAttempt.reconcileUnknown handler', () => {
-  it('reconciles an unknown attempt and emits a completed receipt', () => {
+  it('reconciles an unknown attempt and emits a completed receipt', async () => {
     const { handler, store } = createHarness();
 
-    const response = expectOk(handler(buildRequest()));
+    const response = expectOk(await handler(buildRequest()));
 
     expect(response.status).toBe('completed');
     expect(response.receipt.commandCode).toBe(COMMAND_CODE);
@@ -118,31 +118,31 @@ describe('quality.measurementAttempt.reconcileUnknown handler', () => {
     expect(response.result.attempt.controlId).toBe(ATTEMPT_CONTROL_ID);
     expect(response.result.attempt.version).toBe('8');
 
-    expect(store.getAttemptControl(ATTEMPT_CONTROL_ID)?.version).toBe('8');
-    expect(store.getAttemptControl(ATTEMPT_CONTROL_ID)?.state).toBe('reconciled');
-    expect(store.getSamplePieceControl(SAMPLE_PIECE_CONTROL_ID)?.version).toBe('13');
-    expect(store.getApprovalBinding(APPROVAL_BINDING_ID)?.version).toBe('4');
+    expect((await store.getAttemptControl(ATTEMPT_CONTROL_ID))?.version).toBe('8');
+    expect((await store.getAttemptControl(ATTEMPT_CONTROL_ID))?.state).toBe('reconciled');
+    expect((await store.getSamplePieceControl(SAMPLE_PIECE_CONTROL_ID))?.version).toBe('13');
+    expect((await store.getApprovalBinding(APPROVAL_BINDING_ID))?.version).toBe('4');
   });
 
-  it('rejects malformed requests with INVALID_REQUEST error codes', () => {
+  it('rejects malformed requests with INVALID_REQUEST error codes', async () => {
     const { handler, store } = createHarness();
 
     const missingReason = buildRequest();
     delete missingReason.reason;
-    const reasonError = expectError(handler(missingReason));
+    const reasonError = expectError(await handler(missingReason));
     expect(reasonError.code).toBe('INVALID_REQUEST');
     expect(reasonError.details.field).toBe('reason');
 
     const badSchema = { ...buildRequest(), schemaVersion: 'u21-physical-sampling.0' };
-    expect(expectError(handler(badSchema)).details.field).toBe('schemaVersion');
+    expect(expectError(await handler(badSchema)).details.field).toBe('schemaVersion');
 
     const badDate = { ...buildRequest(), businessDate: '2024-02-31' };
-    expect(expectError(handler(badDate)).details.field).toBe('businessDate');
+    expect(expectError(await handler(badDate)).details.field).toBe('businessDate');
 
     const badAttempt = buildRequest();
     const badAttemptPayload = badAttempt.payload as Record<string, unknown>;
     badAttemptPayload.attemptControl = { id: 'not-a-uuid', expectedVersion: '7' };
-    const attemptError = expectError(handler(badAttempt));
+    const attemptError = expectError(await handler(badAttempt));
     expect(attemptError.code).toBe('INVALID_REQUEST');
     expect(attemptError.details.field).toBe('payload.attemptControl.id');
 
@@ -151,21 +151,21 @@ describe('quality.measurementAttempt.reconcileUnknown handler', () => {
     badVersionPayload.reconciliationApproval = {
       approvalBinding: { id: APPROVAL_BINDING_ID, expectedVersion: '0' },
     };
-    const versionError = expectError(handler(badVersion));
+    const versionError = expectError(await handler(badVersion));
     expect(versionError.code).toBe('INVALID_REQUEST');
     expect(versionError.details.field).toBe(
       'payload.reconciliationApproval.approvalBinding.expectedVersion',
     );
 
     // no state was mutated by the rejected commands
-    expect(store.getAttemptControl(ATTEMPT_CONTROL_ID)?.version).toBe('7');
+    expect((await store.getAttemptControl(ATTEMPT_CONTROL_ID))?.version).toBe('7');
   });
 
-  it('replays an identical retry without mutating state again', () => {
+  it('replays an identical retry without mutating state again', async () => {
     const { handler, store } = createHarness();
 
-    const first = expectOk(handler(buildRequest()));
-    const second = expectOk(handler(buildRequest()));
+    const first = expectOk(await handler(buildRequest()));
+    const second = expectOk(await handler(buildRequest()));
 
     expect(second.receipt.receiptId).toBe(first.receipt.receiptId);
     expect(second.receipt.idempotencyKey).toBe(first.receipt.idempotencyKey);
@@ -173,38 +173,38 @@ describe('quality.measurementAttempt.reconcileUnknown handler', () => {
     expect(second.receipt.replayed).toBe(true);
     expect(second.result.attempt.version).toBe('8');
 
-    expect(store.getAttemptControl(ATTEMPT_CONTROL_ID)?.version).toBe('8');
-    expect(store.getSamplePieceControl(SAMPLE_PIECE_CONTROL_ID)?.version).toBe('13');
+    expect((await store.getAttemptControl(ATTEMPT_CONTROL_ID))?.version).toBe('8');
+    expect((await store.getSamplePieceControl(SAMPLE_PIECE_CONTROL_ID))?.version).toBe('13');
   });
 
-  it('rejects an idempotency key reused with a different payload', () => {
+  it('rejects an idempotency key reused with a different payload', async () => {
     const { handler } = createHarness();
 
-    expectOk(handler(buildRequest()));
+    expectOk(await handler(buildRequest()));
 
     const conflicting = buildRequest();
     conflicting.reason = 'a completely different reason for the same idempotency key';
-    const error = expectError(handler(conflicting));
+    const error = expectError(await handler(conflicting));
 
     expect(error.code).toBe('IDEMPOTENCY_KEY_REUSED');
     expect(error.details.field).toBe('idempotencyKey');
   });
 
-  it('rejects a stale expectedVersion with VERSION_CONFLICT', () => {
+  it('rejects a stale expectedVersion with VERSION_CONFLICT', async () => {
     const { handler, store } = createHarness();
 
     const request = buildRequest();
     const payload = request.payload as Record<string, unknown>;
     payload.attemptControl = { id: ATTEMPT_CONTROL_ID, expectedVersion: '6' };
 
-    const error = expectError(handler(request));
+    const error = expectError(await handler(request));
 
     expect(error.code).toBe('VERSION_CONFLICT');
     expect(error.details.field).toBe('payload.attemptControl.expectedVersion');
-    expect(store.getAttemptControl(ATTEMPT_CONTROL_ID)?.version).toBe('7');
+    expect((await store.getAttemptControl(ATTEMPT_CONTROL_ID))?.version).toBe('7');
   });
 
-  it('rejects an unknown measurement attempt control with NOT_FOUND', () => {
+  it('rejects an unknown measurement attempt control with NOT_FOUND', async () => {
     const { handler } = createHarness();
 
     const request = buildRequest();
@@ -214,13 +214,13 @@ describe('quality.measurementAttempt.reconcileUnknown handler', () => {
       expectedVersion: '1',
     };
 
-    const error = expectError(handler(request));
+    const error = expectError(await handler(request));
 
     expect(error.code).toBe('NOT_FOUND');
     expect(error.details.field).toBe('payload.attemptControl.id');
   });
 
-  it('rejects reconciling an attempt that is no longer in the unknown state', () => {
+  it('rejects reconciling an attempt that is no longer in the unknown state', async () => {
     const store = new InMemoryReconcileUnknownStore();
     store.seedAttemptControl({
       id: ATTEMPT_CONTROL_ID,
@@ -247,10 +247,10 @@ describe('quality.measurementAttempt.reconcileUnknown handler', () => {
       newId: () => RECEIPT_ID,
     });
 
-    const error = expectError(handler(buildRequest()));
+    const error = expectError(await handler(buildRequest()));
 
     expect(error.code).toBe('STATE_CONFLICT');
     expect(error.details.field).toBe('payload.attemptControl.id');
-    expect(store.getAttemptControl(ATTEMPT_CONTROL_ID)?.version).toBe('7');
+    expect((await store.getAttemptControl(ATTEMPT_CONTROL_ID))?.version).toBe('7');
   });
 });

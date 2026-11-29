@@ -54,9 +54,10 @@ function baseRequest(): Record<string, unknown> {
   };
 }
 
-function expectCommandError(run: () => unknown): CommandError {
+/** handler 自 M3 起异步：同步抛错与异步 reject 都要能捕获。 */
+async function expectCommandError(run: () => unknown): Promise<CommandError> {
   try {
-    run();
+    await run();
   } catch (error) {
     expect(error).toBeInstanceOf(CommandError);
     return error as CommandError;
@@ -65,10 +66,10 @@ function expectCommandError(run: () => unknown): CommandError {
 }
 
 describe('master.legalEntity.createDraft', () => {
-  it('creates a new draft and returns a completed receipt (happy path)', () => {
+  it('creates a new draft and returns a completed receipt (happy path)', async () => {
     const deps = makeDeps([DRAFT_ID, RECEIPT_ID]);
 
-    const response = handleCreateDraft(baseRequest(), deps);
+    const response = await handleCreateDraft(baseRequest(), deps);
 
     expect(response.status).toBe('completed');
     expect(response.result).toEqual({ draftId: DRAFT_ID, draftVersion: 1, changeKind: 'create' });
@@ -83,93 +84,93 @@ describe('master.legalEntity.createDraft', () => {
       { objectType: 'master.legalEntityDraft', objectId: DRAFT_ID, version: 1 },
     ]);
 
-    const stored = deps.repo.findDraft(DRAFT_ID);
+    const stored = await deps.repo.findDraft(DRAFT_ID);
     expect(stored?.changeKind).toBe('create');
     expect(stored?.code).toBe('LE-001');
     expect(stored?.functionalCurrency).toBe('CNY');
-    expect(deps.repo.countDrafts()).toBe(1);
+    expect(await deps.repo.countDrafts()).toBe(1);
   });
 
-  it('interprets a present target as amend and bumps the draft version', () => {
+  it('interprets a present target as amend and bumps the draft version', async () => {
     const request = baseRequest();
     const payload = asObject(request['payload']);
     payload['target'] = { id: TARGET_ID, expectedVersion: 3 };
     const deps = makeDeps([DRAFT_ID, RECEIPT_ID]);
 
-    const response = handleCreateDraft(request, deps);
+    const response = await handleCreateDraft(request, deps);
 
     expect(response.result.changeKind).toBe('amend');
     expect(response.result.draftVersion).toBe(4);
     expect(response.receipt.affectedObjects[0]?.version).toBe(4);
-    expect(deps.repo.findDraft(DRAFT_ID)?.draftVersion).toBe(4);
+    expect((await deps.repo.findDraft(DRAFT_ID))?.draftVersion).toBe(4);
   });
 
-  it('rejects a request that misses the required `code` field', () => {
+  it('rejects a request that misses the required `code` field', async () => {
     const request = baseRequest();
     const payload = asObject(request['payload']);
     const fields = asObject(payload['fields']);
     delete fields['code'];
 
-    const error = expectCommandError(() => handleCreateDraft(request, makeDeps([DRAFT_ID, RECEIPT_ID])));
+    const error = await expectCommandError(() => handleCreateDraft(request, makeDeps([DRAFT_ID, RECEIPT_ID])));
 
     expect(error.code).toBe('VALIDATION_FAILED');
     expect(error.httpStatus).toBe(400);
     expect(error.message).toContain('#/payload/fields/code');
   });
 
-  it('rejects a currency code that is not an enabled ISO-4217 uppercase code', () => {
+  it('rejects a currency code that is not an enabled ISO-4217 uppercase code', async () => {
     const request = baseRequest();
     const payload = asObject(request['payload']);
     const fields = asObject(payload['fields']);
     fields['functionalCurrency'] = 'cny';
 
-    const error = expectCommandError(() => handleCreateDraft(request, makeDeps([DRAFT_ID, RECEIPT_ID])));
+    const error = await expectCommandError(() => handleCreateDraft(request, makeDeps([DRAFT_ID, RECEIPT_ID])));
 
     expect(error.code).toBe('VALIDATION_FAILED');
     expect(error.message).toContain('#/payload/fields/functionalCurrency');
   });
 
-  it('rejects unknown properties (additionalProperties: false) and empty evidence lists', () => {
+  it('rejects unknown properties (additionalProperties: false) and empty evidence lists', async () => {
     const withExtra = baseRequest();
     withExtra['unexpected'] = true;
-    const extraError = expectCommandError(() => handleCreateDraft(withExtra, makeDeps([DRAFT_ID, RECEIPT_ID])));
+    const extraError = await expectCommandError(() => handleCreateDraft(withExtra, makeDeps([DRAFT_ID, RECEIPT_ID])));
     expect(extraError.code).toBe('VALIDATION_FAILED');
     expect(extraError.message).toContain('#/unexpected');
 
     const noEvidence = baseRequest();
     asObject(noEvidence['payload'])['sourceEvidenceRevisionIds'] = [];
-    const evidenceError = expectCommandError(() => handleCreateDraft(noEvidence, makeDeps([DRAFT_ID, RECEIPT_ID])));
+    const evidenceError = await expectCommandError(() => handleCreateDraft(noEvidence, makeDeps([DRAFT_ID, RECEIPT_ID])));
     expect(evidenceError.code).toBe('VALIDATION_FAILED');
     expect(evidenceError.message).toContain('#/payload/sourceEvidenceRevisionIds');
 
-    expectCommandError(() => validateCreateDraftRequest(null));
+    await expectCommandError(() => validateCreateDraftRequest(null));
   });
 
-  it('replays the same idempotency key without creating a second draft', () => {
+  it('replays the same idempotency key without creating a second draft', async () => {
     const deps = makeDeps([DRAFT_ID, RECEIPT_ID]);
 
-    const first = handleCreateDraft(baseRequest(), deps);
-    const second = handleCreateDraft(baseRequest(), deps);
+    const first = await handleCreateDraft(baseRequest(), deps);
+    const second = await handleCreateDraft(baseRequest(), deps);
 
     expect(first.receipt.replayed).toBe(false);
     expect(second.receipt.replayed).toBe(true);
     expect(second.receipt.receiptId).toBe(first.receipt.receiptId);
     expect(second.result).toEqual(first.result);
-    expect(deps.repo.countDrafts()).toBe(1);
+    expect(await deps.repo.countDrafts()).toBe(1);
   });
 
-  it('rejects reuse of an idempotency key with a different payload', () => {
+  it('rejects reuse of an idempotency key with a different payload', async () => {
     const deps = makeDeps([DRAFT_ID, RECEIPT_ID]);
-    handleCreateDraft(baseRequest(), deps);
+    await handleCreateDraft(baseRequest(), deps);
 
     const conflicting = baseRequest();
     conflicting['reason'] = '另一个完全不同的变更原因';
 
-    const error = expectCommandError(() => handleCreateDraft(conflicting, deps));
+    const error = await expectCommandError(() => handleCreateDraft(conflicting, deps));
 
     expect(error.code).toBe('IDEMPOTENCY_CONFLICT');
     expect(error.httpStatus).toBe(409);
     expect(error.details['idempotencyKey']).toBe('idem-0001');
-    expect(deps.repo.countDrafts()).toBe(1);
+    expect(await deps.repo.countDrafts()).toBe(1);
   });
 });

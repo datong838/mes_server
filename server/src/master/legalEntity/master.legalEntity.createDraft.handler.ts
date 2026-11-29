@@ -321,34 +321,34 @@ export interface StoredCommandRecord {
 }
 
 export interface LegalEntityDraftRepo {
-  findCommand(idempotencyKey: string): StoredCommandRecord | undefined;
-  saveCommand(idempotencyKey: string, record: StoredCommandRecord): void;
-  insertDraft(record: DraftRecord): void;
-  findDraft(draftId: string): DraftRecord | undefined;
-  countDrafts(): number;
+  findCommand(idempotencyKey: string): Promise<StoredCommandRecord | undefined>;
+  saveCommand(idempotencyKey: string, record: StoredCommandRecord): Promise<void>;
+  insertDraft(record: DraftRecord): Promise<void>;
+  findDraft(draftId: string): Promise<DraftRecord | undefined>;
+  countDrafts(): Promise<number>;
 }
 
 export class InMemoryLegalEntityDraftRepo implements LegalEntityDraftRepo {
   private readonly commands = new Map<string, StoredCommandRecord>();
   private readonly drafts = new Map<string, DraftRecord>();
 
-  findCommand(idempotencyKey: string): StoredCommandRecord | undefined {
+  async findCommand(idempotencyKey: string): Promise<StoredCommandRecord | undefined> {
     return this.commands.get(idempotencyKey);
   }
 
-  saveCommand(idempotencyKey: string, record: StoredCommandRecord): void {
+  async saveCommand(idempotencyKey: string, record: StoredCommandRecord): Promise<void> {
     this.commands.set(idempotencyKey, record);
   }
 
-  insertDraft(record: DraftRecord): void {
+  async insertDraft(record: DraftRecord): Promise<void> {
     this.drafts.set(record.draftId, record);
   }
 
-  findDraft(draftId: string): DraftRecord | undefined {
+  async findDraft(draftId: string): Promise<DraftRecord | undefined> {
     return this.drafts.get(draftId);
   }
 
-  countDrafts(): number {
+  async countDrafts(): Promise<number> {
     return this.drafts.size;
   }
 }
@@ -390,9 +390,12 @@ export function hashRequest(request: CreateDraftRequest): string {
   return createHash('sha256').update(canonicalJson(request), 'utf8').digest('hex');
 }
 
-export function createLegalEntityDraft(request: CreateDraftRequest, deps: HandlerDeps): CreateDraftResponse {
+export async function createLegalEntityDraft(
+  request: CreateDraftRequest,
+  deps: HandlerDeps,
+): Promise<CreateDraftResponse> {
   const requestHash = hashRequest(request);
-  const existing = deps.repo.findCommand(request.idempotencyKey);
+  const existing = await deps.repo.findCommand(request.idempotencyKey);
 
   if (existing !== undefined) {
     if (existing.requestHash !== requestHash) {
@@ -417,7 +420,7 @@ export function createLegalEntityDraft(request: CreateDraftRequest, deps: Handle
   const receiptId = deps.newId();
   const completedAt = deps.clock().toISOString();
 
-  deps.repo.insertDraft({
+  await deps.repo.insertDraft({
     draftId,
     draftVersion,
     changeKind,
@@ -449,7 +452,7 @@ export function createLegalEntityDraft(request: CreateDraftRequest, deps: Handle
     result: { draftId, draftVersion, changeKind },
   };
 
-  deps.repo.saveCommand(request.idempotencyKey, { requestHash, response });
+  await deps.repo.saveCommand(request.idempotencyKey, { requestHash, response });
   return response;
 }
 
@@ -457,7 +460,10 @@ export function createLegalEntityDraft(request: CreateDraftRequest, deps: Handle
  * handler 层：编排入口
  * ------------------------------------------------------------------ */
 
-export function handleCreateDraft(raw: unknown, deps: HandlerDeps = createHandlerDeps()): CreateDraftResponse {
+export async function handleCreateDraft(
+  raw: unknown,
+  deps: HandlerDeps = createHandlerDeps(),
+): Promise<CreateDraftResponse> {
   const request = validateCreateDraftRequest(raw);
   return createLegalEntityDraft(request, deps);
 }

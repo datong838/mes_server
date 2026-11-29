@@ -53,7 +53,7 @@ function setup(): { handler: ReturnType<typeof createRetireFutureHandler> } {
   return { handler };
 }
 
-function expectSuccess(result: ReturnType<ReturnType<typeof setup>['handler']>): RetireFutureResponse {
+function expectSuccess(result: Awaited<ReturnType<ReturnType<typeof setup>['handler']>>): RetireFutureResponse {
   expect(result.ok).toBe(true);
   if (!result.ok) {
     throw new Error(`expected success, received ${result.error.code}: ${result.error.message}`);
@@ -62,10 +62,10 @@ function expectSuccess(result: ReturnType<ReturnType<typeof setup>['handler']>):
 }
 
 describe('rule.retireFuture handler', () => {
-  it('schedules the retirement and returns a completed receipt with CAS refs', () => {
+  it('schedules the retirement and returns a completed receipt with CAS refs', async () => {
     const { handler } = setup();
 
-    const response = expectSuccess(handler(buildRequest()));
+    const response = expectSuccess(await handler(buildRequest()));
 
     expect(response.status).toBe('completed');
     expect(response.receipt.receiptId).toBe(RECEIPT_ID);
@@ -85,7 +85,7 @@ describe('rule.retireFuture handler', () => {
     expect(response.result.ruleControl).toEqual({ id: RULE_CONTROL_ID, rowVersion: '2' });
   });
 
-  it('rejects invalid arguments with INVALID_ARGUMENT and never mutates state', () => {
+  it('rejects invalid arguments with INVALID_ARGUMENT and never mutates state', async () => {
     const cases: Array<[string, unknown]> = [
       ['missing body', undefined],
       ['non-object body', 'not-an-object'],
@@ -105,7 +105,7 @@ describe('rule.retireFuture handler', () => {
 
     for (const [label, request] of cases) {
       const { handler } = setup();
-      const result = handler(request);
+      const result = await handler(request);
       expect(result.ok, label).toBe(false);
       if (!result.ok) {
         expect(result.error.code, label).toBe('INVALID_ARGUMENT');
@@ -113,15 +113,15 @@ describe('rule.retireFuture handler', () => {
     }
 
     const { handler } = setup();
-    const afterAll = expectSuccess(handler(buildRequest()));
+    const afterAll = expectSuccess(await handler(buildRequest()));
     expect(afterAll.result.ruleRevision.rowVersion).toBe('4');
   });
 
-  it('replays the stored receipt for a repeated idempotencyKey without re-applying CAS', () => {
+  it('replays the stored receipt for a repeated idempotencyKey without re-applying CAS', async () => {
     const { handler } = setup();
 
-    const first = expectSuccess(handler(buildRequest()));
-    const second = expectSuccess(handler(buildRequest()));
+    const first = expectSuccess(await handler(buildRequest()));
+    const second = expectSuccess(await handler(buildRequest()));
 
     expect(first.receipt.replayed).toBe(false);
     expect(second.receipt.replayed).toBe(true);
@@ -132,11 +132,11 @@ describe('rule.retireFuture handler', () => {
     expect(second.result.ruleControl.rowVersion).toBe('2');
   });
 
-  it('rejects a replayed idempotencyKey carrying a different payload with IDEMPOTENCY_CONFLICT', () => {
+  it('rejects a replayed idempotencyKey carrying a different payload with IDEMPOTENCY_CONFLICT', async () => {
     const { handler } = setup();
 
-    expectSuccess(handler(buildRequest()));
-    const conflict = handler({ ...buildRequest(), reason: 'a completely different reason' });
+    expectSuccess(await handler(buildRequest()));
+    const conflict = await handler({ ...buildRequest(), reason: 'a completely different reason' });
 
     expect(conflict.ok).toBe(false);
     if (!conflict.ok) {
@@ -145,28 +145,28 @@ describe('rule.retireFuture handler', () => {
     }
   });
 
-  it('rejects a stale expectedVersion with VERSION_CONFLICT and leaves the aggregate untouched', () => {
+  it('rejects a stale expectedVersion with VERSION_CONFLICT and leaves the aggregate untouched', async () => {
     const { handler } = setup();
 
     const stale = withPayload({ ruleRevision: { id: RULE_REVISION_ID, expectedVersion: '9' } });
-    const failed = handler(stale);
+    const failed = await handler(stale);
     expect(failed.ok).toBe(false);
     if (!failed.ok) {
       expect(failed.error.code).toBe('VERSION_CONFLICT');
     }
 
-    const retried = expectSuccess(handler(buildRequest()));
+    const retried = expectSuccess(await handler(buildRequest()));
     expect(retried.result.ruleRevision.rowVersion).toBe('4');
     expect(retried.result.ruleControl.rowVersion).toBe('2');
   });
 
-  it('returns NOT_FOUND when the rule revision or its control row does not exist', () => {
+  it('returns NOT_FOUND when the rule revision or its control row does not exist', async () => {
     const { handler } = setup();
 
     const missingRevision = withPayload({
       ruleRevision: { id: '99999999-9999-4999-8999-999999999999', expectedVersion: '1' },
     });
-    const revisionResult = handler(missingRevision);
+    const revisionResult = await handler(missingRevision);
     expect(revisionResult.ok).toBe(false);
     if (!revisionResult.ok) {
       expect(revisionResult.error.code).toBe('NOT_FOUND');
@@ -175,7 +175,7 @@ describe('rule.retireFuture handler', () => {
     const missingControl = withPayload({
       ruleControl: { id: '88888888-8888-4888-8888-888888888888', expectedVersion: '1' },
     });
-    const controlResult = handler(missingControl);
+    const controlResult = await handler(missingControl);
     expect(controlResult.ok).toBe(false);
     if (!controlResult.ok) {
       expect(controlResult.error.code).toBe('NOT_FOUND');

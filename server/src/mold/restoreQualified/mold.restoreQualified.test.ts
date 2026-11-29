@@ -73,9 +73,9 @@ function expectErrorCode(
 }
 
 describe('mold.restoreQualified', () => {
-  it('正常路径：UNQUALIFIED 模具恢复为 QUALIFIED 并落库 + 写幂等记录', () => {
+  it('正常路径：UNQUALIFIED 模具恢复为 QUALIFIED 并落库 + 写幂等记录', async () => {
     const repo = seedRepo();
-    const value = expectOk(restoreQualified(makeRequest(), { repo, now }));
+    const value = expectOk(await restoreQualified(makeRequest(), { repo, now }));
 
     expect(value.schemaVersion).toBe(SCHEMA_VERSION);
     expect(value.baseResult).toEqual({
@@ -92,16 +92,16 @@ describe('mold.restoreQualified', () => {
       decidedAt: FIXED_NOW.toISOString(),
     });
 
-    const mold = repo.findMold('MOLD-001');
+    const mold = await repo.findMold('MOLD-001');
     expect(mold?.status).toBe('QUALIFIED');
     expect(mold?.version).toBe(4);
-    expect(repo.findIdempotency('idem-0001')?.fingerprint.length).toBe(64);
+    expect((await repo.findIdempotency('idem-0001'))?.fingerprint.length).toBe(64);
   });
 
-  it('正常路径：已合格的模具不重复升版，decisionCode 为 ALREADY_QUALIFIED', () => {
+  it('正常路径：已合格的模具不重复升版，decisionCode 为 ALREADY_QUALIFIED', async () => {
     const repo = seedRepo();
     const value = expectOk(
-      restoreQualified(makeRequest({ moldId: 'MOLD-ALREADY', idempotencyKey: 'idem-already' }), {
+      await restoreQualified(makeRequest({ moldId: 'MOLD-ALREADY', idempotencyKey: 'idem-already' }), {
         repo,
         now,
       }),
@@ -110,7 +110,7 @@ describe('mold.restoreQualified', () => {
     expect(value.baseResult.restored).toBe(false);
     expect(value.baseResult.previousStatus).toBe('QUALIFIED');
     expect(value.normalQualityResult.decisionCode).toBe('ALREADY_QUALIFIED');
-    expect(repo.findMold('MOLD-ALREADY')?.version).toBe(5);
+    expect((await repo.findMold('MOLD-ALREADY'))?.version).toBe(5);
   });
 
   const invalidCases: ReadonlyArray<{
@@ -139,40 +139,40 @@ describe('mold.restoreQualified', () => {
   ];
 
   for (const testCase of invalidCases) {
-    it(`参数非法：${testCase.name} -> ${testCase.code}`, () => {
+    it(`参数非法：${testCase.name} -> ${testCase.code}`, async () => {
       const repo = seedRepo();
-      expectErrorCode(restoreQualified(testCase.input, { repo, now }), testCase.code);
-      expect(repo.findMold('MOLD-001')?.status).toBe('UNQUALIFIED');
+      expectErrorCode(await restoreQualified(testCase.input, { repo, now }), testCase.code);
+      expect((await repo.findMold('MOLD-001'))?.status).toBe('UNQUALIFIED');
     });
   }
 
-  it('重复提交（幂等）：相同 idempotencyKey + 相同 payload 返回同一结果且不重复改库', () => {
+  it('重复提交（幂等）：相同 idempotencyKey + 相同 payload 返回同一结果且不重复改库', async () => {
     const repo = seedRepo();
     const request = makeRequest({ idempotencyKey: 'idem-repeat' });
 
-    const first = expectOk(restoreQualified(request, { repo, now }));
-    const second = expectOk(restoreQualified(request, { repo, now }));
+    const first = expectOk(await restoreQualified(request, { repo, now }));
+    const second = expectOk(await restoreQualified(request, { repo, now }));
 
     expect(second).toEqual(first);
-    expect(repo.findMold('MOLD-001')?.version).toBe(4);
+    expect((await repo.findMold('MOLD-001'))?.version).toBe(4);
   });
 
-  it('重复提交（幂等冲突）：同一 idempotencyKey 携带不同 payload -> IDEMPOTENCY_CONFLICT', () => {
+  it('重复提交（幂等冲突）：同一 idempotencyKey 携带不同 payload -> IDEMPOTENCY_CONFLICT', async () => {
     const repo = seedRepo();
-    expectOk(restoreQualified(makeRequest({ idempotencyKey: 'idem-conflict' }), { repo, now }));
+    expectOk(await restoreQualified(makeRequest({ idempotencyKey: 'idem-conflict' }), { repo, now }));
 
     const conflicting = makeRequest({
       idempotencyKey: 'idem-conflict',
       moldId: 'MOLD-ALREADY',
       admissionMoldId: 'MOLD-ALREADY',
     });
-    expectErrorCode(restoreQualified(conflicting, { repo, now }), 'IDEMPOTENCY_CONFLICT');
+    expectErrorCode(await restoreQualified(conflicting, { repo, now }), 'IDEMPOTENCY_CONFLICT');
   });
 
-  it('业务异常：模具不存在 -> MOLD_NOT_FOUND', () => {
+  it('业务异常：模具不存在 -> MOLD_NOT_FOUND', async () => {
     const repo = seedRepo();
     expectErrorCode(
-      restoreQualified(makeRequest({ moldId: 'MOLD-MISSING', idempotencyKey: 'idem-missing' }), {
+      await restoreQualified(makeRequest({ moldId: 'MOLD-MISSING', idempotencyKey: 'idem-missing' }), {
         repo,
         now,
       }),
@@ -180,27 +180,27 @@ describe('mold.restoreQualified', () => {
     );
   });
 
-  it('业务异常：模具已报废 -> MOLD_STATUS_CONFLICT', () => {
+  it('业务异常：模具已报废 -> MOLD_STATUS_CONFLICT', async () => {
     const repo = seedRepo();
     expectErrorCode(
-      restoreQualified(makeRequest({ moldId: 'MOLD-SCRAPPED', idempotencyKey: 'idem-scrap' }), {
+      await restoreQualified(makeRequest({ moldId: 'MOLD-SCRAPPED', idempotencyKey: 'idem-scrap' }), {
         repo,
         now,
       }),
       'MOLD_STATUS_CONFLICT',
     );
-    expect(repo.findMold('MOLD-SCRAPPED')?.status).toBe('SCRAPPED');
+    expect((await repo.findMold('MOLD-SCRAPPED'))?.status).toBe('SCRAPPED');
   });
 
-  it('业务异常：合格准入未通过 -> ADMISSION_REJECTED', () => {
+  it('业务异常：合格准入未通过 -> ADMISSION_REJECTED', async () => {
     const repo = seedRepo();
     expectErrorCode(
-      restoreQualified(makeRequest({ passed: false, idempotencyKey: 'idem-rejected' }), {
+      await restoreQualified(makeRequest({ passed: false, idempotencyKey: 'idem-rejected' }), {
         repo,
         now,
       }),
       'ADMISSION_REJECTED',
     );
-    expect(repo.findMold('MOLD-001')?.status).toBe('UNQUALIFIED');
+    expect((await repo.findMold('MOLD-001'))?.status).toBe('UNQUALIFIED');
   });
 });

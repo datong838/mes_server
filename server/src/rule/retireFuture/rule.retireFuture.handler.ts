@@ -115,9 +115,9 @@ export type CommitResult =
   | { readonly ok: false; readonly code: CommitFailureCode; readonly objectId: string };
 
 export interface RetireFutureRepo {
-  getIdempotency(key: string): StoredIdempotencyRecord | undefined;
-  saveIdempotency(key: string, record: StoredIdempotencyRecord): void;
-  commitRetire(input: { readonly ruleRevision: CasRef; readonly ruleControl: CasRef }): CommitResult;
+  getIdempotency(key: string): Promise<StoredIdempotencyRecord | undefined>;
+  saveIdempotency(key: string, record: StoredIdempotencyRecord): Promise<void>;
+  commitRetire(input: { readonly ruleRevision: CasRef; readonly ruleControl: CasRef }): Promise<CommitResult>;
 }
 
 export interface InMemoryRetireFutureSeed {
@@ -139,15 +139,15 @@ export class InMemoryRetireFutureRepo implements RetireFutureRepo {
     }
   }
 
-  getIdempotency(key: string): StoredIdempotencyRecord | undefined {
+  async getIdempotency(key: string): Promise<StoredIdempotencyRecord | undefined> {
     return this.idempotency.get(key);
   }
 
-  saveIdempotency(key: string, record: StoredIdempotencyRecord): void {
+  async saveIdempotency(key: string, record: StoredIdempotencyRecord): Promise<void> {
     this.idempotency.set(key, record);
   }
 
-  commitRetire(input: { readonly ruleRevision: CasRef; readonly ruleControl: CasRef }): CommitResult {
+  async commitRetire(input: { readonly ruleRevision: CasRef; readonly ruleControl: CasRef }): Promise<CommitResult> {
     const currentRevision = this.rules.get(input.ruleRevision.id);
     if (currentRevision === undefined) {
       return { ok: false, code: 'RULE_REVISION_NOT_FOUND', objectId: input.ruleRevision.id };
@@ -411,19 +411,19 @@ export interface RetireFutureDeps {
   readonly newId?: () => string;
 }
 
-export type RetireFutureHandler = (raw: unknown) => HandlerResult<RetireFutureResponse>;
+export type RetireFutureHandler = (raw: unknown) => Promise<HandlerResult<RetireFutureResponse>>;
 
 export function createRetireFutureHandler(deps: RetireFutureDeps): RetireFutureHandler {
   const now = deps.now ?? (() => new Date());
   const newId = deps.newId ?? (() => randomUUID());
 
-  return function retireFuture(raw: unknown): HandlerResult<RetireFutureResponse> {
+  return async function retireFuture(raw: unknown): Promise<HandlerResult<RetireFutureResponse>> {
     const parsed = parseRetireFutureRequest(raw);
     if (!parsed.ok) return parsed;
     const request = parsed.value;
 
     const fingerprint = canonicalStringify(request);
-    const replay = deps.repo.getIdempotency(request.idempotencyKey);
+    const replay = await deps.repo.getIdempotency(request.idempotencyKey);
     if (replay !== undefined) {
       if (replay.fingerprint !== fingerprint) {
         return {
@@ -445,7 +445,7 @@ export function createRetireFutureHandler(deps: RetireFutureDeps): RetireFutureH
       };
     }
 
-    const commit = deps.repo.commitRetire({
+    const commit = await deps.repo.commitRetire({
       ruleRevision: request.payload.ruleRevision,
       ruleControl: request.payload.ruleControl,
     });
@@ -491,7 +491,7 @@ export function createRetireFutureHandler(deps: RetireFutureDeps): RetireFutureH
       },
     };
 
-    deps.repo.saveIdempotency(request.idempotencyKey, { fingerprint, response });
+    await deps.repo.saveIdempotency(request.idempotencyKey, { fingerprint, response });
     return { ok: true, value: response };
   };
 }

@@ -103,13 +103,13 @@ export interface StoredReceipt {
 /* -------------------------------------------------------------------------- */
 
 export interface MoldCustodyRepo {
-  getEvent(eventId: string): CustodyEventRecord | undefined;
-  getEvidence(revisionId: string): EvidenceRevisionRecord | undefined;
-  findCorrectionForOriginalEvent(originalEventId: string): CustodyEventRecord | undefined;
-  currentStreamVersion(moldId: string): number;
-  appendEvent(event: CustodyEventRecord): void;
-  getReceipt(idempotencyKey: string): StoredReceipt | undefined;
-  saveReceipt(receipt: StoredReceipt): void;
+  getEvent(eventId: string): Promise<CustodyEventRecord | undefined>;
+  getEvidence(revisionId: string): Promise<EvidenceRevisionRecord | undefined>;
+  findCorrectionForOriginalEvent(originalEventId: string): Promise<CustodyEventRecord | undefined>;
+  currentStreamVersion(moldId: string): Promise<number>;
+  appendEvent(event: CustodyEventRecord): Promise<void>;
+  getReceipt(idempotencyKey: string): Promise<StoredReceipt | undefined>;
+  saveReceipt(receipt: StoredReceipt): Promise<void>;
 }
 
 export interface InMemoryMoldCustodyRepoSeed {
@@ -131,15 +131,15 @@ export class InMemoryMoldCustodyRepo implements MoldCustodyRepo {
     }
   }
 
-  getEvent(eventId: string): CustodyEventRecord | undefined {
+  async getEvent(eventId: string): Promise<CustodyEventRecord | undefined> {
     return this.events.get(eventId);
   }
 
-  getEvidence(revisionId: string): EvidenceRevisionRecord | undefined {
+  async getEvidence(revisionId: string): Promise<EvidenceRevisionRecord | undefined> {
     return this.evidence.get(revisionId);
   }
 
-  findCorrectionForOriginalEvent(originalEventId: string): CustodyEventRecord | undefined {
+  async findCorrectionForOriginalEvent(originalEventId: string): Promise<CustodyEventRecord | undefined> {
     for (const event of this.events.values()) {
       if (event.correctedFromEventId === originalEventId) {
         return event;
@@ -148,7 +148,7 @@ export class InMemoryMoldCustodyRepo implements MoldCustodyRepo {
     return undefined;
   }
 
-  currentStreamVersion(moldId: string): number {
+  async currentStreamVersion(moldId: string): Promise<number> {
     let version = 0;
     for (const event of this.events.values()) {
       if (event.moldId === moldId && event.revision > version) {
@@ -158,18 +158,18 @@ export class InMemoryMoldCustodyRepo implements MoldCustodyRepo {
     return version;
   }
 
-  appendEvent(event: CustodyEventRecord): void {
+  async appendEvent(event: CustodyEventRecord): Promise<void> {
     if (this.events.has(event.eventId)) {
       throw new Error(`duplicate custody event: ${event.eventId}`);
     }
     this.events.set(event.eventId, event);
   }
 
-  getReceipt(idempotencyKey: string): StoredReceipt | undefined {
+  async getReceipt(idempotencyKey: string): Promise<StoredReceipt | undefined> {
     return this.receipts.get(idempotencyKey);
   }
 
-  saveReceipt(receipt: StoredReceipt): void {
+  async saveReceipt(receipt: StoredReceipt): Promise<void> {
     this.receipts.set(receipt.idempotencyKey, receipt);
   }
 
@@ -485,7 +485,7 @@ export class CorrectCustodyRecordHandler {
   }
 
   /** 同步入口：返回流程化结果，业务错误通过 error.code 表达，不抛异常。 */
-  handle(raw: unknown): HandlerResult {
+  async handle(raw: unknown): Promise<HandlerResult> {
     const parsed = parseRequest(raw);
     if (!parsed.ok) {
       return { ok: false, error: parsed.error };
@@ -495,7 +495,7 @@ export class CorrectCustodyRecordHandler {
     const requestDigest = sha256Hex(canonicalJson(request.raw));
     const idempotencyKey = request.header.idempotencyKey ?? request.header.commandId;
 
-    const replay = this.repo.getReceipt(idempotencyKey);
+    const replay = await this.repo.getReceipt(idempotencyKey);
     if (replay !== undefined) {
       if (replay.requestDigest === requestDigest) {
         return { ok: true, response: cloneJson(replay.response) };
@@ -516,7 +516,13 @@ export class CorrectCustodyRecordHandler {
       request.payload.correctionEvidenceRevisionId,
     ];
 
-    const missingEvidence = evidenceIds.filter((id) => this.repo.getEvidence(id) === undefined);
+    // 端口异步化后 filter 的同步 predicate 不能 await，改为显式循环（仍逐项检查、保持原顺序）
+    const missingEvidence: string[] = [];
+    for (const id of evidenceIds) {
+      if ((await this.repo.getEvidence(id)) === undefined) {
+        missingEvidence.push(id);
+      }
+    }
     if (missingEvidence.length > 0) {
       return {
         ok: false,
@@ -528,9 +534,13 @@ export class CorrectCustodyRecordHandler {
       };
     }
 
-    const incompleteEvidence = evidenceIds.filter(
-      (id) => this.repo.getEvidence(id)?.status !== 'complete',
-    );
+    const incompleteEvidence: string[] = [];
+    for (const id of evidenceIds) {
+      const revision = await this.repo.getEvidence(id);
+      if (revision?.status !== 'complete') {
+        incompleteEvidence.push(id);
+      }
+    }
     if (incompleteEvidence.length > 0) {
       return {
         ok: false,
@@ -542,7 +552,7 @@ export class CorrectCustodyRecordHandler {
       };
     }
 
-    const original = this.repo.getEvent(request.payload.originalEventId);
+    const original = await this.repo.getEvent(request.payload.originalEventId);
     if (original === undefined) {
       return {
         ok: false,
@@ -565,7 +575,7 @@ export class CorrectCustodyRecordHandler {
       };
     }
 
-    const previousCorrection = this.repo.findCorrectionForOriginalEvent(original.eventId);
+    const previousCorrection = await this.repo.findCorrectionForOriginalEvent(original.eventId);
     if (previousCorrection !== undefined) {
       return {
         ok: false,
@@ -591,7 +601,7 @@ export class CorrectCustodyRecordHandler {
       };
     }
 
-    const currentStreamVersion = this.repo.currentStreamVersion(original.moldId);
+    const currentStreamVersion = await this.repo.currentStreamVersion(original.moldId);
     if (request.payload.expected.streamVersion !== currentStreamVersion) {
       return {
         ok: false,
@@ -652,8 +662,8 @@ export class CorrectCustodyRecordHandler {
       },
     };
 
-    this.repo.appendEvent(event);
-    this.repo.saveReceipt({ idempotencyKey, requestDigest, response });
+    await this.repo.appendEvent(event);
+    await this.repo.saveReceipt({ idempotencyKey, requestDigest, response });
 
     return { ok: true, response: cloneJson(response) };
   }

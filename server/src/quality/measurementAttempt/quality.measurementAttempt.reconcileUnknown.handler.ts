@@ -150,12 +150,12 @@ export class ReconcileStoreConflictError extends Error {
 }
 
 export interface ReconcileUnknownStore {
-  getAttemptControl(id: string): AttemptControlRecord | undefined;
-  getSamplePieceControl(id: string): SamplePieceControlRecord | undefined;
-  getApprovalBinding(id: string): ApprovalBindingRecord | undefined;
-  commit(plan: ReconcileCommitPlan): ReconcileCommitResult;
-  getIdempotencyRecord(key: string): IdempotencyRecord | undefined;
-  putIdempotencyRecord(key: string, record: IdempotencyRecord): void;
+  getAttemptControl(id: string): Promise<AttemptControlRecord | undefined>;
+  getSamplePieceControl(id: string): Promise<SamplePieceControlRecord | undefined>;
+  getApprovalBinding(id: string): Promise<ApprovalBindingRecord | undefined>;
+  commit(plan: ReconcileCommitPlan): Promise<ReconcileCommitResult>;
+  getIdempotencyRecord(key: string): Promise<IdempotencyRecord | undefined>;
+  putIdempotencyRecord(key: string, record: IdempotencyRecord): Promise<void>;
 }
 
 function incrementBigIntString(value: string): string {
@@ -180,31 +180,31 @@ export class InMemoryReconcileUnknownStore implements ReconcileUnknownStore {
     this.approvals.set(record.id, { ...record });
   }
 
-  getAttemptControl(id: string): AttemptControlRecord | undefined {
+  async getAttemptControl(id: string): Promise<AttemptControlRecord | undefined> {
     const found = this.attempts.get(id);
     return found ? { ...found } : undefined;
   }
 
-  getSamplePieceControl(id: string): SamplePieceControlRecord | undefined {
+  async getSamplePieceControl(id: string): Promise<SamplePieceControlRecord | undefined> {
     const found = this.pieces.get(id);
     return found ? { ...found } : undefined;
   }
 
-  getApprovalBinding(id: string): ApprovalBindingRecord | undefined {
+  async getApprovalBinding(id: string): Promise<ApprovalBindingRecord | undefined> {
     const found = this.approvals.get(id);
     return found ? { ...found } : undefined;
   }
 
-  getIdempotencyRecord(key: string): IdempotencyRecord | undefined {
+  async getIdempotencyRecord(key: string): Promise<IdempotencyRecord | undefined> {
     const found = this.idempotency.get(key);
     return found ? { ...found } : undefined;
   }
 
-  putIdempotencyRecord(key: string, record: IdempotencyRecord): void {
+  async putIdempotencyRecord(key: string, record: IdempotencyRecord): Promise<void> {
     this.idempotency.set(key, { ...record });
   }
 
-  commit(plan: ReconcileCommitPlan): ReconcileCommitResult {
+  async commit(plan: ReconcileCommitPlan): Promise<ReconcileCommitResult> {
     const attempt = this.attempts.get(plan.attemptControlId);
     if (!attempt) {
       throw new ReconcileStoreConflictError(
@@ -462,7 +462,7 @@ export interface ReconcileUnknownHandlerDeps {
   newId?: () => string;
 }
 
-export type ReconcileUnknownHandler = (input: unknown) => ReconcileUnknownOutcome;
+export type ReconcileUnknownHandler = (input: unknown) => Promise<ReconcileUnknownOutcome>;
 
 export function createReconcileUnknownHandler(
   deps: ReconcileUnknownHandlerDeps,
@@ -471,7 +471,7 @@ export function createReconcileUnknownHandler(
   const now = deps.now ?? (() => new Date());
   const newId = deps.newId ?? (() => randomUUID());
 
-  return (input: unknown): ReconcileUnknownOutcome => {
+  return async (input: unknown): Promise<ReconcileUnknownOutcome> => {
     // 1. input validation
     const parsed = parseRequest(input);
     if (!parsed.ok) {
@@ -481,7 +481,7 @@ export function createReconcileUnknownHandler(
     const fingerprint = canonicalize(request);
 
     // 2. idempotency
-    const previous = store.getIdempotencyRecord(request.idempotencyKey);
+    const previous = await store.getIdempotencyRecord(request.idempotencyKey);
     if (previous) {
       if (previous.fingerprint !== fingerprint) {
         return {
@@ -504,7 +504,7 @@ export function createReconcileUnknownHandler(
     }
 
     // 3. load + validate the measurement attempt control
-    const attempt = store.getAttemptControl(request.payload.attemptControl.id);
+    const attempt = await store.getAttemptControl(request.payload.attemptControl.id);
     if (!attempt) {
       return {
         ok: false,
@@ -547,7 +547,7 @@ export function createReconcileUnknownHandler(
     }
 
     // 4. load the sample piece control the attempt belongs to
-    const piece = store.getSamplePieceControl(attempt.samplePieceControlId);
+    const piece = await store.getSamplePieceControl(attempt.samplePieceControlId);
     if (!piece) {
       return {
         ok: false,
@@ -561,7 +561,7 @@ export function createReconcileUnknownHandler(
 
     // 5. load the reconciliation approval binding
     const approvalRef = request.payload.reconciliationApproval.approvalBinding;
-    const approval = store.getApprovalBinding(approvalRef.id);
+    const approval = await store.getApprovalBinding(approvalRef.id);
     if (!approval) {
       return {
         ok: false,
@@ -589,7 +589,7 @@ export function createReconcileUnknownHandler(
 
     let committed: ReconcileCommitResult;
     try {
-      committed = store.commit({
+      committed = await store.commit({
         receiptId,
         attemptControlId: attempt.id,
         expectedAttemptVersion: attempt.version,
@@ -662,7 +662,7 @@ export function createReconcileUnknownHandler(
       },
     };
 
-    store.putIdempotencyRecord(request.idempotencyKey, {
+    await store.putIdempotencyRecord(request.idempotencyKey, {
       idempotencyKey: request.idempotencyKey,
       fingerprint,
       response,

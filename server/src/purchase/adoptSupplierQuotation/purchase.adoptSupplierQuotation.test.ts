@@ -120,8 +120,8 @@ describe('purchase.adoptSupplierQuotation', () => {
     expect(response.result.commercialRevisionId).not.toBe(COMMERCIAL_REVISION_ID);
     expect(response.result.pricingQuantity).toBe('12.5');
     expect(repo.commitments).toHaveLength(1);
-    expect(repo.scopeState(QUOTE_SCOPE_ID)?.adoptedQuoteId).toBe(QUOTE_ID);
-    expect(repo.scopeState(QUOTE_SCOPE_ID)?.commercialRevisionId).toBe(
+    expect((await repo.scopeState(QUOTE_SCOPE_ID))?.adoptedQuoteId).toBe(QUOTE_ID);
+    expect((await repo.scopeState(QUOTE_SCOPE_ID))?.commercialRevisionId).toBe(
       response.result.commercialRevisionId,
     );
   });

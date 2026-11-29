@@ -1,20 +1,22 @@
 {
   "generated_by": "scripts/audit-sync-repos.ts",
-  "generated_at": "2026-11-29T07:17:59.995Z",
+  "generated_at": "2026-11-29T07:56:57.545Z",
   "scope": {
     "apis": 43,
     "missing": []
   },
   "summary": {
-    "apis_with_sync": 10,
-    "apis_clean": 33,
-    "sync_methods": 48,
-    "unawaited_calls": 50,
-    "tsc_blind_calls": 16,
-    "dangerous_cond_sites": 1,
-    "generic_dirty": 4,
-    "custom_dirty": 6
+    "apis_with_sync": 0,
+    "apis_clean": 43,
+    "sync_methods": 0,
+    "unawaited_calls": 0,
+    "tsc_blind_calls": 0,
+    "dangerous_cond_sites": 0,
+    "test_assertions_unawaited": 0,
+    "generic_dirty": 0,
+    "custom_dirty": 0
   },
+  "test_assertion_hits": [],
   "apis": [
     {
       "apiId": "delegation.grantLimited",
@@ -59,61 +61,10 @@
       "interfaces": [
         "LegalEntityDraftRepo"
       ],
-      "syncMethods": [
-        {
-          "iface": "LegalEntityDraftRepo",
-          "method": "findCommand",
-          "returns": "StoredCommandRecord|undefined",
-          "tscBlind": false,
-          "calls": 1,
-          "awaited": 0,
-          "unawaited": 1,
-          "dangerousLines": []
-        },
-        {
-          "iface": "LegalEntityDraftRepo",
-          "method": "saveCommand",
-          "returns": "void",
-          "tscBlind": true,
-          "calls": 1,
-          "awaited": 0,
-          "unawaited": 1,
-          "dangerousLines": []
-        },
-        {
-          "iface": "LegalEntityDraftRepo",
-          "method": "insertDraft",
-          "returns": "void",
-          "tscBlind": true,
-          "calls": 1,
-          "awaited": 0,
-          "unawaited": 1,
-          "dangerousLines": []
-        },
-        {
-          "iface": "LegalEntityDraftRepo",
-          "method": "findDraft",
-          "returns": "DraftRecord|undefined",
-          "tscBlind": false,
-          "calls": 0,
-          "awaited": 0,
-          "unawaited": 0,
-          "dangerousLines": []
-        },
-        {
-          "iface": "LegalEntityDraftRepo",
-          "method": "countDrafts",
-          "returns": "number",
-          "tscBlind": false,
-          "calls": 0,
-          "awaited": 0,
-          "unawaited": 0,
-          "dangerousLines": []
-        }
-      ],
-      "asyncMethods": 0,
-      "unawaitedTotal": 3,
-      "blindTotal": 2
+      "syncMethods": [],
+      "asyncMethods": 5,
+      "unawaitedTotal": 0,
+      "blindTotal": 0
     },
     {
       "apiId": "master.team.createDraft",
@@ -171,83 +122,10 @@
       "interfaces": [
         "MoldCustodyRepo"
       ],
-      "syncMethods": [
-        {
-          "iface": "MoldCustodyRepo",
-          "method": "getEvent",
-          "returns": "CustodyEventRecord|undefined",
-          "tscBlind": false,
-          "calls": 1,
-          "awaited": 0,
-          "unawaited": 1,
-          "dangerousLines": []
-        },
-        {
-          "iface": "MoldCustodyRepo",
-          "method": "getEvidence",
-          "returns": "EvidenceRevisionRecord|undefined",
-          "tscBlind": false,
-          "calls": 2,
-          "awaited": 0,
-          "unawaited": 2,
-          "dangerousLines": []
-        },
-        {
-          "iface": "MoldCustodyRepo",
-          "method": "findCorrectionForOriginalEvent",
-          "returns": "CustodyEventRecord|undefined",
-          "tscBlind": false,
-          "calls": 1,
-          "awaited": 0,
-          "unawaited": 1,
-          "dangerousLines": []
-        },
-        {
-          "iface": "MoldCustodyRepo",
-          "method": "currentStreamVersion",
-          "returns": "number",
-          "tscBlind": false,
-          "calls": 1,
-          "awaited": 0,
-          "unawaited": 1,
-          "dangerousLines": []
-        },
-        {
-          "iface": "MoldCustodyRepo",
-          "method": "appendEvent",
-          "returns": "void",
-          "tscBlind": true,
-          "calls": 1,
-          "awaited": 0,
-          "unawaited": 1,
-          "dangerousLines": []
-        },
-        {
-          "iface": "MoldCustodyRepo",
-          "method": "getReceipt",
-          "returns": "StoredReceipt|undefined",
-          "tscBlind": false,
-          "calls": 1,
-          "awaited": 0,
-          "unawaited": 1,
-          "dangerousLines": [
-            498
-          ]
-        },
-        {
-          "iface": "MoldCustodyRepo",
-          "method": "saveReceipt",
-          "returns": "void",
-          "tscBlind": true,
-          "calls": 1,
-          "awaited": 0,
-          "unawaited": 1,
-          "dangerousLines": []
-        }
-      ],
-      "asyncMethods": 0,
-      "unawaitedTotal": 8,
-      "blindTotal": 2
+      "syncMethods": [],
+      "asyncMethods": 7,
+      "unawaitedTotal": 0,
+      "blindTotal": 0
     },
     {
       "apiId": "mold.createMaintenanceRequest",
@@ -291,51 +169,10 @@
       "interfaces": [
         "MoldRestoreQualifiedRepo"
       ],
-      "syncMethods": [
-        {
-          "iface": "MoldRestoreQualifiedRepo",
-          "method": "findMold",
-          "returns": "MoldRecord|undefined",
-          "tscBlind": false,
-          "calls": 1,
-          "awaited": 0,
-          "unawaited": 1,
-          "dangerousLines": []
-        },
-        {
-          "iface": "MoldRestoreQualifiedRepo",
-          "method": "saveMold",
-          "returns": "void",
-          "tscBlind": true,
-          "calls": 1,
-          "awaited": 0,
-          "unawaited": 1,
-          "dangerousLines": []
-        },
-        {
-          "iface": "MoldRestoreQualifiedRepo",
-          "method": "findIdempotency",
-          "returns": "IdempotencyRecord|undefined",
-          "tscBlind": false,
-          "calls": 1,
-          "awaited": 0,
-          "unawaited": 1,
-          "dangerousLines": []
-        },
-        {
-          "iface": "MoldRestoreQualifiedRepo",
-          "method": "saveIdempotency",
-          "returns": "void",
-          "tscBlind": true,
-          "calls": 1,
-          "awaited": 0,
-          "unawaited": 1,
-          "dangerousLines": []
-        }
-      ],
-      "asyncMethods": 0,
-      "unawaitedTotal": 4,
-      "blindTotal": 2
+      "syncMethods": [],
+      "asyncMethods": 4,
+      "unawaitedTotal": 0,
+      "blindTotal": 0
     },
     {
       "apiId": "mold.retire",
@@ -381,19 +218,8 @@
         "AdoptionRepo",
         "InMemoryAdoptionRepo"
       ],
-      "syncMethods": [
-        {
-          "iface": "InMemoryAdoptionRepo",
-          "method": "scopeState",
-          "returns": "QuoteScopeState|undefined",
-          "tscBlind": false,
-          "calls": 0,
-          "awaited": 0,
-          "unawaited": 0,
-          "dangerousLines": []
-        }
-      ],
-      "asyncMethods": 3,
+      "syncMethods": [],
+      "asyncMethods": 4,
       "unawaitedTotal": 0,
       "blindTotal": 0
     },
@@ -438,71 +264,10 @@
       "interfaces": [
         "ReconcileUnknownStore"
       ],
-      "syncMethods": [
-        {
-          "iface": "ReconcileUnknownStore",
-          "method": "getAttemptControl",
-          "returns": "AttemptControlRecord|undefined",
-          "tscBlind": false,
-          "calls": 1,
-          "awaited": 0,
-          "unawaited": 1,
-          "dangerousLines": []
-        },
-        {
-          "iface": "ReconcileUnknownStore",
-          "method": "getSamplePieceControl",
-          "returns": "SamplePieceControlRecord|undefined",
-          "tscBlind": false,
-          "calls": 1,
-          "awaited": 0,
-          "unawaited": 1,
-          "dangerousLines": []
-        },
-        {
-          "iface": "ReconcileUnknownStore",
-          "method": "getApprovalBinding",
-          "returns": "ApprovalBindingRecord|undefined",
-          "tscBlind": false,
-          "calls": 1,
-          "awaited": 0,
-          "unawaited": 1,
-          "dangerousLines": []
-        },
-        {
-          "iface": "ReconcileUnknownStore",
-          "method": "commit",
-          "returns": "ReconcileCommitResult",
-          "tscBlind": false,
-          "calls": 1,
-          "awaited": 0,
-          "unawaited": 1,
-          "dangerousLines": []
-        },
-        {
-          "iface": "ReconcileUnknownStore",
-          "method": "getIdempotencyRecord",
-          "returns": "IdempotencyRecord|undefined",
-          "tscBlind": false,
-          "calls": 1,
-          "awaited": 0,
-          "unawaited": 1,
-          "dangerousLines": []
-        },
-        {
-          "iface": "ReconcileUnknownStore",
-          "method": "putIdempotencyRecord",
-          "returns": "void",
-          "tscBlind": true,
-          "calls": 1,
-          "awaited": 0,
-          "unawaited": 1,
-          "dangerousLines": []
-        }
-      ],
-      "asyncMethods": 0,
-      "unawaitedTotal": 6,
-      "blindTotal": 1
+      "syncMethods": [],
+      "asyncMethods": 6,
+      "unawaitedTotal": 0,
+      "blindTotal": 0
     },
     {
       "apiId": "quality.openInspection",
@@ -523,91 +288,10 @@
       "interfaces": [
         "QualityPublishRepo"
       ],
-      "syncMethods": [
-        {
-          "iface": "QualityPublishRepo",
-          "method": "getDraft",
-          "returns": "QualityPlanDraft|undefined",
-          "tscBlind": false,
-          "calls": 1,
-          "awaited": 0,
-          "unawaited": 1,
-          "dangerousLines": []
-        },
-        {
-          "iface": "QualityPublishRepo",
-          "method": "saveDraft",
-          "returns": "void",
-          "tscBlind": true,
-          "calls": 1,
-          "awaited": 0,
-          "unawaited": 1,
-          "dangerousLines": []
-        },
-        {
-          "iface": "QualityPublishRepo",
-          "method": "getValidationReport",
-          "returns": "ValidationReport|undefined",
-          "tscBlind": false,
-          "calls": 1,
-          "awaited": 0,
-          "unawaited": 1,
-          "dangerousLines": []
-        },
-        {
-          "iface": "QualityPublishRepo",
-          "method": "getScopePolicyRevision",
-          "returns": "ScopePolicyRevision|undefined",
-          "tscBlind": false,
-          "calls": 1,
-          "awaited": 0,
-          "unawaited": 1,
-          "dangerousLines": []
-        },
-        {
-          "iface": "QualityPublishRepo",
-          "method": "getDependencySnapshot",
-          "returns": "DependencySnapshot|undefined",
-          "tscBlind": false,
-          "calls": 1,
-          "awaited": 0,
-          "unawaited": 1,
-          "dangerousLines": []
-        },
-        {
-          "iface": "QualityPublishRepo",
-          "method": "getApproval",
-          "returns": "ApprovalDecision|undefined",
-          "tscBlind": false,
-          "calls": 1,
-          "awaited": 0,
-          "unawaited": 1,
-          "dangerousLines": []
-        },
-        {
-          "iface": "QualityPublishRepo",
-          "method": "getIdempotency",
-          "returns": "StoredCommandReceipt|undefined",
-          "tscBlind": false,
-          "calls": 1,
-          "awaited": 0,
-          "unawaited": 1,
-          "dangerousLines": []
-        },
-        {
-          "iface": "QualityPublishRepo",
-          "method": "saveIdempotency",
-          "returns": "void",
-          "tscBlind": true,
-          "calls": 1,
-          "awaited": 0,
-          "unawaited": 1,
-          "dangerousLines": []
-        }
-      ],
-      "asyncMethods": 0,
-      "unawaitedTotal": 8,
-      "blindTotal": 2
+      "syncMethods": [],
+      "asyncMethods": 8,
+      "unawaitedTotal": 0,
+      "blindTotal": 0
     },
     {
       "apiId": "quality.reverseExemptQuantity",
@@ -654,61 +338,10 @@
         "SamplingCollectionRepo",
         "IdempotencyStore"
       ],
-      "syncMethods": [
-        {
-          "iface": "SamplingCollectionRepo",
-          "method": "findCollection",
-          "returns": "CollectionControlRecord|undefined",
-          "tscBlind": false,
-          "calls": 1,
-          "awaited": 0,
-          "unawaited": 1,
-          "dangerousLines": []
-        },
-        {
-          "iface": "SamplingCollectionRepo",
-          "method": "applyAmendment",
-          "returns": "CollectionControlRecord",
-          "tscBlind": false,
-          "calls": 1,
-          "awaited": 0,
-          "unawaited": 1,
-          "dangerousLines": []
-        },
-        {
-          "iface": "SamplingCollectionRepo",
-          "method": "listAmendments",
-          "returns": "CollectionAmendmentRecord[]",
-          "tscBlind": false,
-          "calls": 0,
-          "awaited": 0,
-          "unawaited": 0,
-          "dangerousLines": []
-        },
-        {
-          "iface": "IdempotencyStore",
-          "method": "get",
-          "returns": "IdempotencyRecord|undefined",
-          "tscBlind": false,
-          "calls": 6,
-          "awaited": 0,
-          "unawaited": 6,
-          "dangerousLines": []
-        },
-        {
-          "iface": "IdempotencyStore",
-          "method": "put",
-          "returns": "void",
-          "tscBlind": true,
-          "calls": 1,
-          "awaited": 0,
-          "unawaited": 1,
-          "dangerousLines": []
-        }
-      ],
-      "asyncMethods": 0,
-      "unawaitedTotal": 9,
-      "blindTotal": 1
+      "syncMethods": [],
+      "asyncMethods": 5,
+      "unawaitedTotal": 0,
+      "blindTotal": 0
     },
     {
       "apiId": "rule.countVariance.createDraft",
@@ -789,41 +422,10 @@
       "interfaces": [
         "RetireFutureRepo"
       ],
-      "syncMethods": [
-        {
-          "iface": "RetireFutureRepo",
-          "method": "getIdempotency",
-          "returns": "StoredIdempotencyRecord|undefined",
-          "tscBlind": false,
-          "calls": 1,
-          "awaited": 0,
-          "unawaited": 1,
-          "dangerousLines": []
-        },
-        {
-          "iface": "RetireFutureRepo",
-          "method": "saveIdempotency",
-          "returns": "void",
-          "tscBlind": true,
-          "calls": 1,
-          "awaited": 0,
-          "unawaited": 1,
-          "dangerousLines": []
-        },
-        {
-          "iface": "RetireFutureRepo",
-          "method": "commitRetire",
-          "returns": "CommitResult",
-          "tscBlind": false,
-          "calls": 1,
-          "awaited": 0,
-          "unawaited": 1,
-          "dangerousLines": []
-        }
-      ],
-      "asyncMethods": 0,
-      "unawaitedTotal": 3,
-      "blindTotal": 1
+      "syncMethods": [],
+      "asyncMethods": 3,
+      "unawaitedTotal": 0,
+      "blindTotal": 0
     },
     {
       "apiId": "rule.sampling_sharing.createDraft",
@@ -832,51 +434,10 @@
       "interfaces": [
         "DraftCommandRepo"
       ],
-      "syncMethods": [
-        {
-          "iface": "DraftCommandRepo",
-          "method": "findReceipt",
-          "returns": "StoredReceipt|undefined",
-          "tscBlind": false,
-          "calls": 1,
-          "awaited": 0,
-          "unawaited": 1,
-          "dangerousLines": []
-        },
-        {
-          "iface": "DraftCommandRepo",
-          "method": "saveReceipt",
-          "returns": "void",
-          "tscBlind": true,
-          "calls": 1,
-          "awaited": 0,
-          "unawaited": 1,
-          "dangerousLines": []
-        },
-        {
-          "iface": "DraftCommandRepo",
-          "method": "getCurrentRuleVersion",
-          "returns": "string|undefined",
-          "tscBlind": false,
-          "calls": 1,
-          "awaited": 0,
-          "unawaited": 1,
-          "dangerousLines": []
-        },
-        {
-          "iface": "DraftCommandRepo",
-          "method": "setRuleVersion",
-          "returns": "void",
-          "tscBlind": true,
-          "calls": 1,
-          "awaited": 0,
-          "unawaited": 1,
-          "dangerousLines": []
-        }
-      ],
-      "asyncMethods": 0,
-      "unawaitedTotal": 4,
-      "blindTotal": 2
+      "syncMethods": [],
+      "asyncMethods": 4,
+      "unawaitedTotal": 0,
+      "blindTotal": 0
     },
     {
       "apiId": "rule.scenarioSuite.createDraft",
@@ -898,61 +459,10 @@
       "interfaces": [
         "DraftStore"
       ],
-      "syncMethods": [
-        {
-          "iface": "DraftStore",
-          "method": "findCommand",
-          "returns": "DraftCommandRecord|undefined",
-          "tscBlind": false,
-          "calls": 1,
-          "awaited": 0,
-          "unawaited": 1,
-          "dangerousLines": []
-        },
-        {
-          "iface": "DraftStore",
-          "method": "saveCommand",
-          "returns": "void",
-          "tscBlind": true,
-          "calls": 1,
-          "awaited": 0,
-          "unawaited": 1,
-          "dangerousLines": []
-        },
-        {
-          "iface": "DraftStore",
-          "method": "getControl",
-          "returns": "ControlRecord|undefined",
-          "tscBlind": false,
-          "calls": 1,
-          "awaited": 0,
-          "unawaited": 1,
-          "dangerousLines": []
-        },
-        {
-          "iface": "DraftStore",
-          "method": "saveControl",
-          "returns": "void",
-          "tscBlind": true,
-          "calls": 1,
-          "awaited": 0,
-          "unawaited": 1,
-          "dangerousLines": []
-        },
-        {
-          "iface": "DraftStore",
-          "method": "saveRuleRevision",
-          "returns": "void",
-          "tscBlind": true,
-          "calls": 1,
-          "awaited": 0,
-          "unawaited": 1,
-          "dangerousLines": []
-        }
-      ],
-      "asyncMethods": 0,
-      "unawaitedTotal": 5,
-      "blindTotal": 3
+      "syncMethods": [],
+      "asyncMethods": 5,
+      "unawaitedTotal": 0,
+      "blindTotal": 0
     },
     {
       "apiId": "rule.simulateDraft",

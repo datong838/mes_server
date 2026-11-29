@@ -118,14 +118,14 @@ export interface StoredCommandReceipt {
 }
 
 export interface QualityPublishRepo {
-  getDraft(id: string): QualityPlanDraft | undefined;
-  saveDraft(draft: QualityPlanDraft): void;
-  getValidationReport(id: string): ValidationReport | undefined;
-  getScopePolicyRevision(id: string): ScopePolicyRevision | undefined;
-  getDependencySnapshot(id: string): DependencySnapshot | undefined;
-  getApproval(id: string): ApprovalDecision | undefined;
-  getIdempotency(key: string): StoredCommandReceipt | undefined;
-  saveIdempotency(key: string, record: StoredCommandReceipt): void;
+  getDraft(id: string): Promise<QualityPlanDraft | undefined>;
+  saveDraft(draft: QualityPlanDraft): Promise<void>;
+  getValidationReport(id: string): Promise<ValidationReport | undefined>;
+  getScopePolicyRevision(id: string): Promise<ScopePolicyRevision | undefined>;
+  getDependencySnapshot(id: string): Promise<DependencySnapshot | undefined>;
+  getApproval(id: string): Promise<ApprovalDecision | undefined>;
+  getIdempotency(key: string): Promise<StoredCommandReceipt | undefined>;
+  saveIdempotency(key: string, record: StoredCommandReceipt): Promise<void>;
 }
 
 export class InMemoryQualityPublishRepo implements QualityPublishRepo {
@@ -156,35 +156,35 @@ export class InMemoryQualityPublishRepo implements QualityPublishRepo {
     this.approvals.set(approval.id, approval);
   }
 
-  getDraft(id: string): QualityPlanDraft | undefined {
+  async getDraft(id: string): Promise<QualityPlanDraft | undefined> {
     return this.drafts.get(id);
   }
 
-  saveDraft(draft: QualityPlanDraft): void {
+  async saveDraft(draft: QualityPlanDraft): Promise<void> {
     this.drafts.set(draft.id, draft);
   }
 
-  getValidationReport(id: string): ValidationReport | undefined {
+  async getValidationReport(id: string): Promise<ValidationReport | undefined> {
     return this.validationReports.get(id);
   }
 
-  getScopePolicyRevision(id: string): ScopePolicyRevision | undefined {
+  async getScopePolicyRevision(id: string): Promise<ScopePolicyRevision | undefined> {
     return this.scopePolicies.get(id);
   }
 
-  getDependencySnapshot(id: string): DependencySnapshot | undefined {
+  async getDependencySnapshot(id: string): Promise<DependencySnapshot | undefined> {
     return this.dependencySnapshots.get(id);
   }
 
-  getApproval(id: string): ApprovalDecision | undefined {
+  async getApproval(id: string): Promise<ApprovalDecision | undefined> {
     return this.approvals.get(id);
   }
 
-  getIdempotency(key: string): StoredCommandReceipt | undefined {
+  async getIdempotency(key: string): Promise<StoredCommandReceipt | undefined> {
     return this.receipts.get(key);
   }
 
-  saveIdempotency(key: string, record: StoredCommandReceipt): void {
+  async saveIdempotency(key: string, record: StoredCommandReceipt): Promise<void> {
     this.receipts.set(key, record);
   }
 }
@@ -389,10 +389,10 @@ function deterministicUuid(seed: string): string {
   ].join('-');
 }
 
-export function handlePublishDraftPlan(
+export async function handlePublishDraftPlan(
   raw: unknown,
   deps: PublishDraftPlanDeps,
-): CommandResult<PublishDraftPlanResponse> {
+): Promise<CommandResult<PublishDraftPlanResponse>> {
   let request: PublishDraftPlanRequest;
   try {
     request = parseRequest(raw);
@@ -418,7 +418,7 @@ export function handlePublishDraftPlan(
     return errorResult('EFFECTIVE_AT_INVALID', 'effectiveAt must not precede businessDate', 400);
   }
 
-  const existing = deps.repo.getIdempotency(request.idempotencyKey);
+  const existing = await deps.repo.getIdempotency(request.idempotencyKey);
   if (existing !== undefined) {
     if (existing.fingerprint !== fingerprintOf(request)) {
       return errorResult(
@@ -436,7 +436,7 @@ export function handlePublishDraftPlan(
     };
   }
 
-  const draft = deps.repo.getDraft(request.payload.draft.id);
+  const draft = await deps.repo.getDraft(request.payload.draft.id);
   if (draft === undefined) {
     return errorResult('DRAFT_NOT_FOUND', `draft ${request.payload.draft.id} was not found`, 404);
   }
@@ -453,7 +453,7 @@ export function handlePublishDraftPlan(
     );
   }
 
-  const approval = deps.repo.getApproval(request.approvalRef);
+  const approval = await deps.repo.getApproval(request.approvalRef);
   if (approval === undefined || !approval.approved || approval.draftId !== draft.id) {
     return errorResult(
       'APPROVAL_NOT_VERIFIED',
@@ -462,7 +462,7 @@ export function handlePublishDraftPlan(
     );
   }
 
-  const dependencySnapshot = deps.repo.getDependencySnapshot(request.payload.dependencySnapshotId);
+  const dependencySnapshot = await deps.repo.getDependencySnapshot(request.payload.dependencySnapshotId);
   if (dependencySnapshot === undefined || dependencySnapshot.draftId !== draft.id) {
     return errorResult(
       'DEPENDENCY_SNAPSHOT_NOT_FOUND',
@@ -475,7 +475,7 @@ export function handlePublishDraftPlan(
     return errorResult('CONTENT_DIGEST_MISMATCH', 'contentDigest does not match the stored draft', 409);
   }
 
-  const validationReport = deps.repo.getValidationReport(request.payload.validationReportId);
+  const validationReport = await deps.repo.getValidationReport(request.payload.validationReportId);
   if (validationReport === undefined || validationReport.draftId !== draft.id) {
     return errorResult(
       'VALIDATION_REPORT_NOT_FOUND',
@@ -496,7 +496,7 @@ export function handlePublishDraftPlan(
     return errorResult('VALIDATION_FAILED', 'validation report is not in passed state', 422);
   }
 
-  const scopePolicy = deps.repo.getScopePolicyRevision(request.payload.scopePolicyRevisionId);
+  const scopePolicy = await deps.repo.getScopePolicyRevision(request.payload.scopePolicyRevisionId);
   if (scopePolicy === undefined || !scopePolicy.active || scopePolicy.id !== draft.scopePolicyRevisionId) {
     return errorResult('SCOPE_POLICY_NOT_FOUND', 'scope policy revision is not active for this draft', 409);
   }
@@ -528,8 +528,8 @@ export function handlePublishDraftPlan(
     },
   };
 
-  deps.repo.saveDraft({ ...draft, version: nextVersion, status: 'published' });
-  deps.repo.saveIdempotency(request.idempotencyKey, {
+  await deps.repo.saveDraft({ ...draft, version: nextVersion, status: 'published' });
+  await deps.repo.saveIdempotency(request.idempotencyKey, {
     fingerprint: fingerprintOf(request),
     response,
   });

@@ -76,10 +76,10 @@ function unwrapError<T>(result: CommandResult<T>): CommandError {
 }
 
 describe('quality.publishDraftPlan', () => {
-  it('publishes an approved draft and returns a completed receipt', () => {
+  it('publishes an approved draft and returns a completed receipt', async () => {
     const { repo, deps } = setup();
 
-    const value = unwrap(handlePublishDraftPlan(makeRequest(), deps));
+    const value = unwrap(await handlePublishDraftPlan(makeRequest(), deps));
 
     expect(value.status).toBe('completed');
     expect(value.receipt.commandCode).toBe('quality.publishDraftPlan');
@@ -89,12 +89,12 @@ describe('quality.publishDraftPlan', () => {
     expect(value.receipt.affectedObjects).toHaveLength(2);
     expect(value.result.sourceDraftId).toBe(DRAFT_ID);
 
-    const draft = repo.getDraft(DRAFT_ID);
+    const draft = await repo.getDraft(DRAFT_ID);
     expect(draft?.version).toBe(4);
     expect(draft?.status).toBe('published');
   });
 
-  it('rejects malformed requests with a stable error code', () => {
+  it('rejects malformed requests with a stable error code', async () => {
     const { deps } = setup();
     const base = makeRequest();
     const invalidRequest: unknown = {
@@ -106,26 +106,26 @@ describe('quality.publishDraftPlan', () => {
       payload: base.payload,
     };
 
-    const error = unwrapError(handlePublishDraftPlan(invalidRequest, deps));
+    const error = unwrapError(await handlePublishDraftPlan(invalidRequest, deps));
 
     expect(error.code).toBe('INVALID_REQUEST');
     expect(error.httpStatus).toBe(400);
   });
 
-  it('replays the original receipt for a repeated idempotency key', () => {
+  it('replays the original receipt for a repeated idempotency key', async () => {
     const { repo, deps } = setup();
     const request = makeRequest();
 
-    const first = unwrap(handlePublishDraftPlan(request, deps));
-    const second = unwrap(handlePublishDraftPlan(request, deps));
+    const first = unwrap(await handlePublishDraftPlan(request, deps));
+    const second = unwrap(await handlePublishDraftPlan(request, deps));
 
     expect(second.receipt.receiptId).toBe(first.receipt.receiptId);
     expect(second.receipt.replayed).toBe(true);
     expect(second.result.qualityPlanRevisionId).toBe(first.result.qualityPlanRevisionId);
-    expect(repo.getDraft(DRAFT_ID)?.version).toBe(4);
+    expect((await repo.getDraft(DRAFT_ID))?.version).toBe(4);
   });
 
-  it('rejects reuse of an idempotency key with a different payload', () => {
+  it('rejects reuse of an idempotency key with a different payload', async () => {
     const { deps } = setup();
     const firstRequest = makeRequest();
     const conflictingRequest: PublishDraftPlanRequest = {
@@ -133,14 +133,14 @@ describe('quality.publishDraftPlan', () => {
       reason: 'a different reason for the same idempotency key',
     };
 
-    unwrap(handlePublishDraftPlan(firstRequest, deps));
-    const error = unwrapError(handlePublishDraftPlan(conflictingRequest, deps));
+    unwrap(await handlePublishDraftPlan(firstRequest, deps));
+    const error = unwrapError(await handlePublishDraftPlan(conflictingRequest, deps));
 
     expect(error.code).toBe('IDEMPOTENCY_CONFLICT');
     expect(error.httpStatus).toBe(409);
   });
 
-  it('rejects stale expectedVersion with a version conflict', () => {
+  it('rejects stale expectedVersion with a version conflict', async () => {
     const { deps } = setup();
     const request = makeRequest();
     const staleRequest: PublishDraftPlanRequest = {
@@ -151,7 +151,7 @@ describe('quality.publishDraftPlan', () => {
       },
     };
 
-    const error = unwrapError(handlePublishDraftPlan(staleRequest, deps));
+    const error = unwrapError(await handlePublishDraftPlan(staleRequest, deps));
 
     expect(error.code).toBe('VERSION_CONFLICT');
     expect(error.httpStatus).toBe(409);

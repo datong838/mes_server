@@ -128,11 +128,11 @@ function expectErr(result: HandlerResult, code: MoldErrorCode): HandlerError {
 /* -------------------------------------------------------------------------- */
 
 describe('mold.correctCustodyRecord - happy path', () => {
-  it('commits a custody_corrected event and returns a contract-shaped receipt', () => {
+  it('commits a custody_corrected event and returns a contract-shaped receipt', async () => {
     const repo = buildRepo();
     const handler = buildHandler(repo);
 
-    const response = expectOk(handler.handle(buildRequest()));
+    const response = expectOk(await handler.handle(buildRequest()));
 
     expect(response.wireVersion).toBe(WIRE_VERSION);
     expect(response.commandCode).toBe(COMMAND_CODE);
@@ -160,29 +160,29 @@ describe('mold.correctCustodyRecord - happy path', () => {
     });
     expect(response.result.eventId).toMatch(UUID_PATTERN);
 
-    expect(repo.currentStreamVersion(MOLD_ID)).toBe(ORIGINAL_STREAM_VERSION + 1);
+    expect(await repo.currentStreamVersion(MOLD_ID)).toBe(ORIGINAL_STREAM_VERSION + 1);
     const appended = repo.listEvents().filter((event) => event.kind === 'custody_corrected');
     expect(appended).toHaveLength(1);
     expect(appended[0]?.correctedFromEventId).toBe(ORIGINAL_EVENT_ID);
     expect(appended[0]?.position).toEqual({ siteId: 'SITE-A', locationCode: 'B-02-02' });
   });
 
-  it('rejects a stale expected stream version', () => {
+  it('rejects a stale expected stream version', async () => {
     const repo = buildRepo();
     const handler = buildHandler(repo);
     const request = buildRequest();
     (request.payload['expected'] as Record<string, unknown>)['streamVersion'] = 99;
 
-    const error = expectErr(handler.handle(request), 'STALE_EXPECTED_REVISION');
+    const error = expectErr(await handler.handle(request), 'STALE_EXPECTED_REVISION');
     expect(error.details).toMatchObject({ expectedStreamVersion: 99, currentStreamVersion: 3 });
-    expect(repo.currentStreamVersion(MOLD_ID)).toBe(ORIGINAL_STREAM_VERSION);
+    expect(await repo.currentStreamVersion(MOLD_ID)).toBe(ORIGINAL_STREAM_VERSION);
   });
 
-  it('rejects a missing original custody event', () => {
+  it('rejects a missing original custody event', async () => {
     const repo = buildRepo({ withEvent: false });
     const handler = buildHandler(repo);
 
-    expectErr(handler.handle(buildRequest()), 'ORIGINAL_EVENT_NOT_FOUND');
+    expectErr(await handler.handle(buildRequest()), 'ORIGINAL_EVENT_NOT_FOUND');
   });
 });
 
@@ -191,52 +191,52 @@ describe('mold.correctCustodyRecord - happy path', () => {
 /* -------------------------------------------------------------------------- */
 
 describe('mold.correctCustodyRecord - invalid input', () => {
-  it('rejects a non-object request body', () => {
+  it('rejects a non-object request body', async () => {
     const handler = buildHandler(buildRepo());
 
-    expectErr(handler.handle('not-an-object'), 'INVALID_REQUEST');
-    expectErr(handler.handle(null), 'INVALID_REQUEST');
+    expectErr(await handler.handle('not-an-object'), 'INVALID_REQUEST');
+    expectErr(await handler.handle(null), 'INVALID_REQUEST');
   });
 
-  it('rejects a malformed original event id', () => {
+  it('rejects a malformed original event id', async () => {
     const handler = buildHandler(buildRepo());
     const request = buildRequest();
     request.payload['originalEventId'] = 'not-a-uuid';
 
-    const error = expectErr(handler.handle(request), 'INVALID_REQUEST');
+    const error = expectErr(await handler.handle(request), 'INVALID_REQUEST');
     expect(error.message).toContain('originalEventId');
   });
 
-  it('rejects a payload missing a required evidence revision', () => {
+  it('rejects a payload missing a required evidence revision', async () => {
     const handler = buildHandler(buildRepo());
     const request = buildRequest();
     delete request.payload['correctionEvidenceRevisionId'];
 
-    const error = expectErr(handler.handle(request), 'INVALID_REQUEST');
+    const error = expectErr(await handler.handle(request), 'INVALID_REQUEST');
     expect(error.message).toContain('correctionEvidenceRevisionId');
   });
 
-  it('rejects unknown payload properties (additionalProperties: false)', () => {
+  it('rejects unknown payload properties (additionalProperties: false)', async () => {
     const handler = buildHandler(buildRepo());
     const request = buildRequest();
     request.payload['unexpected'] = true;
 
-    expectErr(handler.handle(request), 'INVALID_REQUEST');
+    expectErr(await handler.handle(request), 'INVALID_REQUEST');
   });
 
-  it('rejects an unsupported wire version and command code', () => {
+  it('rejects an unsupported wire version and command code', async () => {
     const handler = buildHandler(buildRepo());
 
     const wrongWire = buildRequest();
     wrongWire.wireVersion = 'u22-mold-custody.design.0';
-    expectErr(handler.handle(wrongWire), 'UNSUPPORTED_WIRE_VERSION');
+    expectErr(await handler.handle(wrongWire), 'UNSUPPORTED_WIRE_VERSION');
 
     const wrongCommand = buildRequest();
     wrongCommand.commandCode = 'mold.releaseCustody';
-    expectErr(handler.handle(wrongCommand), 'UNSUPPORTED_COMMAND_CODE');
+    expectErr(await handler.handle(wrongCommand), 'UNSUPPORTED_COMMAND_CODE');
   });
 
-  it('rejects missing or incomplete evidence revisions', () => {
+  it('rejects missing or incomplete evidence revisions', async () => {
     const missingRepo = new InMemoryMoldCustodyRepo({
       events: [buildOriginalEvent()],
       evidence: [
@@ -245,7 +245,7 @@ describe('mold.correctCustodyRecord - invalid input', () => {
       ],
     });
     const missingError = expectErr(
-      buildHandler(missingRepo).handle(buildRequest()),
+      await buildHandler(missingRepo).handle(buildRequest()),
       'EVIDENCE_NOT_FOUND',
     );
     expect(missingError.details).toMatchObject({
@@ -253,7 +253,7 @@ describe('mold.correctCustodyRecord - invalid input', () => {
     });
 
     const incompleteRepo = buildRepo({ evidenceStatus: 'incomplete' });
-    expectErr(buildHandler(incompleteRepo).handle(buildRequest()), 'EVIDENCE_INCOMPLETE');
+    expectErr(await buildHandler(incompleteRepo).handle(buildRequest()), 'EVIDENCE_INCOMPLETE');
   });
 });
 
@@ -262,42 +262,42 @@ describe('mold.correctCustodyRecord - invalid input', () => {
 /* -------------------------------------------------------------------------- */
 
 describe('mold.correctCustodyRecord - idempotency', () => {
-  it('replays the identical receipt for a duplicate submission', () => {
+  it('replays the identical receipt for a duplicate submission', async () => {
     const repo = buildRepo();
     const handler = buildHandler(repo);
 
-    const first = expectOk(handler.handle(buildRequest()));
-    const second = expectOk(handler.handle(buildRequest()));
+    const first = expectOk(await handler.handle(buildRequest()));
+    const second = expectOk(await handler.handle(buildRequest()));
 
     expect(second).toEqual(first);
-    expect(repo.currentStreamVersion(MOLD_ID)).toBe(ORIGINAL_STREAM_VERSION + 1);
+    expect(await repo.currentStreamVersion(MOLD_ID)).toBe(ORIGINAL_STREAM_VERSION + 1);
     expect(repo.listEvents().filter((event) => event.kind === 'custody_corrected')).toHaveLength(1);
   });
 
-  it('rejects reuse of an idempotency key with a different payload', () => {
+  it('rejects reuse of an idempotency key with a different payload', async () => {
     const repo = buildRepo();
     const handler = buildHandler(repo);
 
-    expectOk(handler.handle(buildRequest()));
+    expectOk(await handler.handle(buildRequest()));
 
     const conflicting = buildRequest();
     conflicting.payload['correctedPosition'] = { siteId: 'SITE-A', locationCode: 'C-03-03' };
-    const error = expectErr(handler.handle(conflicting), 'IDEMPOTENCY_CONFLICT');
+    const error = expectErr(await handler.handle(conflicting), 'IDEMPOTENCY_CONFLICT');
     expect(error.details).toMatchObject({ idempotencyKey: IDEMPOTENCY_KEY });
-    expect(repo.currentStreamVersion(MOLD_ID)).toBe(ORIGINAL_STREAM_VERSION + 1);
+    expect(await repo.currentStreamVersion(MOLD_ID)).toBe(ORIGINAL_STREAM_VERSION + 1);
   });
 
-  it('rejects a second, distinct command correcting the same original event', () => {
+  it('rejects a second, distinct command correcting the same original event', async () => {
     const repo = buildRepo();
     const handler = buildHandler(repo);
 
-    const first = expectOk(handler.handle(buildRequest()));
+    const first = expectOk(await handler.handle(buildRequest()));
 
     const retry = buildRequest();
     retry.header['commandId'] = '88888888-8888-4888-8888-888888888888';
     retry.header['idempotencyKey'] = 'idem-mold-correct-2';
 
-    const error = expectErr(handler.handle(retry), 'ALREADY_CORRECTED');
+    const error = expectErr(await handler.handle(retry), 'ALREADY_CORRECTED');
     expect(error.details).toMatchObject({ existingCorrectionEventId: first.result.eventId });
     expect(repo.listEvents().filter((event) => event.kind === 'custody_corrected')).toHaveLength(1);
   });

@@ -137,8 +137,8 @@ describe('quality.samplingCollection.appendAmendment', () => {
     expect(controlObject?.objectId).toBe(COLLECTION_ID);
     expect(controlObject?.revisionRef.committedVersion).toBe('8');
 
-    expect(repo.findCollection(COLLECTION_ID)?.version).toBe('8');
-    expect(repo.listAmendments(COLLECTION_ID)).toHaveLength(1);
+    expect((await repo.findCollection(COLLECTION_ID))?.version).toBe('8');
+    expect(await repo.listAmendments(COLLECTION_ID)).toHaveLength(1);
   });
 
   it('正常路径：支持 collector_evidence_correction 修订类型', async () => {
@@ -215,8 +215,8 @@ describe('quality.samplingCollection.appendAmendment', () => {
     expect(second.receipt.replayed).toBe(true);
     expect(second.receipt.receiptId).toBe(first.receipt.receiptId);
     expect(second.result).toEqual(first.result);
-    expect(repo.findCollection(COLLECTION_ID)?.version).toBe('8');
-    expect(repo.listAmendments(COLLECTION_ID)).toHaveLength(1);
+    expect((await repo.findCollection(COLLECTION_ID))?.version).toBe('8');
+    expect(await repo.listAmendments(COLLECTION_ID)).toHaveLength(1);
   });
 
   it('幂等键复用但载荷不同：抛 IDEMPOTENCY_KEY_REUSED', async () => {
@@ -238,8 +238,8 @@ describe('quality.samplingCollection.appendAmendment', () => {
       handler.execute(withCollectionControl({ id: COLLECTION_ID, expectedVersion: '6' })),
     ).rejects.toMatchObject({ code: 'VERSION_CONFLICT' });
 
-    expect(repo.findCollection(COLLECTION_ID)?.version).toBe('7');
-    expect(repo.listAmendments(COLLECTION_ID)).toHaveLength(0);
+    expect((await repo.findCollection(COLLECTION_ID))?.version).toBe('7');
+    expect(await repo.listAmendments(COLLECTION_ID)).toHaveLength(0);
   });
 
   it('集合不存在或修订链不匹配：抛 COLLECTION_NOT_FOUND / AMENDMENT_CHAIN_CONFLICT', async () => {
@@ -280,8 +280,8 @@ describe('quality.samplingCollection.appendAmendment', () => {
       (item) => item.objectType === 'quality_sampling_collection_control',
     );
     expect(controlObject?.revisionRef.committedVersion).toBe('9');
-    expect(repo.findCollection(COLLECTION_ID)?.currentRevisionNo).toBe(2);
-    expect(repo.findCollection(COLLECTION_ID)?.currentAmendmentId).toBe(
+    expect((await repo.findCollection(COLLECTION_ID))?.currentRevisionNo).toBe(2);
+    expect((await repo.findCollection(COLLECTION_ID))?.currentAmendmentId).toBe(
       response.result.amendmentId,
     );
   });
