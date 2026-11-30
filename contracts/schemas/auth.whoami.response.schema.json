@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tnet.mes/contracts/schemas/auth.whoami.response.schema.json",
+  "title": "auth.whoami.response",
+  "description": "Current authenticated principal identity.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["userId", "username", "roles", "tenantId"],
+  "properties": {
+    "userId": { "type": "string", "minLength": 1 },
+    "username": { "type": "string", "minLength": 1 },
+    "displayName": { "type": "string" },
+    "tenantId": { "type": "string", "minLength": 1 },
+    "roles": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 },
+      "uniqueItems": true
+    },
+    "permissions": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 },
+      "uniqueItems": true
+    }
+  }
+}

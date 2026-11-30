@@ -1,0 +1,75 @@
+{
+  "task": "T-X1-khdd",
+  "api": "X1.khdd",
+  "module": "TNET",
+  "domain": "import",
+  "source_system": "KHDD",
+  "target_schema": "staging",
+  "depends_on": [
+    "T-X0-stage",
+    "T-X0-key-map"
+  ],
+  "tables": [
+    {
+      "name": "khdd_order",
+      "target": "staging.khdd_order",
+      "shard_source": "staging.khdd_order_shard",
+      "merge_view": "staging.v_khdd_order_merged",
+      "primary_key": "order_uuid",
+      "business_key": ["order_no"],
+      "row_count": 3
+    },
+    {
+      "name": "khdd_order_line",
+      "target": "staging.khdd_order_line",
+      "shard_source": "staging.khdd_order_line_shard",
+      "merge_view": "staging.v_khdd_order_line_merged",
+      "primary_key": "line_uuid",
+      "business_key": ["order_no", "line_no"],
+      "row_count": 6
+    },
+    {
+      "name": "khdd_order_bom",
+      "target": "staging.khdd_order_bom",
+      "shard_source": "staging.khdd_order_bom_shard",
+      "merge_view": "staging.v_khdd_order_bom_merged",
+      "primary_key": "bom_uuid",
+      "business_key": ["order_no", "line_no", "child_material", "bom_level"],
+      "row_count": 4
+    }
+  ],
+  "row_count": 13,
+  "row_count_by_table": {
+    "khdd_order": 3,
+    "khdd_order_line": 6,
+    "khdd_order_bom": 4
+  },
+  "checks": [
+    {
+      "name": "khdd_row_count_ok",
+      "type": "row_count",
+      "function": "staging.khdd_verify_row_counts",
+      "expected": {
+        "khdd_order": 3,
+        "khdd_order_line": 6,
+        "khdd_order_bom": 4
+      }
+    },
+    {
+      "name": "khdd_shard_merge_dedup",
+      "type": "distinct_on",
+      "description": "分片合并按业务键去重，保留 loaded_at 最新记录"
+    },
+    {
+      "name": "khdd_bom_fk",
+      "type": "foreign_key",
+      "description": "BOM 行必须挂到已导入的订单行"
+    }
+  ],
+  "files": [
+    "import.sql",
+    "manifest.json",
+    "checksum.sha256"
+  ],
+  "generated_at": "2024-01-01T00:00:00Z"
+}

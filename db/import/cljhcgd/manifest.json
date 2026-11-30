@@ -1,0 +1,78 @@
+{
+  "api": "X1.cljhcgd",
+  "module": "TNET",
+  "domain": "import",
+  "batch_id": "T-X1-cljhcgd",
+  "target_schema": "staging",
+  "depends_on": [
+    "T-X0-stage",
+    "T-X0-key-map"
+  ],
+  "tables": [
+    {
+      "name": "staging.po_header",
+      "source": "purchase_order_header",
+      "row_count": 2,
+      "primary_key": ["id"],
+      "unique_keys": [["old_key"]],
+      "shard_merge": true,
+      "merge_key": "old_key",
+      "merge_strategy": "latest_loaded_at"
+    },
+    {
+      "name": "staging.po_line",
+      "source": "purchase_order_line",
+      "row_count": 3,
+      "primary_key": ["id"],
+      "unique_keys": [["old_key"], ["header_uuid", "line_no"]],
+      "foreign_keys": [
+        { "column": "header_uuid", "references": "staging.po_header(id)" }
+      ],
+      "shard_merge": true,
+      "merge_key": "old_key",
+      "merge_strategy": "latest_loaded_at"
+    },
+    {
+      "name": "staging.po_receipt",
+      "source": "purchase_receipt",
+      "row_count": 2,
+      "primary_key": ["id"],
+      "unique_keys": [["old_key"]],
+      "foreign_keys": [
+        { "column": "line_uuid", "references": "staging.po_line(id)" }
+      ],
+      "shard_merge": true,
+      "merge_key": "old_key",
+      "merge_strategy": "latest_loaded_at"
+    },
+    {
+      "name": "staging.po_bom",
+      "source": "purchase_bom_expand",
+      "row_count": 3,
+      "primary_key": ["id"],
+      "unique_keys": [["old_key"], ["parent_uuid", "child_uuid"]],
+      "shard_merge": true,
+      "merge_key": "old_key",
+      "merge_strategy": "latest_loaded_at"
+    }
+  ],
+  "row_count": 10,
+  "row_count_by_table": {
+    "staging.po_header": 2,
+    "staging.po_line": 3,
+    "staging.po_receipt": 2,
+    "staging.po_bom": 3
+  },
+  "checks": [
+    "row_count_match",
+    "referential_integrity",
+    "amount_consistency"
+  ],
+  "idempotent": true,
+  "idempotency_strategy": "upsert_on_old_key",
+  "files": [
+    "import.sql",
+    "manifest.json",
+    "checksum.sha256"
+  ]
+}

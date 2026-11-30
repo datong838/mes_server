@@ -1,0 +1,121 @@
+{
+  "$schema": "https://mes.local/schemas/agent-role-cases.v1.json",
+  "role": "planner",
+  "module": "A-ROLE",
+  "domain": "agent",
+  "version": "1.0.0",
+  "cases": [
+    {
+      "id": "PLAN-CASE-001",
+      "name": "normal-plan",
+      "kind": "happy-path",
+      "description": "给定明确目标，产出任务卡列表、依赖图与验收标准",
+      "input": {
+        "requestId": "req-001",
+        "goal": "实现 R1-planner 角色能力",
+        "constraints": {
+          "maxTasks": 8,
+          "writeSetRoot": "cloud/agent/roles/planner"
+        }
+      },
+      "expect": {
+        "ok": true,
+        "errorCode": null,
+        "taskCountAtLeast": 1,
+        "hasDependencyGraph": true,
+        "allTasksHaveAcceptance": true,
+        "allTasksHaveWriteSet": true
+      }
+    },
+    {
+      "id": "PLAN-CASE-002",
+      "name": "invalid-input",
+      "kind": "invalid-params",
+      "description": "目标为空或超长时返回参数错误码",
+      "input": {
+        "requestId": "req-002",
+        "goal": "",
+        "constraints": {
+          "maxTasks": 0,
+          "writeSetRoot": ""
+        }
+      },
+      "expect": {
+        "ok": false,
+        "errorCode": "E_INVALID_INPUT",
+        "errorFields": ["goal", "constraints.maxTasks", "constraints.writeSetRoot"]
+      }
+    },
+    {
+      "id": "PLAN-CASE-003",
+      "name": "duplicate-submit-idempotent",
+      "kind": "idempotency",
+      "description": "相同 requestId 重复提交返回同一规划结果，不重复创建任务卡",
+      "input": {
+        "requestId": "req-003",
+        "goal": "实现 R1-planner 角色能力",
+        "constraints": {
+          "maxTasks": 8,
+          "writeSetRoot": "cloud/agent/roles/planner"
+        },
+        "repeat": 2
+      },
+      "expect": {
+        "ok": true,
+        "errorCode": null,
+        "samePlanIdOnRepeat": true,
+        "taskCountStable": true
+      }
+    },
+    {
+      "id": "PLAN-CASE-004",
+      "name": "dependency-cycle-detected",
+      "kind": "edge-case",
+      "description": "依赖图存在环时返回 E_DEPENDENCY_CYCLE",
+      "input": {
+        "requestId": "req-004",
+        "goal": "构造环形依赖",
+        "constraints": {
+          "maxTasks": 4,
+          "writeSetRoot": "cloud/agent/roles/planner"
+        },
+        "forcedDependencies": [
+          ["T1", "T2"],
+          ["T2", "T3"],
+          ["T3", "T1"]
+        ]
+      },
+      "expect": {
+        "ok": false,
+        "errorCode": "E_DEPENDENCY_CYCLE"
+      }
+    },
+    {
+      "id": "PLAN-CASE-005",
+      "name": "write-set-out-of-scope",
+      "kind": "invalid-params",
+      "description": "任务卡写入路径越界时返回 E_WRITE_SET_VIOLATION",
+      "input": {
+        "requestId": "req-005",
+        "goal": "越界写入",
+        "constraints": {
+          "maxTasks": 4,
+          "writeSetRoot": "cloud/agent/roles/planner"
+        },
+        "forcedWriteSet": ["cloud/im/agents/accounts.json"]
+      },
+      "expect": {
+        "ok": false,
+        "errorCode": "E_WRITE_SET_VIOLATION"
+      }
+    }
+  ],
+  "errorCodes": [
+    "E_INVALID_INPUT",
+    "E_DEPENDENCY_CYCLE",
+    "E_WRITE_SET_VIOLATION",
+    "E_CAPABILITY_INCOMPLETE",
+    "E_ACCOUNT_FROZEN",
+    "E_INTERNAL"
+  ]
+}

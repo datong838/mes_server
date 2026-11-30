@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "rules": [
+    {
+      "id": "im-mention-wake",
+      "source": "im",
+      "keywords": ["@bot"],
+      "target": "agent:default",
+      "priority": 100,
+      "enabled": true
+    },
+    {
+      "id": "im-urgent-wake",
+      "source": "im",
+      "pattern": "(紧急|urgent|P0)",
+      "target": "agent:oncall",
+      "priority": 200,
+      "enabled": true
+    },
+    {
+      "id": "web-support-wake",
+      "source": "web",
+      "channel": "support",
+      "target": "agent:support",
+      "priority": 50,
+      "enabled": true
+    },
+    {
+      "id": "api-task-wake",
+      "source": "api",
+      "keywords": ["create_task"],
+      "target": "agent:task-runner",
+      "priority": 80,
+      "enabled": true
+    },
+    {
+      "id": "fallback-disabled",
+      "target": "agent:default",
+      "priority": 0,
+      "enabled": false
+    }
+  ]
+}

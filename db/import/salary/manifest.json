@@ -1,0 +1,64 @@
+{
+  "task": "T-X1-salary",
+  "api": "X1.salary",
+  "module": "TNET",
+  "domain": "import",
+  "target_schema": "staging",
+  "depends_on": ["T-X0-stage", "T-X0-key-map"],
+  "encoding": "UTF-8",
+  "bom": "strip",
+  "sharding": {
+    "enabled": true,
+    "merge_strategy": "latest_batch_per_legacy_key",
+    "merge_views": [
+      "staging.salary_employee_merged",
+      "staging.salary_period_merged",
+      "staging.salary_payroll_item_merged",
+      "staging.salary_personnel_change_merged"
+    ]
+  },
+  "tables": [
+    {
+      "name": "staging.salary_employee",
+      "source": "salary_employee.csv",
+      "row_count": 1200,
+      "primary_key": "employee_id",
+      "legacy_key": "legacy_key"
+    },
+    {
+      "name": "staging.salary_period",
+      "source": "salary_period.csv",
+      "row_count": 24,
+      "primary_key": "period_id",
+      "legacy_key": "legacy_key"
+    },
+    {
+      "name": "staging.salary_payroll_item",
+      "source": "salary_payroll_item.csv",
+      "row_count": 28800,
+      "primary_key": "item_id",
+      "legacy_key": "legacy_key"
+    },
+    {
+      "name": "staging.salary_personnel_change",
+      "source": "salary_personnel_change.csv",
+      "row_count": 360,
+      "primary_key": "change_id",
+      "legacy_key": "legacy_key"
+    }
+  ],
+  "row_count": 30384,
+  "checksum": {
+    "algorithm": "sha256",
+    "file": "checksum.sha256",
+    "covers": ["import.sql", "manifest.json"]
+  },
+  "idempotency": {
+    "key": "batch_id",
+    "strategy": "insert_on_conflict_do_nothing"
+  },
+  "validation": {
+    "row_count_check": "staging.assert_salary_row_count",
+    "bom_strip": "staging.strip_bom"
+  }
+}

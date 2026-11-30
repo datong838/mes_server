@@ -1,0 +1,37 @@
+{
+  "card": "T-G3-partition-p01p10",
+  "api": "partition.p01p10",
+  "module": "M-infra",
+  "domain": "partition",
+  "environment": "isolated",
+  "production_touched": false,
+  "upstream": "T-G3-partition-large3",
+  "key_principle": {
+    "statement": "tenant_id + partition key must prune to target month; bare UUID query must be rejected by the gate; automatic pruning for bare queries is not promised.",
+    "pruning_with_key": "not_run",
+    "bare_uuid_rejected": "not_run"
+  },
+  "items": [
+    { "id": "P01", "title": "field contract / all partition keys", "conclusion": "not_run", "reason": "static check only; SQL not executed in this environment" },
+    { "id": "P02", "title": "full-time idempotent duplicate rejection", "conclusion": "not_run", "reason": "static check only; SQL not executed in this environment" },
+    { "id": "P03", "title": "month boundary + multi-factory timezone + cross-night-shift late backfill", "conclusion": "not_run", "reason": "static check only; SQL not executed in this environment" },
+    { "id": "P04", "title": "in-place attach + dependency pointing + rollback", "conclusion": "not_run", "reason": "static check only; SQL not executed in this environment" },
+    { "id": "P05", "title": "DEFAULT/CHECK attach lock and duration", "conclusion": "not_run", "reason": "static check only; SQL not executed in this environment" },
+    { "id": "P06", "title": "concurrent detach + long transaction + FINALIZE", "conclusion": "not_run", "reason": "static check only; concurrency not executed in this environment" },
+    { "id": "P07", "title": "child-table online index build + parent index attach", "conclusion": "not_run", "reason": "static check only; SQL not executed in this environment" },
+    { "id": "P08", "title": "parent ANALYZE ONLY and leaf maintenance", "conclusion": "not_run", "reason": "static check only; SQL not executed in this environment" },
+    { "id": "P09", "title": "generic/custom + partitionwise measured; key-principle pruning", "conclusion": "not_run", "reason": "static check only; SQL not executed in this environment" },
+    { "id": "P10", "title": "post-archive balance / lineage / payroll / energy recompute", "conclusion": "not_run", "reason": "static check only; enterprise acceptance not executed in this environment" }
+  ],
+  "summary": {
+    "total": 10,
+    "pass": 0,
+    "fail": 0,
+    "not_run": 10
+  },
+  "artifacts": {
+    "doc": "cloud/db/partition/acceptance/P01-P10.md",
+    "sql": "cloud/db/partition/acceptance/verify.sql",
+    "result": "cloud/db/partition/acceptance/result.json"
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tnet.mes/contracts/schemas/authz.menu.response.schema.json",
+  "title": "authz.menu.response",
+  "description": "Authorized navigation menu tree for the current principal.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["items"],
+  "properties": {
+    "items": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/menuNode" }
+    }
+  },
+  "$defs": {
+    "menuNode": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "label", "path"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "label": { "type": "string", "minLength": 1 },
+        "path": { "type": "string", "minLength": 1 },
+        "icon": { "type": "string" },
+        "order": { "type": "integer", "minimum": 0 },
+        "children": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/menuNode" }
+        }
+      }
+    }
+  }
+}

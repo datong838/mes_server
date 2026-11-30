@@ -1,0 +1,145 @@
+{
+  "$schema": "https://mes.local/schemas/agent-role-capability.v1.json",
+  "role": "planner",
+  "module": "A-ROLE",
+  "domain": "agent",
+  "version": "1.0.0",
+  "displayName": "Planner",
+  "description": "规划岗位：把目标拆解为可执行任务卡，产出依赖图与验收标准，并驱动能力单元注册表。",
+  "imAccount": {
+    "accountId": "agent-planner",
+    "oneRoleOneAccount": true,
+    "sharedAccountForbidden": true,
+    "impersonationForbidden": true,
+    "frozenOnLeave": true
+  },
+  "wakeRules": {
+    "defaultMode": "silent-listen",
+    "rules": [
+      {
+        "id": "mention",
+        "type": "at",
+        "description": "被 @ 时唤醒",
+        "enabled": true
+      },
+      {
+        "id": "command-word",
+        "type": "command",
+        "description": "收到指令词（如 /plan、/replan）时唤醒",
+        "enabled": true,
+        "commandWords": ["/plan", "/replan", "/breakdown"]
+      },
+      {
+        "id": "task-topic",
+        "type": "topic",
+        "description": "任务话题（task/plan 标签）内消息唤醒",
+        "enabled": true,
+        "topics": ["task", "plan", "breakdown"]
+      }
+    ],
+    "doNotDisturb": {
+      "configurable": true,
+      "default": false
+    }
+  },
+  "capabilityUnits": [
+    {
+      "id": "AC01",
+      "name": "goal-intake",
+      "description": "接收并规范化目标输入",
+      "required": true
+    },
+    {
+      "id": "AC02",
+      "name": "goal-clarify",
+      "description": "对模糊目标发起澄清提问",
+      "required": true
+    },
+    {
+      "id": "AC03",
+      "name": "task-breakdown",
+      "description": "将目标拆解为任务卡列表",
+      "required": true
+    },
+    {
+      "id": "AC04",
+      "name": "dependency-graph",
+      "description": "构建任务卡依赖图并检测环",
+      "required": true
+    },
+    {
+      "id": "AC05",
+      "name": "acceptance-criteria",
+      "description": "为每张任务卡生成验收标准",
+      "required": true
+    },
+    {
+      "id": "AC06",
+      "name": "write-set-scoping",
+      "description": "为任务卡划定只允许写入的路径集合",
+      "required": true
+    },
+    {
+      "id": "AC07",
+      "name": "role-assignment",
+      "description": "按岗位能力分配执行角色",
+      "required": true
+    },
+    {
+      "id": "AC08",
+      "name": "capability-registry-sync",
+      "description": "与能力单元注册表同步，10 部件缺一不注册",
+      "required": true
+    },
+    {
+      "id": "AC09",
+      "name": "schedule-ordering",
+      "description": "按依赖拓扑排序生成执行顺序",
+      "required": true
+    },
+    {
+      "id": "AC10",
+      "name": "risk-flagging",
+      "description": "标记高风险任务卡与阻塞点",
+      "required": true
+    },
+    {
+      "id": "AC11",
+      "name": "replan-on-failure",
+      "description": "失败时触发重规划",
+      "required": true
+    },
+    {
+      "id": "AC12",
+      "name": "idempotent-submit",
+      "description": "规划提交幂等，重复提交返回同一结果",
+      "required": true
+    },
+    {
+      "id": "AC13",
+      "name": "input-validation",
+      "description": "入参校验与错误码返回",
+      "required": true
+    },
+    {
+      "id": "AC14",
+      "name": "audit-trace",
+      "description": "规划过程审计留痕",
+      "required": true
+    }
+  ],
+  "parts": {
+    "handler": "cloud/agent/roles/planner/handler.ts",
+    "service": "cloud/agent/roles/planner/service.ts",
+    "repo": "cloud/agent/roles/planner/repo.ts",
+    "types": "cloud/agent/roles/planner/types.ts",
+    "errors": "cloud/agent/roles/planner/errors.ts",
+    "validation": "cloud/agent/roles/planner/validation.ts",
+    "capability": "cloud/agent/roles/planner/capability.json",
+    "cases": "cloud/agent/roles/planner/cases.json",
+    "index": "cloud/agent/roles/planner/index.ts",
+    "tests": "cloud/agent/roles/planner/planner.test.ts"
+  },
+  "partCount": 10,
+  "registrationPolicy": "all-parts-required"
+}

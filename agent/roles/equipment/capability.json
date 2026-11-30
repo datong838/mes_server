@@ -1,0 +1,91 @@
+{
+  "role": "equipment",
+  "module": "A-ROLE",
+  "domain": "agent",
+  "version": "1.0.0",
+  "description": "设备岗位能力声明：负责设备台账、点检、保养、故障报修与备件管理",
+  "imAccount": {
+    "accountId": "agent-equipment",
+    "displayName": "设备岗",
+    "onePostOneAccount": true,
+    "sharedForbidden": true,
+    "impersonationForbidden": true,
+    "offDutyFreeze": true
+  },
+  "wakeRules": {
+    "defaultMode": "silent-listen",
+    "rules": [
+      {
+        "id": "mention",
+        "type": "at",
+        "description": "被 @设备岗 时唤醒",
+        "enabled": true
+      },
+      {
+        "id": "command-word",
+        "type": "command",
+        "description": "命中指令词（点检/保养/报修/备件）时唤醒",
+        "enabled": true,
+        "keywords": ["点检", "保养", "报修", "备件", "设备台账"]
+      },
+      {
+        "id": "task-topic",
+        "type": "topic",
+        "description": "任务话题命中设备域时唤醒",
+        "enabled": true,
+        "topics": ["equipment", "maintenance", "inspection"]
+      }
+    ],
+    "doNotDisturb": {
+      "supported": true,
+      "configurable": true
+    }
+  },
+  "capabilities": [
+    {
+      "id": "AC01",
+      "name": "设备台账查询",
+      "description": "按设备编号/名称/位置查询设备台账信息",
+      "inputs": ["equipmentId", "name", "location"],
+      "outputs": ["equipmentList"],
+      "errorCodes": ["INVALID_PARAM", "NOT_FOUND"]
+    },
+    {
+      "id": "AC02",
+      "name": "设备点检",
+      "description": "创建并提交设备点检记录，支持幂等提交",
+      "inputs": ["equipmentId", "checkItems", "inspector", "requestId"],
+      "outputs": ["inspectionId", "status"],
+      "errorCodes": ["INVALID_PARAM", "DUPLICATE_SUBMIT", "NOT_FOUND"]
+    },
+    {
+      "id": "AC03",
+      "name": "设备保养",
+      "description": "创建保养计划并登记保养执行结果",
+      "inputs": ["equipmentId", "planDate", "maintainer", "requestId"],
+      "outputs": ["maintenanceId", "status"],
+      "errorCodes": ["INVALID_PARAM", "DUPLICATE_SUBMIT", "NOT_FOUND"]
+    },
+    {
+      "id": "AC04",
+      "name": "故障报修",
+      "description": "登记设备故障并生成报修工单",
+      "inputs": ["equipmentId", "faultDesc", "reporter", "requestId"],
+      "outputs": ["repairOrderId", "status"],
+      "errorCodes": ["INVALID_PARAM", "DUPLICATE_SUBMIT", "NOT_FOUND"]
+    },
+    {
+      "id": "AC05",
+      "name": "备件管理",
+      "description": "备件出入库登记与库存查询",
+      "inputs": ["partId", "action", "quantity", "operator", "requestId"],
+      "outputs": ["partId", "stock"],
+      "errorCodes": ["INVALID_PARAM", "DUPLICATE_SUBMIT", "INSUFFICIENT_STOCK"]
+    }
+  ],
+  "dependencies": {
+    "capabilityRegistry": "cloud/agent/capability/registry.ts",
+    "agentAccount": "cloud/im/agents/accounts.json",
+    "wakeRules": "cloud/im/rules/wake.json"
+  }
+}

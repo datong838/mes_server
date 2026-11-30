@@ -1,0 +1,101 @@
+{
+  "card": "T-X1-md-pub",
+  "api": "X1.md-pub",
+  "module": "TNET",
+  "domain": "import",
+  "version": "1.0.0",
+  "target_schema": "staging",
+  "script": "cloud/db/import/md-pub/import.sql",
+  "checksum_file": "cloud/db/import/md-pub/checksum.sha256",
+  "upstream": {
+    "schema": "T-X0-stage",
+    "key_map": "T-X0-key-map"
+  },
+  "source": {
+    "table": "staging.md_pub_raw",
+    "columns": ["shard_no", "table_name", "row_no", "payload"]
+  },
+  "shard": {
+    "shard_count": 4,
+    "merge_strategy": "distinct_on_merge_key_latest_shard",
+    "merge_key_column": "code"
+  },
+  "bom": {
+    "strip": true,
+    "code_point": 65279,
+    "applied_to": ["code", "name", "name_en"]
+  },
+  "key_map": {
+    "table": "staging.key_map",
+    "match_on": ["entity", "old_key"],
+    "fallback": "gen_random_uuid()"
+  },
+  "checks": [
+    "schema_present",
+    "key_map_present",
+    "raw_present",
+    "per_table_row_count",
+    "manifest_row_count"
+  ],
+  "check_tables": {
+    "spec": "staging.md_pub_table_spec",
+    "result": "staging.md_pub_import_check",
+    "summary": "staging.md_pub_import_summary"
+  },
+  "table_count": 48,
+  "row_count": 69745,
+  "domain_row_count": {
+    "sys": 6073,
+    "pub": 63672
+  },
+  "tables": [
+    {"name": "sys_org", "domain": "sys", "merge_key": "code", "expected_rows": 1},
+    {"name": "sys_dept", "domain": "sys", "merge_key": "code", "expected_rows": 12},
+    {"name": "sys_employee", "domain": "sys", "merge_key": "code", "expected_rows": 320},
+    {"name": "sys_user", "domain": "sys", "merge_key": "code", "expected_rows": 320},
+    {"name": "sys_role", "domain": "sys", "merge_key": "code", "expected_rows": 24},
+    {"name": "sys_permission", "domain": "sys", "merge_key": "code", "expected_rows": 180},
+    {"name": "sys_role_permission", "domain": "sys", "merge_key": "code", "expected_rows": 960},
+    {"name": "sys_user_role", "domain": "sys", "merge_key": "code", "expected_rows": 384},
+    {"name": "sys_dict_type", "domain": "sys", "merge_key": "code", "expected_rows": 64},
+    {"name": "sys_dict_item", "domain": "sys", "merge_key": "code", "expected_rows": 1450},
+    {"name": "sys_currency", "domain": "sys", "merge_key": "code", "expected_rows": 32},
+    {"name": "sys_uom", "domain": "sys", "merge_key": "code", "expected_rows": 96},
+    {"name": "sys_uom_conversion", "domain": "sys", "merge_key": "code", "expected_rows": 210},
+    {"name": "sys_country", "domain": "sys", "merge_key": "code", "expected_rows": 48},
+    {"name": "sys_region", "domain": "sys", "merge_key": "code", "expected_rows": 680},
+    {"name": "sys_language", "domain": "sys", "merge_key": "code", "expected_rows": 24},
+    {"name": "sys_timezone", "domain": "sys", "merge_key": "code", "expected_rows": 24},
+    {"name": "sys_calendar", "domain": "sys", "merge_key": "code", "expected_rows": 60},
+    {"name": "sys_holiday", "domain": "sys", "merge_key": "code", "expected_rows": 240},
+    {"name": "sys_shift", "domain": "sys", "merge_key": "code", "expected_rows": 12},
+    {"name": "sys_shift_detail", "domain": "sys", "merge_key": "code", "expected_rows": 36},
+    {"name": "sys_seq_no", "domain": "sys", "merge_key": "code", "expected_rows": 128},
+    {"name": "sys_attachment", "domain": "sys", "merge_key": "code", "expected_rows": 512},
+    {"name": "sys_biz_param", "domain": "sys", "merge_key": "code", "expected_rows": 256},
+    {"name": "pub_material", "domain": "pub", "merge_key": "code", "expected_rows": 4800},
+    {"name": "pub_material_category", "domain": "pub", "merge_key": "code", "expected_rows": 260},
+    {"name": "pub_material_uom", "domain": "pub", "merge_key": "code", "expected_rows": 5200},
+    {"name": "pub_material_barcode", "domain": "pub", "merge_key": "code", "expected_rows": 5600},
+    {"name": "pub_material_version", "domain": "pub", "merge_key": "code", "expected_rows": 5400},
+    {"name": "pub_customer", "domain": "pub", "merge_key": "code", "expected_rows": 1800},
+    {"name": "pub_customer_address", "domain": "pub", "merge_key": "code", "expected_rows": 2400},
+    {"name": "pub_customer_contact", "domain": "pub", "merge_key": "code", "expected_rows": 2600},
+    {"name": "pub_supplier", "domain": "pub", "merge_key": "code", "expected_rows": 960},
+    {"name": "pub_supplier_address", "domain": "pub", "merge_key": "code", "expected_rows": 1200},
+    {"name": "pub_supplier_contact", "domain": "pub", "merge_key": "code", "expected_rows": 1350},
+    {"name": "pub_warehouse", "domain": "pub", "merge_key": "code", "expected_rows": 64},
+    {"name": "pub_warehouse_location", "domain": "pub", "merge_key": "code", "expected_rows": 1480},
+    {"name": "pub_work_center", "domain": "pub", "merge_key": "code", "expected_rows": 42},
+    {"name": "pub_production_line", "domain": "pub", "merge_key": "code", "expected_rows": 36},
+    {"name": "pub_process", "domain": "pub", "merge_key": "code", "expected_rows": 380},
+    {"name": "pub_process_step", "domain": "pub", "merge_key": "code", "expected_rows": 1420},
+    {"name": "pub_bom", "domain": "pub", "merge_key": "code", "expected_rows": 2400},
+    {"name": "pub_bom_line", "domain": "pub", "merge_key": "code", "expected_rows": 12800},
+    {"name": "pub_routing", "domain": "pub", "merge_key": "code", "expected_rows": 2200},
+    {"name": "pub_routing_step", "domain": "pub", "merge_key": "code", "expected_rows": 9800},
+    {"name": "pub_equipment", "domain": "pub", "merge_key": "code", "expected_rows": 520},
+    {"name": "pub_defect_code", "domain": "pub", "merge_key": "code", "expected_rows": 320},
+    {"name": "pub_defect_reason", "domain": "pub", "merge_key": "code", "expected_rows": 640}
+  ]
+}

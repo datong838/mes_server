@@ -1,0 +1,81 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mes.local/agent/context/pack.schema.json",
+  "title": "ContextPack",
+  "description": "Agent context pack produced by T-Z2-context-pack builder.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "packId",
+    "taskId",
+    "origin",
+    "system",
+    "messages",
+    "toolResults",
+    "createdAt",
+    "version"
+  ],
+  "properties": {
+    "packId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "taskId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "origin": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["channel", "chat", "topic", "message", "actor"],
+      "properties": {
+        "channel": { "type": "string", "minLength": 1 },
+        "chat": { "type": "string", "minLength": 1 },
+        "topic": { "type": "string", "minLength": 1 },
+        "message": { "type": "string", "minLength": 1 },
+        "actor": { "type": "string", "minLength": 1 }
+      }
+    },
+    "system": {
+      "type": "string"
+    },
+    "messages": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["role", "content"],
+        "properties": {
+          "role": {
+            "type": "string",
+            "enum": ["system", "user", "assistant", "tool"]
+          },
+          "content": { "type": "string" },
+          "name": { "type": "string" },
+          "at": { "type": "string" }
+        }
+      }
+    },
+    "toolResults": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["tool", "ok", "summary"],
+        "properties": {
+          "tool": { "type": "string", "minLength": 1 },
+          "ok": { "type": "boolean" },
+          "summary": { "type": "string" }
+        }
+      }
+    },
+    "createdAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "version": {
+      "type": "integer",
+      "const": 1
+    }
+  }
+}

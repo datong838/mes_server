@@ -1,0 +1,124 @@
+# Z3 Observability — Audit Ledger alert rules (A-OBS, domain: agent)
+# Consumed by Prometheus / Alertmanager. Companion to cloud/audit/ledger.ts
+# and cloud/audit/replay.ts (T-Z3-audit-ledger).
+#
+# Every rule references a metric documented in cloud/audit/dashboard.md.
+# Severity levels: critical (page), warning (ticket).
+
+groups:
+  - name: audit-ledger
+    interval: 30s
+    rules:
+      # 1. Every processed task must produce a ledger record.
+      - alert: AuditLedgerRecordMissing
+        expr: |
+          sum(rate(audit_tasks_processed_total[5m]))
+            - sum(rate(audit_ledger_records_total[5m]))
+            > 0
+        for: 5m
+        labels:
+          severity: critical
+          domain: agent
+          module: A-OBS
+        annotations:
+          summary: "Processed tasks outnumber ledger records"
+          description: >-
+            The ledger is dropping records: processed-task rate exceeds
+            ledger-write rate for 5m. Replay by task id will be incomplete.
+            Check cloud/audit/ledger.ts write path and downstream storage.
+          runbook: "cloud/audit/dashboard.md#32-missing-record-detector"
+
+      # 2. Ledger write error ratio above 1%.
+      - alert: AuditLedgerWriteErrorRate
+        expr: |
+          sum(rate(audit_ledger_records_total{result="error"}[5m]))
+            / clamp_min(sum(rate(audit_ledger_records_total[5m])), 1e-9)
+            > 0.01
+        for: 10m
+        labels:
+          severity: critical
+          domain: agent
+          module: A-OBS
+        annotations:
+          summary: "Audit ledger write error ratio > 1%"
+          description: >-
+            More than 1% of ledger writes are failing. Inspect errorCode
+            distribution and the storage backend.
+          runbook: "cloud/audit/dashboard.md#31-ledger-write-rate-per-service"
+
+      # 3. Replay match rate below 99.9%.
+      - alert: AuditReplayMismatch
+        expr: |
+          sum(rate(audit_replay_total{outcome="match"}[15m]))
+            / clamp_min(sum(rate(audit_replay_total[15m])), 1e-9)
+            < 0.999
+        for: 15m
+        labels:
+          severity: critical
+          domain: agent
+          module: A-OBS
+        annotations:
+          summary: "Audit replay match rate below 99.9%"
+          description: >-
+            Replaying ledger records no longer reproduces the original result.
+            A version field (service/rule/template) may have drifted. Use
+            cloud/audit/replay.ts to isolate the offending task id.
+          runbook: "cloud/audit/dashboard.md#33-replay-success-rate"
+
+      # 4. Version drift: more than one rule/template pair per service.
+      - alert: AuditLedgerVersionDrift
+        expr: |
+          count by (service) (
+            count by (service, rule_version, template_version) (
+              audit_ledger_version_info
+            )
+          ) > 1
+        for: 30m
+        labels:
+          severity: warning
+          domain: agent
+          module: A-OBS
+        annotations:
+          summary: "Multiple rule/template versions recorded for a service"
+          description: >-
+            A service is writing ledger records under more than one
+            (rule_version, template_version) pair. Confirm this is an intended
+            rolling deploy; otherwise a version bump was not recorded.
+          runbook: "cloud/audit/dashboard.md#34-version-drift"
+
+      # 5. p95 processing latency above 500ms.
+      - alert: AuditLedgerLatencyHigh
+        expr: |
+          histogram_quantile(
+            0.95,
+            sum by (le, service) (rate(audit_ledger_duration_ms_bucket[5m]))
+          ) > 500
+        for: 10m
+        labels:
+          severity: warning
+          domain: agent
+          module: A-OBS
+        annotations:
+          summary: "Audit ledger p95 latency > 500ms"
+          description: >-
+            p95 ledger processing latency exceeds the 500ms SLO for 10m.
+            Check downstream storage latency and record serialization cost.
+          runbook: "cloud/audit/dashboard.md#35-processing-latency"
+
+      # 6. Ledger write availability below 99.95% (30d SLO, short-window proxy).
+      - alert: AuditLedgerAvailabilityLow
+        expr: |
+          sum(rate(audit_ledger_records_total[5m]))
+            / clamp_min(sum(rate(audit_tasks_processed_total[5m])), 1e-9)
+            < 0.9995
+        for: 10m
+        labels:
+          severity: critical
+          domain: agent
+          module: A-OBS
+        annotations:
+          summary: "Audit ledger write availability below 99.95%"
+          description: >-
+            Ledger writes cover less than 99.95% of processed tasks. This
+            breaches the 30d availability SLO if sustained.
+          runbook: "cloud/audit/dashboard.md#4-slos"

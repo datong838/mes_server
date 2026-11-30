@@ -1,0 +1,54 @@
+{
+  "api": "X1.mj",
+  "module": "TNET",
+  "domain": "import",
+  "task": "T-X1-mj",
+  "target_schema": "staging",
+  "depends_on": ["T-X0-stage", "T-X0-key-map"],
+  "key_map": {
+    "table": "staging.key_map",
+    "domain": "mj",
+    "entities": ["mold", "mold_shard_merge", "mold_bom", "mold_check"]
+  },
+  "tables": [
+    {
+      "name": "mold",
+      "source": "staging.raw_mold",
+      "row_count": 128,
+      "columns": [
+        "id", "legacy_key", "mold_no", "mold_name", "mold_type", "spec",
+        "tonnage", "cavity_count", "status", "owner_dept", "created_at", "updated_at"
+      ]
+    },
+    {
+      "name": "mold_shard_merge",
+      "source": "staging.raw_mold_shard_merge",
+      "row_count": 64,
+      "columns": [
+        "id", "legacy_key", "mold_id", "shard_no", "shard_count", "merge_strategy",
+        "merged_at", "source_shards", "status"
+      ]
+    },
+    {
+      "name": "mold_bom",
+      "source": "staging.raw_mold_bom",
+      "row_count": 512,
+      "columns": [
+        "id", "legacy_key", "mold_id", "parent_legacy_key", "component_no",
+        "component_name", "quantity", "unit", "level_no", "position", "created_at"
+      ]
+    },
+    {
+      "name": "mold_check",
+      "source": "staging.raw_mold_check",
+      "row_count": 256,
+      "columns": [
+        "id", "legacy_key", "mold_id", "check_no", "check_type", "check_result",
+        "checked_by", "checked_at", "remark"
+      ]
+    }
+  ],
+  "total_row_count": 960,
+  "idempotent": true,
+  "checksum_file": "checksum.sha256"
+}

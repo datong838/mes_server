@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tnet.mes/contracts/schemas/auth.login.response.schema.json",
+  "title": "auth.login.response",
+  "description": "Login response payload carrying the issued session token.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["token", "expiresAt", "user"],
+  "properties": {
+    "token": {
+      "type": "string",
+      "minLength": 16,
+      "description": "Opaque bearer token."
+    },
+    "expiresAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "ISO-8601 expiry timestamp."
+    },
+    "refreshToken": {
+      "type": "string",
+      "minLength": 16
+    },
+    "user": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["userId", "username", "roles"],
+      "properties": {
+        "userId": { "type": "string", "minLength": 1 },
+        "username": { "type": "string", "minLength": 1 },
+        "displayName": { "type": "string" },
+        "roles": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 },
+          "uniqueItems": true
+        }
+      }
+    }
+  }
+}

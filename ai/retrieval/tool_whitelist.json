@@ -1,0 +1,29 @@
+{
+  "version": "1.0.0",
+  "tools": [
+    {
+      "tool": "kb.search",
+      "callers": ["*"],
+      "maxTopK": 50,
+      "allowedTags": ["public", "internal", "docs"]
+    },
+    {
+      "tool": "kb.semantic",
+      "callers": ["assistant", "copilot"],
+      "maxTopK": 20,
+      "allowedTags": ["public", "docs"]
+    },
+    {
+      "tool": "mes.order.lookup",
+      "callers": ["assistant", "mes-gateway"],
+      "maxTopK": 10,
+      "allowedTags": ["internal", "orders"]
+    },
+    {
+      "tool": "mes.quality.trace",
+      "callers": ["mes-gateway"],
+      "maxTopK": 30,
+      "allowedTags": ["internal", "quality"]
+    }
+  ]
+}

@@ -1,0 +1,42 @@
+{
+  "version": "2024-06-01.1",
+  "cases": [
+    {
+      "id": "task-default",
+      "objectType": "task",
+      "visibleFields": ["id", "title", "status", "assigneeId", "budget", "internalNote"],
+      "fieldRules": [
+        { "field": "budget", "requires": "write" },
+        { "field": "internalNote", "requires": "admin" }
+      ]
+    },
+    {
+      "id": "task-audit",
+      "objectType": "task",
+      "visibleFields": ["id", "title", "status", "assigneeId", "budget", "internalNote", "auditTrail"],
+      "fieldRules": [
+        { "field": "budget", "requires": "write" },
+        { "field": "internalNote", "requires": "admin" },
+        { "field": "auditTrail", "requires": "audit" }
+      ]
+    },
+    {
+      "id": "document-public",
+      "objectType": "document",
+      "visibleFields": ["id", "title", "summary", "ownerId", "content", "exportUrl"],
+      "fieldRules": [
+        { "field": "content", "requires": "read" },
+        { "field": "exportUrl", "requires": "export" }
+      ]
+    },
+    {
+      "id": "document-share",
+      "objectType": "document",
+      "visibleFields": ["id", "title", "summary", "ownerId", "content", "shareLink"],
+      "fieldRules": [
+        { "field": "content", "requires": "read" },
+        { "field": "shareLink", "requires": "share" }
+      ]
+    }
+  ]
+}

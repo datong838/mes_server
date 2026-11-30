@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tnet.mes/contracts/schemas/auth.login.request.schema.json",
+  "title": "auth.login.request",
+  "description": "Login request payload for the authz module (TNET domain).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["username", "password"],
+  "properties": {
+    "username": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "description": "Account username or email."
+    },
+    "password": {
+      "type": "string",
+      "minLength": 8,
+      "maxLength": 256,
+      "description": "Plaintext password over TLS."
+    },
+    "tenantId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "description": "Optional tenant scope."
+    },
+    "rememberMe": {
+      "type": "boolean",
+      "default": false
+    }
+  }
+}

@@ -1,0 +1,250 @@
+{
+  "role": "equipment",
+  "module": "A-ROLE",
+  "domain": "agent",
+  "version": "1.0.0",
+  "description": "设备岗位验收用例集：覆盖正常路径、参数非法、重复提交（幂等）",
+  "cases": [
+    {
+      "id": "EQ-CASE-001",
+      "capabilityId": "AC01",
+      "type": "normal",
+      "title": "按设备编号查询台账成功",
+      "input": {
+        "equipmentId": "EQ-1001"
+      },
+      "expect": {
+        "ok": true,
+        "code": "OK",
+        "data": {
+          "equipmentList": [
+            {
+              "equipmentId": "EQ-1001",
+              "name": "数控车床",
+              "location": "A车间"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "EQ-CASE-002",
+      "capabilityId": "AC01",
+      "type": "invalid-param",
+      "title": "查询参数为空返回 INVALID_PARAM",
+      "input": {},
+      "expect": {
+        "ok": false,
+        "code": "INVALID_PARAM"
+      }
+    },
+    {
+      "id": "EQ-CASE-003",
+      "capabilityId": "AC02",
+      "type": "normal",
+      "title": "提交点检记录成功",
+      "input": {
+        "equipmentId": "EQ-1001",
+        "checkItems": ["温度正常", "油位正常"],
+        "inspector": "zhangsan",
+        "requestId": "req-eq-001"
+      },
+      "expect": {
+        "ok": true,
+        "code": "OK",
+        "data": {
+          "status": "submitted"
+        }
+      }
+    },
+    {
+      "id": "EQ-CASE-004",
+      "capabilityId": "AC02",
+      "type": "invalid-param",
+      "title": "点检项为空返回 INVALID_PARAM",
+      "input": {
+        "equipmentId": "EQ-1001",
+        "checkItems": [],
+        "inspector": "zhangsan",
+        "requestId": "req-eq-002"
+      },
+      "expect": {
+        "ok": false,
+        "code": "INVALID_PARAM"
+      }
+    },
+    {
+      "id": "EQ-CASE-005",
+      "capabilityId": "AC02",
+      "type": "duplicate-submit",
+      "title": "相同 requestId 重复提交返回 DUPLICATE_SUBMIT",
+      "input": {
+        "equipmentId": "EQ-1001",
+        "checkItems": ["温度正常"],
+        "inspector": "zhangsan",
+        "requestId": "req-eq-001"
+      },
+      "expect": {
+        "ok": false,
+        "code": "DUPLICATE_SUBMIT"
+      }
+    },
+    {
+      "id": "EQ-CASE-006",
+      "capabilityId": "AC03",
+      "type": "normal",
+      "title": "创建保养计划成功",
+      "input": {
+        "equipmentId": "EQ-1001",
+        "planDate": "2025-06-01",
+        "maintainer": "lisi",
+        "requestId": "req-eq-003"
+      },
+      "expect": {
+        "ok": true,
+        "code": "OK",
+        "data": {
+          "status": "planned"
+        }
+      }
+    },
+    {
+      "id": "EQ-CASE-007",
+      "capabilityId": "AC03",
+      "type": "invalid-param",
+      "title": "保养日期格式非法返回 INVALID_PARAM",
+      "input": {
+        "equipmentId": "EQ-1001",
+        "planDate": "not-a-date",
+        "maintainer": "lisi",
+        "requestId": "req-eq-004"
+      },
+      "expect": {
+        "ok": false,
+        "code": "INVALID_PARAM"
+      }
+    },
+    {
+      "id": "EQ-CASE-008",
+      "capabilityId": "AC03",
+      "type": "duplicate-submit",
+      "title": "相同 requestId 重复创建保养计划返回 DUPLICATE_SUBMIT",
+      "input": {
+        "equipmentId": "EQ-1001",
+        "planDate": "2025-06-01",
+        "maintainer": "lisi",
+        "requestId": "req-eq-003"
+      },
+      "expect": {
+        "ok": false,
+        "code": "DUPLICATE_SUBMIT"
+      }
+    },
+    {
+      "id": "EQ-CASE-009",
+      "capabilityId": "AC04",
+      "type": "normal",
+      "title": "故障报修成功生成工单",
+      "input": {
+        "equipmentId": "EQ-1001",
+        "faultDesc": "主轴异响",
+        "reporter": "wangwu",
+        "requestId": "req-eq-005"
+      },
+      "expect": {
+        "ok": true,
+        "code": "OK",
+        "data": {
+          "status": "reported"
+        }
+      }
+    },
+    {
+      "id": "EQ-CASE-010",
+      "capabilityId": "AC04",
+      "type": "invalid-param",
+      "title": "故障描述为空返回 INVALID_PARAM",
+      "input": {
+        "equipmentId": "EQ-1001",
+        "faultDesc": "",
+        "reporter": "wangwu",
+        "requestId": "req-eq-006"
+      },
+      "expect": {
+        "ok": false,
+        "code": "INVALID_PARAM"
+      }
+    },
+    {
+      "id": "EQ-CASE-011",
+      "capabilityId": "AC04",
+      "type": "duplicate-submit",
+      "title": "相同 requestId 重复报修返回 DUPLICATE_SUBMIT",
+      "input": {
+        "equipmentId": "EQ-1001",
+        "faultDesc": "主轴异响",
+        "reporter": "wangwu",
+        "requestId": "req-eq-005"
+      },
+      "expect": {
+        "ok": false,
+        "code": "DUPLICATE_SUBMIT"
+      }
+    },
+    {
+      "id": "EQ-CASE-012",
+      "capabilityId": "AC05",
+      "type": "normal",
+      "title": "备件入库成功",
+      "input": {
+        "partId": "PART-2001",
+        "action": "in",
+        "quantity": 10,
+        "operator": "zhaoliu",
+        "requestId": "req-eq-007"
+      },
+      "expect": {
+        "ok": true,
+        "code": "OK",
+        "data": {
+          "partId": "PART-2001",
+          "stock": 10
+        }
+      }
+    },
+    {
+      "id": "EQ-CASE-013",
+      "capabilityId": "AC05",
+      "type": "invalid-param",
+      "title": "出库数量为负返回 INVALID_PARAM",
+      "input": {
+        "partId": "PART-2001",
+        "action": "out",
+        "quantity": -1,
+        "operator": "zhaoliu",
+        "requestId": "req-eq-008"
+      },
+      "expect": {
+        "ok": false,
+        "code": "INVALID_PARAM"
+      }
+    },
+    {
+      "id": "EQ-CASE-014",
+      "capabilityId": "AC05",
+      "type": "duplicate-submit",
+      "title": "相同 requestId 重复入库返回 DUPLICATE_SUBMIT",
+      "input": {
+        "partId": "PART-2001",
+        "action": "in",
+        "quantity": 10,
+        "operator": "zhaoliu",
+        "requestId": "req-eq-007"
+      },
+      "expect": {
+        "ok": false,
+        "code": "DUPLICATE_SUBMIT"
+      }
+    }
+  ]
+}

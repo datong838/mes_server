@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "api_id": "I4.evaluation",
+  "module": "TNET",
+  "domain": "ai",
+  "description": "Smoke evaluation cases for the I4.evaluation API. Each case drives the orchestrator runScenario(name) and asserts on the produced Trace (step/citation/receipt).",
+  "cases": [
+    {
+      "id": "smoke-basic-answer",
+      "name": "basic-answer",
+      "description": "A single-turn question should produce at least one step and a receipt.",
+      "input": {
+        "scenario": "basic-answer",
+        "prompt": "What is the capital of France?"
+      },
+      "expect": {
+        "min_steps": 1,
+        "require_citation": false,
+        "require_receipt": true,
+        "status": "ok"
+      }
+    },
+    {
+      "id": "smoke-cited-answer",
+      "name": "cited-answer",
+      "description": "A retrieval-backed question must include at least one citation and a receipt.",
+      "input": {
+        "scenario": "cited-answer",
+        "prompt": "Summarize the MES orchestration contract with citations."
+      },
+      "expect": {
+        "min_steps": 1,
+        "require_citation": true,
+        "require_receipt": true,
+        "status": "ok"
+      }
+    },
+    {
+      "id": "smoke-multi-step",
+      "name": "multi-step",
+      "description": "A planning scenario should emit multiple steps in order.",
+      "input": {
+        "scenario": "multi-step",
+        "prompt": "Plan a three-step migration and execute it."
+      },
+      "expect": {
+        "min_steps": 2,
+        "require_citation": false,
+        "require_receipt": true,
+        "status": "ok"
+      }
+    }
+  ]
+}

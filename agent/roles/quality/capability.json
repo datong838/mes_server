@@ -1,0 +1,109 @@
+{
+  "$schema": "https://mes.local/schemas/agent-role-capability.v1.json",
+  "role": "quality",
+  "module": "A-ROLE",
+  "domain": "agent",
+  "version": "1.0.0",
+  "displayName": "质量工程师",
+  "description": "负责质量门禁、缺陷跟踪、验收标准核对与质量报告输出的岗位角色",
+  "imAccountRef": {
+    "registry": "cloud/im/agents/accounts.json",
+    "guard": "cloud/im/agents/guard.ts",
+    "accountId": "agent-quality",
+    "oneRoleOneAccount": true,
+    "allowShared": false,
+    "allowImpersonation": false,
+    "offDutyFreeze": true
+  },
+  "wakeRulesRef": {
+    "registry": "cloud/im/rules/wake.json",
+    "engine": "cloud/im/rules/wake.ts",
+    "defaultMode": "silent-listen",
+    "rules": [
+      {
+        "id": "mention",
+        "type": "at",
+        "description": "被 @ 时唤醒",
+        "enabled": true
+      },
+      {
+        "id": "command",
+        "type": "keyword",
+        "description": "收到指令词时唤醒",
+        "enabled": true,
+        "keywords": ["质量", "验收", "缺陷", "回归", "门禁"]
+      },
+      {
+        "id": "task-topic",
+        "type": "topic",
+        "description": "任务话题命中时唤醒",
+        "enabled": true,
+        "topics": ["quality", "acceptance", "defect", "regression"]
+      }
+    ],
+    "doNotDisturb": {
+      "supported": true,
+      "configurable": true,
+      "defaultWindows": []
+    }
+  },
+  "capabilityUnits": [
+    {
+      "ac": "AC01",
+      "id": "quality.acceptance-criteria-check",
+      "name": "验收标准核对",
+      "description": "依据任务卡验收标准逐条核对产物与写域合规性",
+      "inputs": ["taskCard", "deliverables"],
+      "outputs": ["acceptanceReport"],
+      "errorCodes": ["QUALITY_INVALID_INPUT", "QUALITY_MISSING_DELIVERABLE"]
+    },
+    {
+      "ac": "AC02",
+      "id": "quality.defect-triage",
+      "name": "缺陷分级",
+      "description": "对缺陷按严重度与影响面分级并给出处置建议",
+      "inputs": ["defect"],
+      "outputs": ["severity", "suggestion"],
+      "errorCodes": ["QUALITY_INVALID_INPUT"]
+    },
+    {
+      "ac": "AC03",
+      "id": "quality.regression-plan",
+      "name": "回归计划生成",
+      "description": "根据变更范围生成回归用例清单与执行顺序",
+      "inputs": ["changeSet"],
+      "outputs": ["regressionPlan"],
+      "errorCodes": ["QUALITY_INVALID_INPUT"]
+    },
+    {
+      "ac": "AC04",
+      "id": "quality.gate-check",
+      "name": "质量门禁判定",
+      "description": "按门禁规则判定通过/阻断并输出原因码",
+      "inputs": ["gateRules", "evidence"],
+      "outputs": ["gateResult"],
+      "errorCodes": ["QUALITY_INVALID_INPUT", "QUALITY_GATE_BLOCKED"]
+    },
+    {
+      "ac": "AC05",
+      "id": "quality.report-emit",
+      "name": "质量报告输出",
+      "description": "汇总核对、缺陷、回归与门禁结果生成质量报告",
+      "inputs": ["acceptanceReport", "defects", "regressionPlan", "gateResult"],
+      "outputs": ["qualityReport"],
+      "errorCodes": ["QUALITY_INVALID_INPUT"]
+    }
+  ],
+  "errorCodes": {
+    "QUALITY_INVALID_INPUT": "入参校验失败",
+    "QUALITY_MISSING_DELIVERABLE": "必需产物缺失",
+    "QUALITY_GATE_BLOCKED": "质量门禁阻断",
+    "QUALITY_DUPLICATE_SUBMIT": "重复提交（幂等命中）"
+  },
+  "idempotency": {
+    "supported": true,
+    "keyField": "requestId",
+    "strategy": "dedupe-by-requestId"
+  },
+  "writeScope": ["cloud/agent/roles/quality/**"]
+}

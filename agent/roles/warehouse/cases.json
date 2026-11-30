@@ -1,0 +1,249 @@
+{
+  "role": "warehouse",
+  "module": "A-ROLE",
+  "domain": "agent",
+  "version": "1.0.0",
+  "cases": [
+    {
+      "id": "WH-CASE-001",
+      "capabilityId": "AC01",
+      "title": "正常入库收货",
+      "type": "normal",
+      "input": {
+        "purchaseOrderId": "PO-20240101-001",
+        "sku": "SKU-1001",
+        "quantity": 50,
+        "warehouseId": "WH-SH-01"
+      },
+      "expected": {
+        "status": "success",
+        "hasInboundOrderId": true
+      }
+    },
+    {
+      "id": "WH-CASE-002",
+      "capabilityId": "AC01",
+      "title": "入库参数非法（数量为负）",
+      "type": "invalid-param",
+      "input": {
+        "purchaseOrderId": "PO-20240101-002",
+        "sku": "SKU-1001",
+        "quantity": -5,
+        "warehouseId": "WH-SH-01"
+      },
+      "expected": {
+        "status": "error",
+        "errorCode": "INVALID_PARAM"
+      }
+    },
+    {
+      "id": "WH-CASE-003",
+      "capabilityId": "AC01",
+      "title": "入库重复提交（幂等）",
+      "type": "duplicate-submit",
+      "input": {
+        "purchaseOrderId": "PO-20240101-001",
+        "sku": "SKU-1001",
+        "quantity": 50,
+        "warehouseId": "WH-SH-01"
+      },
+      "expected": {
+        "status": "success",
+        "idempotent": true,
+        "sameInboundOrderId": true
+      }
+    },
+    {
+      "id": "WH-CASE-004",
+      "capabilityId": "AC02",
+      "title": "正常出库发货",
+      "type": "normal",
+      "input": {
+        "salesOrderId": "SO-20240101-001",
+        "sku": "SKU-1001",
+        "quantity": 10,
+        "warehouseId": "WH-SH-01"
+      },
+      "expected": {
+        "status": "success",
+        "hasOutboundOrderId": true
+      }
+    },
+    {
+      "id": "WH-CASE-005",
+      "capabilityId": "AC02",
+      "title": "出库参数非法（缺少 SKU）",
+      "type": "invalid-param",
+      "input": {
+        "salesOrderId": "SO-20240101-002",
+        "sku": "",
+        "quantity": 10,
+        "warehouseId": "WH-SH-01"
+      },
+      "expected": {
+        "status": "error",
+        "errorCode": "INVALID_PARAM"
+      }
+    },
+    {
+      "id": "WH-CASE-006",
+      "capabilityId": "AC02",
+      "title": "出库重复提交（幂等）",
+      "type": "duplicate-submit",
+      "input": {
+        "salesOrderId": "SO-20240101-001",
+        "sku": "SKU-1001",
+        "quantity": 10,
+        "warehouseId": "WH-SH-01"
+      },
+      "expected": {
+        "status": "success",
+        "idempotent": true,
+        "sameOutboundOrderId": true
+      }
+    },
+    {
+      "id": "WH-CASE-007",
+      "capabilityId": "AC03",
+      "title": "正常库存盘点",
+      "type": "normal",
+      "input": {
+        "warehouseId": "WH-SH-01",
+        "locationCode": "A-01-01",
+        "countedItems": [
+          { "sku": "SKU-1001", "counted": 48 }
+        ]
+      },
+      "expected": {
+        "status": "success",
+        "hasStocktakeId": true,
+        "hasDiffReport": true
+      }
+    },
+    {
+      "id": "WH-CASE-008",
+      "capabilityId": "AC03",
+      "title": "盘点参数非法（库位为空）",
+      "type": "invalid-param",
+      "input": {
+        "warehouseId": "WH-SH-01",
+        "locationCode": "",
+        "countedItems": []
+      },
+      "expected": {
+        "status": "error",
+        "errorCode": "INVALID_PARAM"
+      }
+    },
+    {
+      "id": "WH-CASE-009",
+      "capabilityId": "AC03",
+      "title": "盘点重复提交（幂等）",
+      "type": "duplicate-submit",
+      "input": {
+        "warehouseId": "WH-SH-01",
+        "locationCode": "A-01-01",
+        "countedItems": [
+          { "sku": "SKU-1001", "counted": 48 }
+        ]
+      },
+      "expected": {
+        "status": "success",
+        "idempotent": true,
+        "sameStocktakeId": true
+      }
+    },
+    {
+      "id": "WH-CASE-010",
+      "capabilityId": "AC04",
+      "title": "正常库位管理",
+      "type": "normal",
+      "input": {
+        "warehouseId": "WH-SH-01",
+        "locationCode": "B-02-03",
+        "capacity": 200
+      },
+      "expected": {
+        "status": "success",
+        "hasLocationId": true
+      }
+    },
+    {
+      "id": "WH-CASE-011",
+      "capabilityId": "AC04",
+      "title": "库位参数非法（容量非正）",
+      "type": "invalid-param",
+      "input": {
+        "warehouseId": "WH-SH-01",
+        "locationCode": "B-02-03",
+        "capacity": 0
+      },
+      "expected": {
+        "status": "error",
+        "errorCode": "INVALID_PARAM"
+      }
+    },
+    {
+      "id": "WH-CASE-012",
+      "capabilityId": "AC04",
+      "title": "库位重复提交（幂等）",
+      "type": "duplicate-submit",
+      "input": {
+        "warehouseId": "WH-SH-01",
+        "locationCode": "B-02-03",
+        "capacity": 200
+      },
+      "expected": {
+        "status": "success",
+        "idempotent": true,
+        "sameLocationId": true
+      }
+    },
+    {
+      "id": "WH-CASE-013",
+      "capabilityId": "AC05",
+      "title": "正常库存预警",
+      "type": "normal",
+      "input": {
+        "warehouseId": "WH-SH-01",
+        "sku": "SKU-1001",
+        "threshold": 20
+      },
+      "expected": {
+        "status": "success",
+        "hasAlertId": true
+      }
+    },
+    {
+      "id": "WH-CASE-014",
+      "capabilityId": "AC05",
+      "title": "预警参数非法（阈值为负）",
+      "type": "invalid-param",
+      "input": {
+        "warehouseId": "WH-SH-01",
+        "sku": "SKU-1001",
+        "threshold": -1
+      },
+      "expected": {
+        "status": "error",
+        "errorCode": "INVALID_PARAM"
+      }
+    },
+    {
+      "id": "WH-CASE-015",
+      "capabilityId": "AC05",
+      "title": "预警重复提交（幂等）",
+      "type": "duplicate-submit",
+      "input": {
+        "warehouseId": "WH-SH-01",
+        "sku": "SKU-1001",
+        "threshold": 20
+      },
+      "expected": {
+        "status": "success",
+        "idempotent": true,
+        "sameAlertId": true
+      }
+    }
+  ]
+}

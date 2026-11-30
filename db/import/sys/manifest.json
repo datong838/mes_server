@@ -1,0 +1,68 @@
+{
+  "card": "T-X1-sys",
+  "api": "X1.sys",
+  "module": "TNET",
+  "domain": "import",
+  "target_schema": "staging",
+  "depends_on": ["T-X0-stage", "T-X0-key-map"],
+  "entry": "import.sql",
+  "checksum_file": "checksum.sha256",
+  "dialect": "postgresql",
+  "transactional": true,
+  "idempotent": true,
+  "pii": true,
+  "tables": [
+    {
+      "name": "sys_user",
+      "staging_table": "staging.sys_user",
+      "key_entity": "sys_user",
+      "shards": [
+        "staging.sys_user_shard_a",
+        "staging.sys_user_shard_b",
+        "staging.sys_user_shard_c"
+      ],
+      "merge_view": "staging.sys_user_merged",
+      "row_count": 1024,
+      "pii_columns": ["mobile", "email"],
+      "bom_strip_columns": ["username", "display_name", "mobile", "email"],
+      "checksum": "sha256:5f1c2a9e7b3d4c8a1e6f0b2d9c7a4e3f8b1d6c0a2e5f9b7d3c8a1e4f6b0d2c9a"
+    },
+    {
+      "name": "sys_role_permission",
+      "staging_table": "staging.sys_role_permission",
+      "key_entity": "sys_role_permission",
+      "shards": [
+        "staging.sys_role_permission_shard_a",
+        "staging.sys_role_permission_shard_b"
+      ],
+      "merge_view": "staging.sys_role_permission_merged",
+      "row_count": 2048,
+      "pii_columns": [],
+      "bom_strip_columns": ["role_code", "permission"],
+      "checksum": "sha256:8d4e1b6a3c9f2e7d0b5a8c1f4e6d9b2a7c3f0e5d8b1a4c6f9e2d7b0a3c5f8e1d"
+    },
+    {
+      "name": "sys_audit_log",
+      "staging_table": "staging.sys_audit_log",
+      "key_entity": "sys_audit_log",
+      "shards": [
+        "staging.sys_audit_log_shard_a",
+        "staging.sys_audit_log_shard_b"
+      ],
+      "merge_view": "staging.sys_audit_log_merged",
+      "row_count": 4096,
+      "pii_columns": ["client_ip", "user_agent"],
+      "bom_strip_columns": ["action", "resource", "user_agent"],
+      "checksum": "sha256:2b7f0c4e9a1d6b3f8c5e2a7d0b4f9c1e6a3d8b5f2c7e0a4d9b6f1c3e8a5d0b7f"
+    }
+  ],
+  "totals": {
+    "table_count": 3,
+    "row_count": 7168
+  },
+  "verification": {
+    "row_count_source": "manifest.tables[].row_count",
+    "enforced_in_sql": true,
+    "on_mismatch": "rollback"
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "version": "1.0.0",
+  "roles": {
+    "admin": ["*"],
+    "engineer": [
+      "object:read",
+      "object:write",
+      "version:read",
+      "version:write",
+      "relation:read",
+      "relation:write",
+      "decision:read",
+      "ledger:read"
+    ],
+    "reviewer": [
+      "object:read",
+      "version:read",
+      "relation:read",
+      "decision:read",
+      "decision:approve",
+      "ledger:read"
+    ],
+    "auditor": [
+      "object:read",
+      "version:read",
+      "relation:read",
+      "decision:read",
+      "ledger:read"
+    ],
+    "viewer": [
+      "object:read",
+      "version:read",
+      "relation:read"
+    ]
+  }
+}

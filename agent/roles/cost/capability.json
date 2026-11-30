@@ -1,0 +1,135 @@
+{
+  "schemaVersion": "1.0.0",
+  "role": "cost",
+  "module": "A-ROLE",
+  "domain": "agent",
+  "taskCard": "T-R7-cost",
+  "displayName": "成本核算岗",
+  "description": "负责项目成本归集、成本核算、成本偏差分析与降本建议的岗位能力声明。",
+  "imAccount": {
+    "accountId": "agent-cost",
+    "oneRoleOneAccount": true,
+    "shared": false,
+    "impersonationAllowed": false,
+    "freezeOnLeave": true
+  },
+  "wakeRules": {
+    "defaultMode": "silent-listen",
+    "rules": [
+      {
+        "id": "mention",
+        "type": "mention",
+        "description": "被 @ 时唤醒",
+        "enabled": true
+      },
+      {
+        "id": "command-word",
+        "type": "command-word",
+        "description": "收到指令词（如 成本核算/成本分析/降本）时唤醒",
+        "enabled": true,
+        "words": ["成本核算", "成本分析", "成本偏差", "降本", "cost"]
+      },
+      {
+        "id": "task-topic",
+        "type": "task-topic",
+        "description": "任务话题命中成本域时唤醒",
+        "enabled": true,
+        "topics": ["cost", "budget", "expense"]
+      }
+    ],
+    "doNotDisturb": {
+      "supported": true,
+      "configurable": true
+    }
+  },
+  "capabilityUnits": [
+    {
+      "id": "AC-COST-01",
+      "name": "成本归集",
+      "description": "按项目/科目/期间归集人工、材料、设备等成本项",
+      "inputs": ["projectId", "period", "costItems"],
+      "outputs": ["costLedger"],
+      "parts": {
+        "inputSchema": true,
+        "outputSchema": true,
+        "validator": true,
+        "handler": true,
+        "service": true,
+        "repo": true,
+        "errorCodes": true,
+        "idempotency": true,
+        "auditLog": true,
+        "tests": true
+      }
+    },
+    {
+      "id": "AC-COST-02",
+      "name": "成本核算",
+      "description": "基于归集台账计算单位成本与总成本",
+      "inputs": ["projectId", "period", "quantity"],
+      "outputs": ["unitCost", "totalCost"],
+      "parts": {
+        "inputSchema": true,
+        "outputSchema": true,
+        "validator": true,
+        "handler": true,
+        "service": true,
+        "repo": true,
+        "errorCodes": true,
+        "idempotency": true,
+        "auditLog": true,
+        "tests": true
+      }
+    },
+    {
+      "id": "AC-COST-03",
+      "name": "成本偏差分析",
+      "description": "对比预算与实际成本，输出偏差率与偏差原因",
+      "inputs": ["projectId", "period", "budget"],
+      "outputs": ["variance", "varianceRate", "reasons"],
+      "parts": {
+        "inputSchema": true,
+        "outputSchema": true,
+        "validator": true,
+        "handler": true,
+        "service": true,
+        "repo": true,
+        "errorCodes": true,
+        "idempotency": true,
+        "auditLog": true,
+        "tests": true
+      }
+    },
+    {
+      "id": "AC-COST-04",
+      "name": "降本建议",
+      "description": "基于偏差分析生成可执行的降本建议清单",
+      "inputs": ["projectId", "period", "variance"],
+      "outputs": ["suggestions"],
+      "parts": {
+        "inputSchema": true,
+        "outputSchema": true,
+        "validator": true,
+        "handler": true,
+        "service": true,
+        "repo": true,
+        "errorCodes": true,
+        "idempotency": true,
+        "auditLog": true,
+        "tests": true
+      }
+    }
+  ],
+  "errorCodes": [
+    { "code": "COST_INVALID_INPUT", "httpStatus": 400, "message": "入参校验失败" },
+    { "code": "COST_NOT_FOUND", "httpStatus": 404, "message": "成本台账不存在" },
+    { "code": "COST_DUPLICATE_SUBMIT", "httpStatus": 409, "message": "重复提交（幂等命中）" },
+    { "code": "COST_ACCOUNT_FROZEN", "httpStatus": 423, "message": "岗位账号已冻结" },
+    { "code": "COST_INTERNAL", "httpStatus": 500, "message": "内部错误" }
+  ],
+  "dependencies": [
+    "T-Z2-cap-registry",
+    "T-Q1-agent-account",
+    "T-Q3-wake-rules"
+  ]
+}

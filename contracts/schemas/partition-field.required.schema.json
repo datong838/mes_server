@@ -1,0 +1,114 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mes.example.com/contracts/schemas/partition-field.required.schema.json",
+  "title": "PartitionFieldRequired",
+  "description": "全表分区字段契约：每张表必备租户字段 + 分区字段 created_at。业务表 tenant_id + created_at；tenant 身份根表 id + created_at。字段均为普通持久列 NOT NULL，禁生成列/可空 posted_at/当前时间补填。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "tableName",
+    "category",
+    "tenantField",
+    "partitionField",
+    "decision"
+  ],
+  "properties": {
+    "tableName": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^[a-z][a-z0-9_]*$",
+      "description": "表名，小写蛇形。"
+    },
+    "category": {
+      "type": "string",
+      "enum": ["identity", "ledger", "voucher", "invoice", "audit", "org", "mdm", "inventory", "purchase", "sales", "contract", "asset", "budget", "cost", "tax", "bank", "currency", "period", "fiscal", "report", "workflow", "notify", "file", "config", "session", "security", "infra", "job", "queue", "monitor", "comment", "tag", "price", "discount", "promotion", "shipment", "project", "planning", "kpi", "dashboard", "widget", "layout", "theme", "preference", "locale", "import", "export", "webhook", "integration", "sync", "snapshot", "version", "archive", "retention", "privacy", "feature", "subscription", "billing", "usage"],
+      "description": "表所属业务域。"
+    },
+    "tenantField": {
+      "type": "string",
+      "enum": ["tenant_id", "id"],
+      "description": "租户字段：业务表为 tenant_id；tenant 身份根表为 id（即租户身份，方案27§根tenant引用id）。"
+    },
+    "partitionField": {
+      "type": "string",
+      "const": "created_at",
+      "description": "分区字段固定为 created_at，普通持久列 NOT NULL，登记时间非业务日期。"
+    },
+    "decision": {
+      "type": "string",
+      "enum": ["plain", "future_partition", "identity"],
+      "description": "逐表决定三选一：保持普通 / 未来分区键 / 独立身份登记。"
+    },
+    "granularity": {
+      "type": ["string", "null"],
+      "enum": ["month", "year", null],
+      "description": "未来分区粒度；plain/identity 为 null。"
+    },
+    "startYear": {
+      "type": ["integer", "null"],
+      "minimum": 2024,
+      "maximum": 2100,
+      "description": "未来分区起始年份；plain/identity 为 null。"
+    },
+    "rationale": {
+      "type": "string",
+      "minLength": 1,
+      "description": "决定理由。"
+    },
+    "reference": {
+      "type": "string",
+      "minLength": 1,
+      "description": "引用去向（契约章节锚点）。"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": { "decision": { "const": "future_partition" } },
+        "required": ["decision"]
+      },
+      "then": {
+        "required": ["granularity", "startYear"],
+        "properties": {
+          "granularity": { "enum": ["month", "year"] },
+          "startYear": { "type": "integer", "minimum": 2024, "maximum": 2100 }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": { "decision": { "enum": ["plain", "identity"] } },
+        "required": ["decision"]
+      },
+      "then": {
+        "properties": {
+          "granularity": { "type": "null" },
+          "startYear": { "type": "null" }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": { "category": { "const": "identity" } },
+        "required": ["category"]
+      },
+      "then": {
+        "properties": {
+          "tenantField": { "const": "id" },
+          "decision": { "const": "identity" }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": { "category": { "not": { "const": "identity" } } },
+        "required": ["category"]
+      },
+      "then": {
+        "properties": {
+          "tenantField": { "const": "tenant_id" }
+        }
+      }
+    }
+  ]
+}

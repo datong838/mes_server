@@ -1,0 +1,127 @@
+{
+  "$schema": "https://mes.local/schemas/agent-role-cases.v1.json",
+  "role": "purchase",
+  "module": "A-ROLE",
+  "domain": "agent",
+  "version": "1.0.0",
+  "description": "采购岗位 Agent 验收用例集：覆盖正常路径、参数非法、重复提交（幂等）三类场景。",
+  "cases": [
+    {
+      "id": "PURCHASE-CASE-001",
+      "capabilityId": "AC-PURCHASE-01",
+      "type": "happy-path",
+      "title": "合法采购申请受理成功",
+      "input": {
+        "requesterId": "user-1001",
+        "items": [{ "sku": "MAT-001", "quantity": 20, "unit": "pcs" }],
+        "expectedArrivalDate": "2025-06-30",
+        "budgetAccount": "BUD-2025-Q2"
+      },
+      "expect": { "ok": true, "status": "accepted", "hasPurchaseRequestId": true }
+    },
+    {
+      "id": "PURCHASE-CASE-002",
+      "capabilityId": "AC-PURCHASE-01",
+      "type": "invalid-input",
+      "title": "采购申请数量非法被拒绝",
+      "input": {
+        "requesterId": "user-1001",
+        "items": [{ "sku": "MAT-001", "quantity": 0, "unit": "pcs" }],
+        "expectedArrivalDate": "2025-06-30",
+        "budgetAccount": "BUD-2025-Q2"
+      },
+      "expect": { "ok": false, "errorCode": "PURCHASE_INVALID_INPUT" }
+    },
+    {
+      "id": "PURCHASE-CASE-003",
+      "capabilityId": "AC-PURCHASE-01",
+      "type": "duplicate-submit",
+      "title": "相同幂等键重复提交返回同一采购需求单",
+      "input": {
+        "idempotencyKey": "idem-pr-0001",
+        "requesterId": "user-1001",
+        "items": [{ "sku": "MAT-001", "quantity": 20, "unit": "pcs" }],
+        "expectedArrivalDate": "2025-06-30",
+        "budgetAccount": "BUD-2025-Q2"
+      },
+      "expect": { "ok": true, "samePurchaseRequestId": true, "duplicateSuppressed": true }
+    },
+    {
+      "id": "PURCHASE-CASE-004",
+      "capabilityId": "AC-PURCHASE-02",
+      "type": "happy-path",
+      "title": "合格供应商比价生成推荐结果",
+      "input": { "purchaseRequestId": "PR-0001", "supplierIds": ["SUP-A", "SUP-B"] },
+      "expect": { "ok": true, "hasComparisonId": true, "hasRecommendedSupplierId": true }
+    },
+    {
+      "id": "PURCHASE-CASE-005",
+      "capabilityId": "AC-PURCHASE-02",
+      "type": "invalid-input",
+      "title": "供应商列表为空被拒绝",
+      "input": { "purchaseRequestId": "PR-0001", "supplierIds": [] },
+      "expect": { "ok": false, "errorCode": "PURCHASE_INVALID_INPUT" }
+    },
+    {
+      "id": "PURCHASE-CASE-006",
+      "capabilityId": "AC-PURCHASE-02",
+      "type": "duplicate-submit",
+      "title": "同一采购需求单重复比价返回同一比价单",
+      "input": { "idempotencyKey": "idem-cmp-0001", "purchaseRequestId": "PR-0001", "supplierIds": ["SUP-A", "SUP-B"] },
+      "expect": { "ok": true, "sameComparisonId": true, "duplicateSuppressed": true }
+    },
+    {
+      "id": "PURCHASE-CASE-007",
+      "capabilityId": "AC-PURCHASE-03",
+      "type": "happy-path",
+      "title": "审批通过后下达采购订单成功",
+      "input": { "comparisonId": "CMP-0001", "supplierId": "SUP-A", "amount": 12000, "approvalId": "APR-0001" },
+      "expect": { "ok": true, "status": "placed", "hasPurchaseOrderId": true }
+    },
+    {
+      "id": "PURCHASE-CASE-008",
+      "capabilityId": "AC-PURCHASE-03",
+      "type": "invalid-input",
+      "title": "超阈值金额缺少审批被拒绝",
+      "input": { "comparisonId": "CMP-0001", "supplierId": "SUP-A", "amount": 80000, "approvalId": null },
+      "expect": { "ok": false, "errorCode": "PURCHASE_APPROVAL_REQUIRED" }
+    },
+    {
+      "id": "PURCHASE-CASE-009",
+      "capabilityId": "AC-PURCHASE-03",
+      "type": "duplicate-submit",
+      "title": "相同幂等键重复下单返回同一采购订单",
+      "input": { "idempotencyKey": "idem-po-0001", "comparisonId": "CMP-0001", "supplierId": "SUP-A", "amount": 12000, "approvalId": "APR-0001" },
+      "expect": { "ok": true, "samePurchaseOrderId": true, "duplicateSuppressed": true }
+    },
+    {
+      "id": "PURCHASE-CASE-010",
+      "capabilityId": "AC-PURCHASE-04",
+      "type": "happy-path",
+      "title": "超期未到货生成跟催任务",
+      "input": { "purchaseOrderId": "PO-0001", "asOfDate": "2025-07-10" },
+      "expect": { "ok": true, "hasFollowUpTaskId": true, "overdueDays": 10 }
+    },
+    {
+      "id": "PURCHASE-CASE-011",
+      "capabilityId": "AC-PURCHASE-04",
+      "type": "invalid-input",
+      "title": "日期格式非法被拒绝",
+      "input": { "purchaseOrderId": "PO-0001", "asOfDate": "not-a-date" },
+      "expect": { "ok": false, "errorCode": "PURCHASE_INVALID_INPUT" }
+    },
+    {
+      "id": "PURCHASE-CASE-012",
+      "capabilityId": "AC-PURCHASE-04",
+      "type": "duplicate-submit",
+      "title": "同一订单同一日期重复跟催返回同一任务",
+      "input": { "idempotencyKey": "idem-fu-0001", "purchaseOrderId": "PO-0001", "asOfDate": "2025-07-10" },
+      "expect": { "ok": true, "sameFollowUpTaskId": true, "duplicateSuppressed": true }
+    }
+  ],
+  "coverage": {
+    "happy-path": ["PURCHASE-CASE-001", "PURCHASE-CASE-004", "PURCHASE-CASE-007", "PURCHASE-CASE-010"],
+    "invalid-input": ["PURCHASE-CASE-002", "PURCHASE-CASE-005", "PURCHASE-CASE-008", "PURCHASE-CASE-011"],
+    "duplicate-submit": ["PURCHASE-CASE-003", "PURCHASE-CASE-006", "PURCHASE-CASE-009", "PURCHASE-CASE-012"]
+  }
+}

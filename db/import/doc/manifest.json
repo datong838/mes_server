@@ -1,0 +1,43 @@
+{
+  "module": "TNET",
+  "domain": "import",
+  "card": "T-X1-doc",
+  "api": "X1.doc",
+  "target_schema": "staging",
+  "source_shards": [
+    "staging.doc_raw_shard_0",
+    "staging.doc_raw_shard_1",
+    "staging.doc_raw_shard_2",
+    "staging.doc_raw_shard_3"
+  ],
+  "features": {
+    "shard_merge": true,
+    "bom_strip": true,
+    "checksum_verify": true,
+    "idempotent": true
+  },
+  "tables": [
+    { "name": "doc_document", "row_count": 5, "primary_key": ["id"] },
+    { "name": "doc_version", "row_count": 5, "primary_key": ["id"], "unique": [["document_id", "version_no"]] },
+    { "name": "doc_approval_flow", "row_count": 5, "primary_key": ["id"] },
+    { "name": "doc_approval_task", "row_count": 5, "primary_key": ["id"], "unique": [["flow_id", "step_no"]] },
+    { "name": "doc_attachment", "row_count": 5, "primary_key": ["id"] }
+  ],
+  "row_count": 25,
+  "row_count_by_table": {
+    "doc_document": 5,
+    "doc_version": 5,
+    "doc_approval_flow": 5,
+    "doc_approval_task": 5,
+    "doc_attachment": 5
+  },
+  "files": [
+    { "path": "cloud/db/import/doc/import.sql", "role": "ddl+dml" },
+    { "path": "cloud/db/import/doc/manifest.json", "role": "manifest" },
+    { "path": "cloud/db/import/doc/checksum.sha256", "role": "checksum" }
+  ],
+  "upstream": {
+    "staging_schema": "T-X0-stage",
+    "key_map": "T-X0-key-map"
+  }
+}

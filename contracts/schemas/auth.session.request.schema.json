@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tnet.mes/contracts/schemas/auth.session.request.schema.json",
+  "title": "auth.session.request",
+  "description": "Session validation request; token may be supplied in body or header.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "token": {
+      "type": "string",
+      "minLength": 16,
+      "description": "Bearer token to validate."
+    },
+    "refresh": {
+      "type": "boolean",
+      "default": false,
+      "description": "When true, attempt to refresh the session."
+    }
+  }
+}

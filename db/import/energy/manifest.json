@@ -1,0 +1,57 @@
+{
+  "task": "T-X1-energy",
+  "api": "X1.energy",
+  "module": "TNET",
+  "domain": "import",
+  "schema": "staging",
+  "depends_on": ["T-X0-stage", "T-X0-key-map"],
+  "entry": "import.sql",
+  "checksum_file": "checksum.sha256",
+  "tables": [
+    {
+      "name": "energy_meter",
+      "row_count": 120,
+      "primary_key": "id",
+      "legacy_key": "legacy_key",
+      "shard_pattern": "staging.energy_meter_shard_*"
+    },
+    {
+      "name": "energy_reading",
+      "row_count": 4800,
+      "primary_key": "id",
+      "legacy_key": "legacy_key",
+      "shard_pattern": "staging.energy_reading_shard_*"
+    },
+    {
+      "name": "energy_bom",
+      "row_count": 240,
+      "primary_key": "id",
+      "legacy_key": "legacy_key",
+      "shard_pattern": "staging.energy_bom_shard_*",
+      "transform": ["dedupe", "drop_self_loop", "recompute_depth"]
+    },
+    {
+      "name": "energy_import_check",
+      "row_count": 3,
+      "primary_key": "id",
+      "purpose": "row_count verification"
+    }
+  ],
+  "row_count": 5163,
+  "row_count_breakdown": {
+    "energy_meter": 120,
+    "energy_reading": 4800,
+    "energy_bom": 240,
+    "energy_import_check": 3
+  },
+  "checks": [
+    "staging schema exists",
+    "staging.key_map exists",
+    "shard merge idempotent (ON CONFLICT DO NOTHING)",
+    "legacy_key -> uuid remap via key_map",
+    "bom self-loop removed",
+    "bom duplicate removed",
+    "bom depth recomputed (max 32)",
+    "actual row_count equals manifest row_count"
+  ]
+}

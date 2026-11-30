@@ -1,0 +1,114 @@
+{
+  "$schema": "https://mes.local/schemas/agent-role-capability.v1.json",
+  "role": "dispatcher",
+  "module": "A-ROLE",
+  "domain": "agent",
+  "version": "1.0.0",
+  "displayName": "调度员",
+  "description": "接收 IM 话题消息，按能力注册表与话题绑定规则把任务分派到对应岗位账号；跨话题追问先重建上下文，禁止以 chat_id 代替 topic_id。",
+  "imAccount": {
+    "accountId": "agent-dispatcher",
+    "oneRoleOneAccount": true,
+    "sharedAccountForbidden": true,
+    "impersonationForbidden": true,
+    "offDutyFreeze": true
+  },
+  "capabilities": [
+    {
+      "id": "AC01",
+      "name": "topic-bind",
+      "description": "将入站消息绑定到 任务号 + 基版本 + 话题，禁止 chat_id 代 topic_id",
+      "requires": ["cloud/im/rules/topic.ts", "cloud/im/rules/topic.json"],
+      "inputs": ["chat_id", "topic_id", "task_no", "base_version"],
+      "outputs": ["binding"],
+      "errorCodes": ["E_INVALID_INPUT", "E_TOPIC_MISSING", "E_CHAT_ID_AS_TOPIC"]
+    },
+    {
+      "id": "AC02",
+      "name": "capability-lookup",
+      "description": "从 AC01–AC14 能力单元注册表查询目标能力单元，10 部件缺一不注册",
+      "requires": ["cloud/agent/capability/registry.ts", "cloud/agent/capability/ac01-14.json"],
+      "inputs": ["capability_id"],
+      "outputs": ["capability_unit"],
+      "errorCodes": ["E_INVALID_INPUT", "E_CAPABILITY_NOT_REGISTERED", "E_CAPABILITY_INCOMPLETE"]
+    },
+    {
+      "id": "AC03",
+      "name": "account-resolve",
+      "description": "按岗位解析唯一 IM 账号，校验一岗一号与离岗冻结",
+      "requires": ["cloud/im/agents/accounts.json", "cloud/im/agents/guard.ts"],
+      "inputs": ["role"],
+      "outputs": ["account"],
+      "errorCodes": ["E_INVALID_INPUT", "E_ROLE_UNKNOWN", "E_ACCOUNT_SHARED", "E_ACCOUNT_FROZEN"]
+    },
+    {
+      "id": "AC04",
+      "name": "context-rebuild",
+      "description": "跨话题追问时先重建上下文再分派",
+      "requires": ["cloud/im/rules/topic.ts"],
+      "inputs": ["from_topic_id", "to_topic_id", "task_no"],
+      "outputs": ["context"],
+      "errorCodes": ["E_INVALID_INPUT", "E_TOPIC_MISSING", "E_CONTEXT_REBUILD_FAILED"]
+    },
+    {
+      "id": "AC05",
+      "name": "dispatch",
+      "description": "生成分派指令并投递到目标岗位账号",
+      "requires": ["cloud/im/agents/guard.ts", "cloud/agent/capability/registry.ts"],
+      "inputs": ["binding", "capability_id", "role"],
+      "outputs": ["dispatch_order"],
+      "errorCodes": ["E_INVALID_INPUT", "E_DISPATCH_REJECTED", "E_ACCOUNT_FROZEN"]
+    },
+    {
+      "id": "AC06",
+      "name": "idempotent-replay",
+      "description": "同一 任务号+基版本+话题 的重复提交返回首次结果，不重复投递",
+      "requires": ["cloud/im/rules/topic.ts"],
+      "inputs": ["idempotency_key"],
+      "outputs": ["dispatch_order"],
+      "errorCodes": ["E_INVALID_INPUT", "E_DUPLICATE_REPLAY"]
+    },
+    {
+      "id": "AC07",
+      "name": "observer-handoff",
+      "description": "把过程记录缓冲与候选记录交给发起人确认",
+      "requires": ["cloud/im/observer/buffer.ts", "cloud/im/observer/candidate.ts"],
+      "inputs": ["task_no", "topic_id"],
+      "outputs": ["candidate_record"],
+      "errorCodes": ["E_INVALID_INPUT", "E_OBSERVER_UNAVAILABLE"]
+    }
+  ],
+  "routing": {
+    "file": "routing.json",
+    "defaultStrategy": "capability-then-role",
+    "rejectOnMissingTopic": true,
+    "rejectOnChatIdAsTopic": true,
+    "rebuildContextOnCrossTopic": true,
+    "idempotency": {
+      "keyFields": ["task_no", "base_version", "topic_id"],
+      "onDuplicate": "return-first-result"
+    }
+  },
+  "errorCodes": [
+    "E_INVALID_INPUT",
+    "E_TOPIC_MISSING",
+    "E_CHAT_ID_AS_TOPIC",
+    "E_CAPABILITY_NOT_REGISTERED",
+    "E_CAPABILITY_INCOMPLETE",
+    "E_ROLE_UNKNOWN",
+    "E_ACCOUNT_SHARED",
+    "E_ACCOUNT_FROZEN",
+    "E_CONTEXT_REBUILD_FAILED",
+    "E_DISPATCH_REJECTED",
+    "E_DUPLICATE_REPLAY",
+    "E_OBSERVER_UNAVAILABLE"
+  ],
+  "acceptance": {
+    "gate": "G0",
+    "deliverables": [
+      "cloud/agent/roles/dispatcher/capability.json",
+      "cloud/agent/roles/dispatcher/routing.json"
+    ],
+    "verifyCommand": "set -e; test -s \"./cloud/agent/roles/dispatcher/capability.json\" && test -s \"./cloud/agent/roles/dispatcher/routing.json\" && echo \"VERIFY-PASS: all deliverables present\""
+  }
+}

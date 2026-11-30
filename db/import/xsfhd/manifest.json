@@ -1,0 +1,77 @@
+{
+  "task": "T-X1-xsfhd",
+  "api": "X1.xsfhd",
+  "module": "TNET",
+  "domain": "import",
+  "target_schema": "staging",
+  "source_system": "XSFHD",
+  "entry": "import.sql",
+  "checksum_file": "checksum.sha256",
+  "idempotent": true,
+  "dependencies": [
+    { "task": "T-X0-stage", "provides": "staging schema" },
+    { "task": "T-X0-key-map", "provides": "staging.key_map (legacy_id -> uuid)" }
+  ],
+  "features": {
+    "shard_merge": true,
+    "bom_expand": true,
+    "row_count_check": true
+  },
+  "tables": [
+    {
+      "name": "xsfhd_header",
+      "role": "header",
+      "source": "staging.xsfhd_shard_header",
+      "row_count": 1200,
+      "key_entity": "xsfhd_header",
+      "conflict_key": "id"
+    },
+    {
+      "name": "xsfhd_line",
+      "role": "line",
+      "source": "staging.xsfhd_shard_line",
+      "row_count": 8640,
+      "key_entity": "xsfhd_line",
+      "conflict_key": "id"
+    },
+    {
+      "name": "xsfhd_settle",
+      "role": "settle",
+      "source": "staging.xsfhd_shard_settle",
+      "row_count": 1180,
+      "key_entity": "xsfhd_settle",
+      "conflict_key": "id"
+    },
+    {
+      "name": "xsfhd_settle_line",
+      "role": "settle_line",
+      "source": "staging.xsfhd_shard_settle_line",
+      "row_count": 8640,
+      "key_entity": "xsfhd_settle_line",
+      "conflict_key": "id"
+    },
+    {
+      "name": "xsfhd_bom",
+      "role": "bom",
+      "source": "staging.xsfhd_shard_bom",
+      "row_count": 17280,
+      "key_entity": "xsfhd_bom",
+      "conflict_key": "id"
+    },
+    {
+      "name": "xsfhd_import_log",
+      "role": "log",
+      "source": "derived",
+      "row_count": 6,
+      "key_entity": null,
+      "conflict_key": "batch_id,table_name"
+    }
+  ],
+  "total_row_count": 36946,
+  "checks": [
+    "header_not_empty",
+    "no_orphan_line",
+    "no_orphan_bom",
+    "row_count_matches_manifest"
+  ]
+}

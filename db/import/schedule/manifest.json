@@ -1,0 +1,86 @@
+{
+  "task": "T-X1-schedule",
+  "api": "X1.schedule",
+  "module": "TNET",
+  "domain": "import",
+  "target_schema": "staging",
+  "source_batch": "T-X1-schedule",
+  "depends_on": [
+    "T-X0-stage",
+    "T-X0-key-map"
+  ],
+  "entry": "import.sql",
+  "checksum_file": "checksum.sha256",
+  "tables": [
+    {
+      "name": "schedule_plan",
+      "staging_table": "staging.schedule_plan",
+      "row_count": 3,
+      "primary_key": ["plan_id"],
+      "features": ["shard_merge"],
+      "columns": [
+        "plan_id",
+        "plan_no",
+        "shard_no",
+        "shard_total",
+        "merged_from",
+        "product_code",
+        "line_code",
+        "plan_qty",
+        "plan_start",
+        "plan_end",
+        "status",
+        "src_batch",
+        "loaded_at"
+      ]
+    },
+    {
+      "name": "schedule_bom",
+      "staging_table": "staging.schedule_bom",
+      "row_count": 5,
+      "primary_key": ["bom_id"],
+      "features": ["bom_expand"],
+      "columns": [
+        "bom_id",
+        "plan_id",
+        "parent_code",
+        "component_code",
+        "level_no",
+        "qty_per",
+        "unit",
+        "src_batch",
+        "loaded_at"
+      ]
+    },
+    {
+      "name": "schedule_check",
+      "staging_table": "staging.schedule_check",
+      "row_count": 3,
+      "primary_key": ["check_id"],
+      "features": ["validation"],
+      "columns": [
+        "check_id",
+        "plan_id",
+        "check_code",
+        "check_level",
+        "passed",
+        "message",
+        "src_batch",
+        "loaded_at"
+      ]
+    }
+  ],
+  "row_count": 11,
+  "key_map": {
+    "table": "staging.key_map",
+    "domain": "TNET",
+    "entities": ["schedule_plan", "schedule_bom", "schedule_check"],
+    "row_count": 11
+  },
+  "idempotent": true,
+  "transactional": true,
+  "verification": {
+    "row_count_check": true,
+    "expected_total": 11
+  }
+}

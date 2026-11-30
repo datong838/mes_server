@@ -1,0 +1,228 @@
+{
+  "schemaVersion": "1.0.0",
+  "task": "T-Q3-end-parity",
+  "module": "I-STAFF",
+  "domain": "im",
+  "baseline": "desktop",
+  "channels": [
+    {
+      "id": "desktop",
+      "name": "桌面端",
+      "login": "desktop-session",
+      "sdk": "tim-js-sdk",
+      "role": "baseline"
+    },
+    {
+      "id": "wecom-webview",
+      "name": "企微自建应用（webview）",
+      "login": "oauth-webview-silent",
+      "sdk": "tim-js-sdk",
+      "role": "mobile-primary"
+    },
+    {
+      "id": "wx-miniprogram",
+      "name": "微信小程序",
+      "login": "unionid-bound-direct",
+      "sdk": "tim-wx-sdk",
+      "role": "mobile-fallback"
+    }
+  ],
+  "capabilities": [
+    {
+      "id": "auth.silent-login",
+      "name": "免登/登录",
+      "desktop": "supported",
+      "wecom-webview": "supported",
+      "wx-miniprogram": "supported",
+      "verdict": "aligned",
+      "note": "三端解析出同一 staffId，身份同源"
+    },
+    {
+      "id": "conversation.list",
+      "name": "会话列表",
+      "desktop": "supported",
+      "wecom-webview": "supported",
+      "wx-miniprogram": "supported",
+      "verdict": "aligned",
+      "note": "三端进入同一 groupId"
+    },
+    {
+      "id": "message.history-roaming",
+      "name": "历史消息漫游",
+      "desktop": "supported",
+      "wecom-webview": "supported",
+      "wx-miniprogram": "supported",
+      "verdict": "aligned",
+      "note": ""
+    },
+    {
+      "id": "message.text-send-receive",
+      "name": "文本消息收发",
+      "desktop": "supported",
+      "wecom-webview": "supported",
+      "wx-miniprogram": "supported",
+      "verdict": "aligned",
+      "note": ""
+    },
+    {
+      "id": "card.custom-elem",
+      "name": "自定义卡片（TIMCustomElem）",
+      "desktop": "supported",
+      "wecom-webview": "supported",
+      "wx-miniprogram": "supported",
+      "verdict": "aligned",
+      "note": "payload 结构三端一致"
+    },
+    {
+      "id": "card.fallback-text",
+      "name": "卡片不可渲染降级为纯文本摘要",
+      "desktop": "supported",
+      "wecom-webview": "supported",
+      "wx-miniprogram": "supported",
+      "verdict": "aligned",
+      "note": "降级摘要含标题与关键字段，三端一致"
+    },
+    {
+      "id": "card.plan",
+      "name": "计划卡",
+      "desktop": "supported",
+      "wecom-webview": "supported",
+      "wx-miniprogram": "supported",
+      "verdict": "aligned",
+      "note": ""
+    },
+    {
+      "id": "card.receipt",
+      "name": "回执卡",
+      "desktop": "supported",
+      "wecom-webview": "supported",
+      "wx-miniprogram": "supported",
+      "verdict": "aligned",
+      "note": ""
+    },
+    {
+      "id": "card.pending-confirm",
+      "name": "待确认卡",
+      "desktop": "supported",
+      "wecom-webview": "supported",
+      "wx-miniprogram": "supported",
+      "verdict": "aligned",
+      "note": "操作回执以 cardId+action 为幂等键"
+    },
+    {
+      "id": "card.pending-confirm-action",
+      "name": "待确认卡操作回执",
+      "desktop": "supported",
+      "wecom-webview": "supported",
+      "wx-miniprogram": "supported",
+      "verdict": "aligned",
+      "note": "重复提交返回同一结果"
+    },
+    {
+      "id": "message.unread-read-receipt",
+      "name": "未读与已读回执",
+      "desktop": "supported",
+      "wecom-webview": "supported",
+      "wx-miniprogram": "supported",
+      "verdict": "aligned",
+      "note": ""
+    },
+    {
+      "id": "message.recall",
+      "name": "消息撤回",
+      "desktop": "supported",
+      "wecom-webview": "supported",
+      "wx-miniprogram": "supported",
+      "verdict": "aligned",
+      "note": ""
+    },
+    {
+      "id": "message.media",
+      "name": "文件/图片消息",
+      "desktop": "supported",
+      "wecom-webview": "supported",
+      "wx-miniprogram": "supported",
+      "verdict": "aligned",
+      "note": "小程序受包体积限制，走 CDN 直链（D-03）"
+    },
+    {
+      "id": "message.offline-compensation",
+      "name": "离线消息补偿",
+      "desktop": "supported",
+      "wecom-webview": "supported",
+      "wx-miniprogram": "supported",
+      "verdict": "aligned",
+      "note": "webview 重连后拉取；小程序 onShow 拉取"
+    },
+    {
+      "id": "session.multi-end-consistency",
+      "name": "多端会话一致性",
+      "desktop": "supported",
+      "wecom-webview": "supported",
+      "wx-miniprogram": "supported",
+      "verdict": "aligned",
+      "note": "同一 msgId 三端可见"
+    },
+    {
+      "id": "group.members-mention",
+      "name": "群成员与 @ 提醒",
+      "desktop": "supported",
+      "wecom-webview": "supported",
+      "wx-miniprogram": "supported",
+      "verdict": "aligned",
+      "note": ""
+    },
+    {
+      "id": "message.search",
+      "name": "消息搜索",
+      "desktop": "supported",
+      "wecom-webview": "supported",
+      "wx-miniprogram": "partial",
+      "verdict": "partial",
+      "note": "小程序仅本地缓存范围搜索（D-01）"
+    },
+    {
+      "id": "desktop.exclusive-interaction",
+      "name": "桌面端专属快捷操作（拖拽、多窗口）",
+      "desktop": "supported",
+      "wecom-webview": "not-applicable",
+      "wx-miniprogram": "not-applicable",
+      "verdict": "not-applicable",
+      "note": "平台形态差异，非能力缺失（D-02）"
+    }
+  ],
+  "differences": [
+    {
+      "id": "D-01",
+      "capability": "message.search",
+      "severity": "low",
+      "status": "accepted",
+      "description": "小程序端仅能搜索本地缓存范围内的消息，无法全量服务端搜索。",
+      "disposition": "接受为已知差异，标记 partial；后续版本评估服务端搜索接口接入。"
+    },
+    {
+      "id": "D-02",
+      "capability": "desktop.exclusive-interaction",
+      "severity": "none",
+      "status": "accepted",
+      "description": "移动端无拖拽与多窗口能力。",
+      "disposition": "标记 not-applicable，不计入对齐缺口。"
+    },
+    {
+      "id": "D-03",
+      "capability": "message.media",
+      "severity": "low",
+      "status": "resolved",
+      "description": "小程序对本地富媒体缓存有体积限制。",
+      "disposition": "改为 CDN 直链加载，标记 aligned 并附实现差异说明。"
+    }
+  ],
+  "summary": {
+    "total": 18,
+    "aligned": 16,
+    "partial": 1,
+    "notApplicable": 1,
+    "blocking": 0,
+    "conclusion": "员工端双通道在登录、会话、消息、卡片与降级五个核心维度与桌面端对齐；仅 1 项功能性已知差异（D-01）与 1 项平台形态差异（D-02），均已记录并处置。"
+  }
+}

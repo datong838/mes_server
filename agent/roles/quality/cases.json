@@ -1,0 +1,292 @@
+{
+  "$schema": "https://mes.local/schemas/agent-role-cases.v1.json",
+  "role": "quality",
+  "module": "A-ROLE",
+  "domain": "agent",
+  "version": "1.0.0",
+  "cases": [
+    {
+      "id": "quality-case-001",
+      "ac": "AC01",
+      "title": "验收标准核对-正常路径",
+      "type": "normal",
+      "input": {
+        "requestId": "req-q-001",
+        "taskCard": "T-R2-quality",
+        "deliverables": [
+          "cloud/agent/roles/quality/capability.json",
+          "cloud/agent/roles/quality/cases.json"
+        ]
+      },
+      "expect": {
+        "ok": true,
+        "code": "OK",
+        "allPresent": true,
+        "writeScopeCompliant": true
+      }
+    },
+    {
+      "id": "quality-case-002",
+      "ac": "AC01",
+      "title": "验收标准核对-参数非法",
+      "type": "invalid-params",
+      "input": {
+        "requestId": "req-q-002",
+        "taskCard": "",
+        "deliverables": []
+      },
+      "expect": {
+        "ok": false,
+        "code": "QUALITY_INVALID_INPUT"
+      }
+    },
+    {
+      "id": "quality-case-003",
+      "ac": "AC01",
+      "title": "验收标准核对-重复提交幂等",
+      "type": "idempotent",
+      "input": {
+        "requestId": "req-q-001",
+        "taskCard": "T-R2-quality",
+        "deliverables": [
+          "cloud/agent/roles/quality/capability.json",
+          "cloud/agent/roles/quality/cases.json"
+        ]
+      },
+      "expect": {
+        "ok": true,
+        "code": "QUALITY_DUPLICATE_SUBMIT",
+        "deduped": true
+      }
+    },
+    {
+      "id": "quality-case-004",
+      "ac": "AC02",
+      "title": "缺陷分级-正常路径",
+      "type": "normal",
+      "input": {
+        "requestId": "req-q-004",
+        "defect": {
+          "id": "BUG-1001",
+          "impact": "blocker",
+          "scope": "core"
+        }
+      },
+      "expect": {
+        "ok": true,
+        "code": "OK",
+        "severity": "P0"
+      }
+    },
+    {
+      "id": "quality-case-005",
+      "ac": "AC02",
+      "title": "缺陷分级-参数非法",
+      "type": "invalid-params",
+      "input": {
+        "requestId": "req-q-005",
+        "defect": {
+          "id": "",
+          "impact": "unknown",
+          "scope": ""
+        }
+      },
+      "expect": {
+        "ok": false,
+        "code": "QUALITY_INVALID_INPUT"
+      }
+    },
+    {
+      "id": "quality-case-006",
+      "ac": "AC02",
+      "title": "缺陷分级-重复提交幂等",
+      "type": "idempotent",
+      "input": {
+        "requestId": "req-q-004",
+        "defect": {
+          "id": "BUG-1001",
+          "impact": "blocker",
+          "scope": "core"
+        }
+      },
+      "expect": {
+        "ok": true,
+        "code": "QUALITY_DUPLICATE_SUBMIT",
+        "deduped": true
+      }
+    },
+    {
+      "id": "quality-case-007",
+      "ac": "AC03",
+      "title": "回归计划生成-正常路径",
+      "type": "normal",
+      "input": {
+        "requestId": "req-q-007",
+        "changeSet": ["cloud/agent/roles/quality/capability.json"]
+      },
+      "expect": {
+        "ok": true,
+        "code": "OK",
+        "planSize": 1
+      }
+    },
+    {
+      "id": "quality-case-008",
+      "ac": "AC03",
+      "title": "回归计划生成-参数非法",
+      "type": "invalid-params",
+      "input": {
+        "requestId": "req-q-008",
+        "changeSet": "not-an-array"
+      },
+      "expect": {
+        "ok": false,
+        "code": "QUALITY_INVALID_INPUT"
+      }
+    },
+    {
+      "id": "quality-case-009",
+      "ac": "AC03",
+      "title": "回归计划生成-重复提交幂等",
+      "type": "idempotent",
+      "input": {
+        "requestId": "req-q-007",
+        "changeSet": ["cloud/agent/roles/quality/capability.json"]
+      },
+      "expect": {
+        "ok": true,
+        "code": "QUALITY_DUPLICATE_SUBMIT",
+        "deduped": true
+      }
+    },
+    {
+      "id": "quality-case-010",
+      "ac": "AC04",
+      "title": "质量门禁判定-正常路径",
+      "type": "normal",
+      "input": {
+        "requestId": "req-q-010",
+        "gateRules": [
+          {
+            "id": "deliverables-present",
+            "required": true
+          }
+        ],
+        "evidence": {
+          "deliverables-present": true
+        }
+      },
+      "expect": {
+        "ok": true,
+        "code": "OK",
+        "passed": true
+      }
+    },
+    {
+      "id": "quality-case-011",
+      "ac": "AC04",
+      "title": "质量门禁判定-参数非法",
+      "type": "invalid-params",
+      "input": {
+        "requestId": "req-q-011",
+        "gateRules": [],
+        "evidence": null
+      },
+      "expect": {
+        "ok": false,
+        "code": "QUALITY_INVALID_INPUT"
+      }
+    },
+    {
+      "id": "quality-case-012",
+      "ac": "AC04",
+      "title": "质量门禁判定-重复提交幂等",
+      "type": "idempotent",
+      "input": {
+        "requestId": "req-q-010",
+        "gateRules": [
+          {
+            "id": "deliverables-present",
+            "required": true
+          }
+        ],
+        "evidence": {
+          "deliverables-present": true
+        }
+      },
+      "expect": {
+        "ok": true,
+        "code": "QUALITY_DUPLICATE_SUBMIT",
+        "deduped": true
+      }
+    },
+    {
+      "id": "quality-case-013",
+      "ac": "AC05",
+      "title": "质量报告输出-正常路径",
+      "type": "normal",
+      "input": {
+        "requestId": "req-q-013",
+        "acceptanceReport": {
+          "allPresent": true
+        },
+        "defects": [],
+        "regressionPlan": [],
+        "gateResult": {
+          "passed": true
+        }
+      },
+      "expect": {
+        "ok": true,
+        "code": "OK",
+        "reportEmitted": true
+      }
+    },
+    {
+      "id": "quality-case-014",
+      "ac": "AC05",
+      "title": "质量报告输出-参数非法",
+      "type": "invalid-params",
+      "input": {
+        "requestId": "req-q-014",
+        "acceptanceReport": null,
+        "defects": null,
+        "regressionPlan": null,
+        "gateResult": null
+      },
+      "expect": {
+        "ok": false,
+        "code": "QUALITY_INVALID_INPUT"
+      }
+    },
+    {
+      "id": "quality-case-015",
+      "ac": "AC05",
+      "title": "质量报告输出-重复提交幂等",
+      "type": "idempotent",
+      "input": {
+        "requestId": "req-q-013",
+        "acceptanceReport": {
+          "allPresent": true
+        },
+        "defects": [],
+        "regressionPlan": [],
+        "gateResult": {
+          "passed": true
+        }
+      },
+      "expect": {
+        "ok": true,
+        "code": "QUALITY_DUPLICATE_SUBMIT",
+        "deduped": true
+      }
+    }
+  ],
+  "coverage": {
+    "AC01": ["quality-case-001", "quality-case-002", "quality-case-003"],
+    "AC02": ["quality-case-004", "quality-case-005", "quality-case-006"],
+    "AC03": ["quality-case-007", "quality-case-008", "quality-case-009"],
+    "AC04": ["quality-case-010", "quality-case-011", "quality-case-012"],
+    "AC05": ["quality-case-013", "quality-case-014", "quality-case-015"]
+  }
+}

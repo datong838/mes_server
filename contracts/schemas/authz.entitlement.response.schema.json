@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tnet.mes/contracts/schemas/authz.entitlement.response.schema.json",
+  "title": "authz.entitlement.response",
+  "description": "Entitlement decision results, one per requested check.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["userId", "results"],
+  "properties": {
+    "userId": { "type": "string", "minLength": 1 },
+    "results": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["resource", "action", "allowed"],
+        "properties": {
+          "resource": { "type": "string", "minLength": 1 },
+          "action": { "type": "string", "minLength": 1 },
+          "allowed": { "type": "boolean" },
+          "reason": { "type": "string" }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,72 @@
+{
+  "$schema": "https://mes.local/schemas/agent-role-capability.v1.json",
+  "role": "purchase",
+  "module": "A-ROLE",
+  "domain": "agent",
+  "displayName": "采购专员",
+  "version": "1.0.0",
+  "description": "采购岗位 Agent 能力声明：负责采购申请受理、供应商比价、采购订单下达与到货跟催，全部动作经 IM 账号一岗一号发起并受唤醒规则约束。",
+  "imAccount": {
+    "accountId": "agent-purchase",
+    "oneRoleOneAccount": true,
+    "sharedForbidden": true,
+    "impersonationForbidden": true,
+    "frozenOnLeave": true,
+    "source": "cloud/im/agents/accounts.json"
+  },
+  "wakeRules": {
+    "defaultMode": "silent-listen",
+    "rules": [
+      { "id": "mention", "type": "at", "enabled": true, "description": "被 @ 时唤醒" },
+      { "id": "command", "type": "command-keyword", "enabled": true, "keywords": ["采购", "下单", "比价", "询价", "到货"], "description": "命中指令词时唤醒" },
+      { "id": "task-topic", "type": "task-topic", "enabled": true, "topics": ["purchase", "procurement", "supplier"], "description": "任务话题匹配时唤醒" }
+    ],
+    "doNotDisturb": { "supported": true, "configurable": true },
+    "source": "cloud/im/rules/wake.json"
+  },
+  "capabilityUnits": [
+    {
+      "id": "AC-PURCHASE-01",
+      "name": "采购申请受理",
+      "description": "接收并校验采购申请（物料、数量、期望到货日、预算科目），生成采购需求单。",
+      "inputs": ["requesterId", "items", "expectedArrivalDate", "budgetAccount"],
+      "outputs": ["purchaseRequestId", "status"],
+      "errorCodes": ["PURCHASE_INVALID_INPUT", "PURCHASE_DUPLICATE_REQUEST", "PURCHASE_ACCOUNT_FROZEN"]
+    },
+    {
+      "id": "AC-PURCHASE-02",
+      "name": "供应商比价",
+      "description": "对同一采购需求单拉取合格供应商报价并生成比价结果与推荐供应商。",
+      "inputs": ["purchaseRequestId", "supplierIds"],
+      "outputs": ["comparisonId", "recommendedSupplierId", "quotes"],
+      "errorCodes": ["PURCHASE_REQUEST_NOT_FOUND", "PURCHASE_NO_QUALIFIED_SUPPLIER", "PURCHASE_INVALID_INPUT"]
+    },
+    {
+      "id": "AC-PURCHASE-03",
+      "name": "采购订单下达",
+      "description": "基于比价结果下达采购订单，校验金额阈值与审批状态，幂等提交。",
+      "inputs": ["comparisonId", "supplierId", "amount", "approvalId"],
+      "outputs": ["purchaseOrderId", "status"],
+      "errorCodes": ["PURCHASE_COMPARISON_NOT_FOUND", "PURCHASE_APPROVAL_REQUIRED", "PURCHASE_DUPLICATE_SUBMIT", "PURCHASE_INVALID_INPUT"]
+    },
+    {
+      "id": "AC-PURCHASE-04",
+      "name": "到货跟催",
+      "description": "按采购订单跟踪到货进度，超期未到货时生成跟催任务并通知相关方。",
+      "inputs": ["purchaseOrderId", "asOfDate"],
+      "outputs": ["followUpTaskId", "overdueDays"],
+      "errorCodes": ["PURCHASE_ORDER_NOT_FOUND", "PURCHASE_INVALID_INPUT"]
+    }
+  ],
+  "dependencies": [
+    { "task": "T-Z2-cap-registry", "artifact": "cloud/agent/capability/registry.ts", "required": true },
+    { "task": "T-Q1-agent-account", "artifact": "cloud/im/agents/accounts.json", "required": true },
+    { "task": "T-Q3-wake-rules", "artifact": "cloud/im/rules/wake.json", "required": true }
+  ],
+  "guardrails": {
+    "requireInputValidation": true,
+    "requireIdempotencyKey": true,
+    "maxOrderAmountWithoutApproval": 50000,
+    "auditLog": true
+  }
+}

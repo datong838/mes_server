@@ -1,0 +1,105 @@
+{
+  "role": "warehouse",
+  "module": "A-ROLE",
+  "domain": "agent",
+  "version": "1.0.0",
+  "displayName": "仓储岗",
+  "description": "仓储岗智能体：负责入库、出库、库存盘点、库位管理与库存预警等仓储作业能力。",
+  "imAccount": {
+    "accountId": "agent-warehouse",
+    "oneRoleOneAccount": true,
+    "shared": false,
+    "impersonationAllowed": false,
+    "freezeOnLeave": true
+  },
+  "wakeRules": {
+    "defaultMode": "silent-listen",
+    "rules": [
+      {
+        "type": "mention",
+        "enabled": true,
+        "description": "被 @ 时唤醒"
+      },
+      {
+        "type": "command-keyword",
+        "enabled": true,
+        "keywords": ["入库", "出库", "盘点", "库存", "库位", "调拨"],
+        "description": "命中仓储指令词时唤醒"
+      },
+      {
+        "type": "task-topic",
+        "enabled": true,
+        "topics": ["warehouse", "inventory", "stocktake"],
+        "description": "任务话题匹配时唤醒"
+      }
+    ],
+    "doNotDisturb": {
+      "supported": true,
+      "configurable": true
+    }
+  },
+  "capabilities": [
+    {
+      "id": "AC01",
+      "name": "inbound-receiving",
+      "displayName": "入库收货",
+      "description": "接收采购/调拨到货，校验单据并登记入库。",
+      "inputs": ["purchaseOrderId", "sku", "quantity", "warehouseId"],
+      "outputs": ["inboundOrderId", "status"],
+      "errorCodes": ["INVALID_PARAM", "DUPLICATE_SUBMIT", "SKU_NOT_FOUND"]
+    },
+    {
+      "id": "AC02",
+      "name": "outbound-shipping",
+      "displayName": "出库发货",
+      "description": "按销售/调拨单执行拣货出库并扣减库存。",
+      "inputs": ["salesOrderId", "sku", "quantity", "warehouseId"],
+      "outputs": ["outboundOrderId", "status"],
+      "errorCodes": ["INVALID_PARAM", "DUPLICATE_SUBMIT", "INSUFFICIENT_STOCK"]
+    },
+    {
+      "id": "AC03",
+      "name": "stocktake",
+      "displayName": "库存盘点",
+      "description": "发起并记录库存盘点，生成差异报告。",
+      "inputs": ["warehouseId", "locationCode", "countedItems"],
+      "outputs": ["stocktakeId", "diffReport"],
+      "errorCodes": ["INVALID_PARAM", "DUPLICATE_SUBMIT", "LOCATION_NOT_FOUND"]
+    },
+    {
+      "id": "AC04",
+      "name": "location-management",
+      "displayName": "库位管理",
+      "description": "维护库位编码、容量与占用状态。",
+      "inputs": ["warehouseId", "locationCode", "capacity"],
+      "outputs": ["locationId", "status"],
+      "errorCodes": ["INVALID_PARAM", "DUPLICATE_SUBMIT", "LOCATION_CONFLICT"]
+    },
+    {
+      "id": "AC05",
+      "name": "stock-alert",
+      "displayName": "库存预警",
+      "description": "监控安全库存阈值并触发补货预警。",
+      "inputs": ["warehouseId", "sku", "threshold"],
+      "outputs": ["alertId", "alertLevel"],
+      "errorCodes": ["INVALID_PARAM", "DUPLICATE_SUBMIT", "SKU_NOT_FOUND"]
+    }
+  ],
+  "dependencies": [
+    {
+      "task": "T-Z2-cap-registry",
+      "artifacts": ["cloud/agent/capability/registry.ts", "cloud/agent/capability/ac01-14.json"],
+      "note": "AC01–AC14 能力单元注册表，10 部件缺一不注册"
+    },
+    {
+      "task": "T-Q1-agent-account",
+      "artifacts": ["cloud/im/agents/accounts.json", "cloud/im/agents/guard.ts"],
+      "note": "一岗一号，禁止共用/冒用，含离岗冻结"
+    },
+    {
+      "task": "T-Q3-wake-rules",
+      "artifacts": ["cloud/im/rules/wake.ts", "cloud/im/rules/wake.json"],
+      "note": "@/指令词/任务话题三条唤醒规则，默认静默旁听，可配置免打扰"
+    }
+  ]
+}

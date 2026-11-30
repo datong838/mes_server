@@ -1,0 +1,33 @@
+{
+  "version": "2024.11.0",
+  "providers": [
+    {
+      "id": "openai-gpt4o",
+      "capabilities": ["chat", "embedding"],
+      "priority": 100,
+      "enabled": true,
+      "maxContextTokens": 128000
+    },
+    {
+      "id": "anthropic-claude",
+      "capabilities": ["chat"],
+      "priority": 90,
+      "enabled": true,
+      "maxContextTokens": 200000
+    },
+    {
+      "id": "local-embedding",
+      "capabilities": ["embedding"],
+      "priority": 50,
+      "enabled": true,
+      "maxContextTokens": 8192
+    },
+    {
+      "id": "legacy-chat",
+      "capabilities": ["chat"],
+      "priority": 10,
+      "enabled": false,
+      "maxContextTokens": 4096
+    }
+  ]
+}

@@ -1,0 +1,131 @@
+{
+  "schemaVersion": "1.0.0",
+  "capabilities": [
+    {
+      "id": "AC-01",
+      "name": "Task Intake",
+      "description": "Accept and normalize an incoming AgentTask from a channel origin.",
+      "version": "1.0.0",
+      "risk": "low",
+      "enabledByDefault": true,
+      "tags": ["task", "intake", "origin"]
+    },
+    {
+      "id": "AC-02",
+      "name": "Origin Validation",
+      "description": "Validate that origin contains channel, chat, topic, message and actor.",
+      "version": "1.0.0",
+      "risk": "low",
+      "enabledByDefault": true,
+      "tags": ["task", "validation", "origin"]
+    },
+    {
+      "id": "AC-03",
+      "name": "Task Classification",
+      "description": "Classify a task into a domain and intent bucket.",
+      "version": "1.0.0",
+      "risk": "low",
+      "enabledByDefault": true,
+      "tags": ["task", "routing"]
+    },
+    {
+      "id": "AC-04",
+      "name": "Capability Discovery",
+      "description": "Discover capabilities matching a task by tag and risk.",
+      "version": "1.0.0",
+      "risk": "low",
+      "enabledByDefault": true,
+      "tags": ["registry", "discovery"]
+    },
+    {
+      "id": "AC-05",
+      "name": "Plan Drafting",
+      "description": "Draft an execution plan composed of capability invocations.",
+      "version": "1.0.0",
+      "risk": "medium",
+      "enabledByDefault": true,
+      "tags": ["planning", "agent"]
+    },
+    {
+      "id": "AC-06",
+      "name": "Tool Invocation",
+      "description": "Invoke an external tool with validated arguments.",
+      "version": "1.0.0",
+      "risk": "medium",
+      "enabledByDefault": true,
+      "tags": ["tool", "execution"]
+    },
+    {
+      "id": "AC-07",
+      "name": "Memory Read",
+      "description": "Read relevant context from agent memory stores.",
+      "version": "1.0.0",
+      "risk": "low",
+      "enabledByDefault": true,
+      "tags": ["memory", "context"]
+    },
+    {
+      "id": "AC-08",
+      "name": "Memory Write",
+      "description": "Persist summarized context into agent memory stores.",
+      "version": "1.0.0",
+      "risk": "medium",
+      "enabledByDefault": true,
+      "tags": ["memory", "persistence"]
+    },
+    {
+      "id": "AC-09",
+      "name": "Approval Gate",
+      "description": "Request human approval before executing high-risk actions.",
+      "version": "1.0.0",
+      "risk": "high",
+      "enabledByDefault": true,
+      "tags": ["approval", "safety"]
+    },
+    {
+      "id": "AC-10",
+      "name": "Result Summarization",
+      "description": "Summarize execution results back to the originating channel.",
+      "version": "1.0.0",
+      "risk": "low",
+      "enabledByDefault": true,
+      "tags": ["summary", "output"]
+    },
+    {
+      "id": "AC-11",
+      "name": "Retry Policy",
+      "description": "Apply bounded retries with backoff for transient failures.",
+      "version": "1.0.0",
+      "risk": "medium",
+      "enabledByDefault": true,
+      "tags": ["resilience", "execution"]
+    },
+    {
+      "id": "AC-12",
+      "name": "Audit Logging",
+      "description": "Emit structured audit records for every capability invocation.",
+      "version": "1.0.0",
+      "risk": "low",
+      "enabledByDefault": true,
+      "tags": ["audit", "observability"]
+    },
+    {
+      "id": "AC-13",
+      "name": "Rate Limiting",
+      "description": "Enforce per-actor rate limits on capability invocations.",
+      "version": "1.0.0",
+      "risk": "medium",
+      "enabledByDefault": true,
+      "tags": ["safety", "quota"]
+    },
+    {
+      "id": "AC-14",
+      "name": "Task Completion",
+      "description": "Mark a task complete and publish the terminal status event.",
+      "version": "1.0.0",
+      "risk": "low",
+      "enabledByDefault": true,
+      "tags": ["task", "lifecycle"]
+    }
+  ]
+}

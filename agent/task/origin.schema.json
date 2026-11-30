@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mes.local/cloud/agent/task/origin.schema.json",
+  "title": "TaskOrigin",
+  "description": "Origin descriptor for tasks in the agent domain (module A-TASK).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["title", "agentId", "actionName", "idempotencyKey"],
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Optional explicit task id; generated when omitted."
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 4000,
+      "default": ""
+    },
+    "priority": {
+      "type": "string",
+      "enum": ["low", "normal", "high", "critical"],
+      "default": "normal"
+    },
+    "agentId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "actionName": {
+      "type": "string",
+      "minLength": 1
+    },
+    "idempotencyKey": {
+      "type": "string",
+      "minLength": 1
+    }
+  }
+}

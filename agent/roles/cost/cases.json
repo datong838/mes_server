@@ -1,0 +1,214 @@
+{
+  "schemaVersion": "1.0.0",
+  "role": "cost",
+  "taskCard": "T-R7-cost",
+  "cases": [
+    {
+      "id": "CASE-COST-001",
+      "capabilityUnit": "AC-COST-01",
+      "type": "normal",
+      "title": "成本归集正常路径",
+      "request": {
+        "projectId": "P-1001",
+        "period": "2025-01",
+        "costItems": [
+          { "category": "labor", "amount": 12000 },
+          { "category": "material", "amount": 8000 }
+        ],
+        "requestId": "req-cost-001"
+      },
+      "expect": {
+        "status": 200,
+        "errorCode": null,
+        "result": { "totalAmount": 20000, "itemCount": 2 }
+      }
+    },
+    {
+      "id": "CASE-COST-002",
+      "capabilityUnit": "AC-COST-01",
+      "type": "invalid-param",
+      "title": "成本归集参数非法（period 格式错误）",
+      "request": {
+        "projectId": "P-1001",
+        "period": "2025/01",
+        "costItems": [{ "category": "labor", "amount": 100 }],
+        "requestId": "req-cost-002"
+      },
+      "expect": {
+        "status": 400,
+        "errorCode": "COST_INVALID_INPUT",
+        "result": null
+      }
+    },
+    {
+      "id": "CASE-COST-003",
+      "capabilityUnit": "AC-COST-01",
+      "type": "duplicate-submit",
+      "title": "成本归集重复提交（幂等命中）",
+      "request": {
+        "projectId": "P-1001",
+        "period": "2025-01",
+        "costItems": [{ "category": "labor", "amount": 12000 }],
+        "requestId": "req-cost-001"
+      },
+      "expect": {
+        "status": 409,
+        "errorCode": "COST_DUPLICATE_SUBMIT",
+        "result": null
+      }
+    },
+    {
+      "id": "CASE-COST-004",
+      "capabilityUnit": "AC-COST-02",
+      "type": "normal",
+      "title": "成本核算正常路径",
+      "request": {
+        "projectId": "P-1001",
+        "period": "2025-01",
+        "quantity": 100,
+        "requestId": "req-cost-004"
+      },
+      "expect": {
+        "status": 200,
+        "errorCode": null,
+        "result": { "unitCost": 200, "totalCost": 20000 }
+      }
+    },
+    {
+      "id": "CASE-COST-005",
+      "capabilityUnit": "AC-COST-02",
+      "type": "invalid-param",
+      "title": "成本核算参数非法（quantity 非正数）",
+      "request": {
+        "projectId": "P-1001",
+        "period": "2025-01",
+        "quantity": 0,
+        "requestId": "req-cost-005"
+      },
+      "expect": {
+        "status": 400,
+        "errorCode": "COST_INVALID_INPUT",
+        "result": null
+      }
+    },
+    {
+      "id": "CASE-COST-006",
+      "capabilityUnit": "AC-COST-02",
+      "type": "duplicate-submit",
+      "title": "成本核算重复提交（幂等命中）",
+      "request": {
+        "projectId": "P-1001",
+        "period": "2025-01",
+        "quantity": 100,
+        "requestId": "req-cost-004"
+      },
+      "expect": {
+        "status": 409,
+        "errorCode": "COST_DUPLICATE_SUBMIT",
+        "result": null
+      }
+    },
+    {
+      "id": "CASE-COST-007",
+      "capabilityUnit": "AC-COST-03",
+      "type": "normal",
+      "title": "成本偏差分析正常路径",
+      "request": {
+        "projectId": "P-1001",
+        "period": "2025-01",
+        "budget": 18000,
+        "requestId": "req-cost-007"
+      },
+      "expect": {
+        "status": 200,
+        "errorCode": null,
+        "result": { "variance": 2000, "varianceRate": 0.1111 }
+      }
+    },
+    {
+      "id": "CASE-COST-008",
+      "capabilityUnit": "AC-COST-03",
+      "type": "invalid-param",
+      "title": "成本偏差分析参数非法（budget 为负）",
+      "request": {
+        "projectId": "P-1001",
+        "period": "2025-01",
+        "budget": -1,
+        "requestId": "req-cost-008"
+      },
+      "expect": {
+        "status": 400,
+        "errorCode": "COST_INVALID_INPUT",
+        "result": null
+      }
+    },
+    {
+      "id": "CASE-COST-009",
+      "capabilityUnit": "AC-COST-03",
+      "type": "duplicate-submit",
+      "title": "成本偏差分析重复提交（幂等命中）",
+      "request": {
+        "projectId": "P-1001",
+        "period": "2025-01",
+        "budget": 18000,
+        "requestId": "req-cost-007"
+      },
+      "expect": {
+        "status": 409,
+        "errorCode": "COST_DUPLICATE_SUBMIT",
+        "result": null
+      }
+    },
+    {
+      "id": "CASE-COST-010",
+      "capabilityUnit": "AC-COST-04",
+      "type": "normal",
+      "title": "降本建议正常路径",
+      "request": {
+        "projectId": "P-1001",
+        "period": "2025-01",
+        "variance": 2000,
+        "requestId": "req-cost-010"
+      },
+      "expect": {
+        "status": 200,
+        "errorCode": null,
+        "result": { "suggestionCount": 2 }
+      }
+    },
+    {
+      "id": "CASE-COST-011",
+      "capabilityUnit": "AC-COST-04",
+      "type": "invalid-param",
+      "title": "降本建议参数非法（variance 非数值）",
+      "request": {
+        "projectId": "P-1001",
+        "period": "2025-01",
+        "variance": "abc",
+        "requestId": "req-cost-011"
+      },
+      "expect": {
+        "status": 400,
+        "errorCode": "COST_INVALID_INPUT",
+        "result": null
+      }
+    },
+    {
+      "id": "CASE-COST-012",
+      "capabilityUnit": "AC-COST-04",
+      "type": "duplicate-submit",
+      "title": "降本建议重复提交（幂等命中）",
+      "request": {
+        "projectId": "P-1001",
+        "period": "2025-01",
+        "variance": 2000,
+        "requestId": "req-cost-010"
+      },
+      "expect": {
+        "status": 409,
+        "errorCode": "COST_DUPLICATE_SUBMIT",
+        "result": null
+      }
+    }
+  ]
+}

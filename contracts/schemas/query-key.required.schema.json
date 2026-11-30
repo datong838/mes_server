@@ -1,0 +1,74 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mes.internal/contracts/schemas/query-key.required.schema.json",
+  "title": "PartitionQueryKey",
+  "description": "分区读路径查询键强校验：所有对 partition_data 的读取必须携带 tenant/id/created_at 并声明合法读路径（anchor/natural/cache 三种且仅三种）。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["tenant", "id", "created_at", "readPath"],
+  "properties": {
+    "tenant": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "pattern": "^[A-Za-z0-9_-]+$",
+      "description": "租户标识，强制前缀键，缺失即拒绝（禁止跨租户查询）。"
+    },
+    "id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "实体标识，锚表主键组成部分；禁止只按 UUID 裸查分区表。"
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "登记时间，分区键；必须由锚读取得到并精确/月区间匹配。"
+    },
+    "readPath": {
+      "type": "string",
+      "enum": ["anchor", "natural", "cache"],
+      "description": "合法读路径：anchor=按 tenant/id 锚点直读；natural=按自然键经锚索引批量读；cache=缓存读。"
+    },
+    "business_date": {
+      "type": "string",
+      "format": "date",
+      "description": "月边界业务日期，仅用于锚索引定位，不得单独作为分区表读条件。"
+    },
+    "naturalKey": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "description": "自然键取值（订单号 / 员工号 / 表计号）。"
+    },
+    "naturalKeyKind": {
+      "type": "string",
+      "enum": ["order", "employee", "meter"],
+      "description": "自然键种类。"
+    },
+    "data_version": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "载荷数据版本；缓存副本必须校验，过期副本不得用于余额提交。"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": { "readPath": { "const": "natural" } },
+        "required": ["readPath"]
+      },
+      "then": {
+        "required": ["naturalKey", "naturalKeyKind"]
+      }
+    },
+    {
+      "if": {
+        "properties": { "readPath": { "const": "cache" } },
+        "required": ["readPath"]
+      },
+      "then": {
+        "required": ["data_version"]
+      }
+    }
+  ]
+}

@@ -1,0 +1,46 @@
+{
+  "task": "T-X1-sb",
+  "api": "X1.sb",
+  "module": "TNET",
+  "domain": "import",
+  "batch_id": "T-X1-sb",
+  "target_schema": "staging",
+  "depends_on": [
+    "T-X0-stage",
+    "T-X0-key-map"
+  ],
+  "entry": "import.sql",
+  "checksum_file": "checksum.sha256",
+  "tables": [
+    {
+      "name": "staging.equipment",
+      "source": "staging.sb_src_equipment",
+      "row_count": 6,
+      "key_map_entity": "equipment",
+      "description": "设备主数据"
+    },
+    {
+      "name": "staging.equipment_shard",
+      "source": "staging.sb_src_equipment_shard",
+      "row_count": 4,
+      "key_map_entity": "equipment_shard",
+      "description": "设备分片合并（按 equipment_code+shard_no 取最新 revision）"
+    },
+    {
+      "name": "staging.equipment_bom",
+      "source": "staging.sb_src_equipment_bom",
+      "row_count": 5,
+      "key_map_entity": "equipment_bom",
+      "description": "设备 BOM 父子件关系"
+    }
+  ],
+  "total_row_count": 15,
+  "checks": [
+    "row_count",
+    "key_map_resolved",
+    "bom_parent_child_present",
+    "shard_merged_dedup"
+  ],
+  "idempotent": true,
+  "generated_at": "2024-01-01T00:00:00Z"
+}

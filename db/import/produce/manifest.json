@@ -1,0 +1,44 @@
+{
+  "api": "X1.produce",
+  "module": "TNET",
+  "domain": "import",
+  "task": "T-X1-produce",
+  "target_schema": "staging",
+  "depends_on": ["T-X0-stage", "T-X0-key-map"],
+  "sql_file": "import.sql",
+  "checksum_file": "checksum.sha256",
+  "tables": [
+    {
+      "name": "produce_completion",
+      "staging_table": "staging.produce_completion",
+      "row_count": 2,
+      "idempotent_key": "old_key",
+      "description": "生产完工主表"
+    },
+    {
+      "name": "produce_shard_merge",
+      "staging_table": "staging.produce_shard_merge",
+      "row_count": 2,
+      "idempotent_key": "old_key",
+      "description": "分片合并记录"
+    },
+    {
+      "name": "produce_bom",
+      "staging_table": "staging.produce_bom",
+      "row_count": 2,
+      "idempotent_key": "old_key",
+      "description": "BOM 明细"
+    },
+    {
+      "name": "produce_check",
+      "staging_table": "staging.produce_check",
+      "row_count": 2,
+      "idempotent_key": "old_key",
+      "description": "完工校验记录"
+    }
+  ],
+  "row_count": 8,
+  "total_row_count": 8,
+  "key_map_entity_count": 4,
+  "generated_at": "2024-05-10T00:00:00Z"
+}

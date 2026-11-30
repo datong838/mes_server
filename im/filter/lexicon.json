@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "groups": [
+    {
+      "id": "high-risk",
+      "name": "高危词",
+      "severity": "critical",
+      "action": "block-and-alert",
+      "terms": [
+        "炸弹制作",
+        "枪支弹药",
+        "毒品交易",
+        "洗钱渠道",
+        "人肉搜索",
+        "explosive recipe",
+        "gun trafficking",
+        "money laundering"
+      ]
+    },
+    {
+      "id": "cost-quote-leak",
+      "name": "成本报价泄露词",
+      "severity": "high",
+      "action": "alert",
+      "terms": [
+        "成本价",
+        "底价",
+        "出厂价",
+        "内部报价",
+        "供应商报价",
+        "cost price",
+        "floor price",
+        "internal quote"
+      ]
+    }
+  ]
+}

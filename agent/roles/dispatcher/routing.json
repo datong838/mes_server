@@ -1,0 +1,97 @@
+{
+  "$schema": "https://mes.local/schemas/agent-role-routing.v1.json",
+  "role": "dispatcher",
+  "module": "A-ROLE",
+  "domain": "agent",
+  "version": "1.0.0",
+  "strategy": "capability-then-role",
+  "description": "调度员路由表：先按能力单元定位岗位，再按岗位解析唯一 IM 账号；话题绑定与幂等键在分派前强制校验。",
+  "constraints": {
+    "requireTopicId": true,
+    "forbidChatIdAsTopicId": true,
+    "requireTaskNo": true,
+    "requireBaseVersion": true,
+    "rebuildContextOnCrossTopic": true,
+    "oneRoleOneAccount": true,
+    "forbidSharedAccount": true,
+    "forbidImpersonation": true,
+    "respectOffDutyFreeze": true
+  },
+  "idempotency": {
+    "enabled": true,
+    "keyFields": ["task_no", "base_version", "topic_id"],
+    "keySeparator": "::",
+    "onDuplicate": "return-first-result",
+    "store": "in-memory"
+  },
+  "rules": [
+    {
+      "id": "R-TOPIC-BIND",
+      "priority": 10,
+      "when": { "messageKind": "inbound" },
+      "then": { "action": "bind-topic", "capability": "AC01" },
+      "onError": ["E_TOPIC_MISSING", "E_CHAT_ID_AS_TOPIC"]
+    },
+    {
+      "id": "R-CROSS-TOPIC",
+      "priority": 20,
+      "when": { "messageKind": "follow-up", "crossTopic": true },
+      "then": { "action": "rebuild-context", "capability": "AC04" },
+      "onError": ["E_CONTEXT_REBUILD_FAILED"]
+    },
+    {
+      "id": "R-CAP-LOOKUP",
+      "priority": 30,
+      "when": { "hasCapabilityId": true },
+      "then": { "action": "lookup-capability", "capability": "AC02" },
+      "onError": ["E_CAPABILITY_NOT_REGISTERED", "E_CAPABILITY_INCOMPLETE"]
+    },
+    {
+      "id": "R-ACCOUNT-RESOLVE",
+      "priority": 40,
+      "when": { "hasRole": true },
+      "then": { "action": "resolve-account", "capability": "AC03" },
+      "onError": ["E_ROLE_UNKNOWN", "E_ACCOUNT_SHARED", "E_ACCOUNT_FROZEN"]
+    },
+    {
+      "id": "R-DISPATCH",
+      "priority": 50,
+      "when": { "bindingReady": true, "accountReady": true },
+      "then": { "action": "dispatch", "capability": "AC05" },
+      "onError": ["E_DISPATCH_REJECTED"]
+    },
+    {
+      "id": "R-OBSERVER-HANDOFF",
+      "priority": 60,
+      "when": { "needsConfirmation": true },
+      "then": { "action": "handoff-observer", "capability": "AC07" },
+      "onError": ["E_OBSERVER_UNAVAILABLE"]
+    }
+  ],
+  "capabilityToRole": {
+    "AC01": "dispatcher",
+    "AC02": "dispatcher",
+    "AC03": "dispatcher",
+    "AC04": "dispatcher",
+    "AC05": "dispatcher",
+    "AC06": "dispatcher",
+    "AC07": "dispatcher"
+  },
+  "roleAccounts": {
+    "dispatcher": "agent-dispatcher"
+  },
+  "errorCodes": [
+    "E_INVALID_INPUT",
+    "E_TOPIC_MISSING",
+    "E_CHAT_ID_AS_TOPIC",
+    "E_CAPABILITY_NOT_REGISTERED",
+    "E_CAPABILITY_INCOMPLETE",
+    "E_ROLE_UNKNOWN",
+    "E_ACCOUNT_SHARED",
+    "E_ACCOUNT_FROZEN",
+    "E_CONTEXT_REBUILD_FAILED",
+    "E_DISPATCH_REJECTED",
+    "E_DUPLICATE_REPLAY",
+    "E_OBSERVER_UNAVAILABLE"
+  ]
+}

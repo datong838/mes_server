@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mes.local/cloud/im/entry/event.schema.json",
+  "title": "ImEntryNormalizedEvent",
+  "description": "T-Q1-entry-adapter: normalized IM entry event derived from T-Q1-callback poll events, carrying AgentTask.origin (channel/chat/topic/message/actor).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["idempotencyKey", "origin", "messageType", "body", "seq", "timestamp"],
+  "properties": {
+    "idempotencyKey": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Stable key: channel:chat:message"
+    },
+    "origin": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["channel", "chat", "topic", "message", "actor"],
+      "properties": {
+        "channel": { "type": "string", "minLength": 1, "const": "im" },
+        "chat": { "type": "string", "minLength": 1 },
+        "topic": { "type": "string", "minLength": 1 },
+        "message": { "type": "string", "minLength": 1 },
+        "actor": { "type": "string", "minLength": 1 }
+      }
+    },
+    "messageType": {
+      "type": "string",
+      "enum": ["text", "image", "file", "voice", "video", "system"]
+    },
+    "body": { "type": "string" },
+    "seq": { "type": "integer", "minimum": 0 },
+    "timestamp": { "type": "number", "minimum": 0 }
+  }
+}

@@ -1,0 +1,67 @@
+{
+  "task": "T-X1-wl",
+  "api": "X1.wl",
+  "module": "TNET",
+  "domain": "import",
+  "target_schema": "staging",
+  "source": "cloud/db/import/wl/import.sql",
+  "checksum_file": "cloud/db/import/wl/checksum.sha256",
+  "idempotent": true,
+  "src_batch": "T-X1-wl",
+  "upstream": {
+    "stage": "T-X0-stage",
+    "key_map": "T-X0-key-map"
+  },
+  "tables": [
+    {
+      "name": "material",
+      "staging_table": "staging.material",
+      "row_count": 8,
+      "primary_key": "id",
+      "unique_keys": ["code"],
+      "columns": ["id", "old_key", "code", "name", "spec", "unit", "status", "src_batch", "imported_at"]
+    },
+    {
+      "name": "material_shard",
+      "staging_table": "staging.material_shard",
+      "row_count": 9,
+      "primary_key": "id",
+      "unique_keys": ["material_id,shard_no"],
+      "columns": ["id", "old_key", "material_id", "shard_no", "warehouse", "qty", "src_batch", "imported_at"]
+    },
+    {
+      "name": "material_shard_merge",
+      "staging_table": "staging.material_shard_merge",
+      "row_count": 5,
+      "primary_key": "id",
+      "unique_keys": ["material_id,merge_rule"],
+      "columns": ["id", "old_key", "material_id", "source_shards", "merged_qty", "merge_rule", "src_batch", "imported_at"]
+    },
+    {
+      "name": "material_bom",
+      "staging_table": "staging.material_bom",
+      "row_count": 6,
+      "primary_key": "id",
+      "unique_keys": ["parent_id,child_id"],
+      "columns": ["id", "old_key", "parent_id", "child_id", "qty_per", "src_batch", "imported_at"]
+    },
+    {
+      "name": "material_check",
+      "staging_table": "staging.material_check",
+      "row_count": 10,
+      "primary_key": "id",
+      "unique_keys": ["material_id,check_type"],
+      "columns": ["id", "old_key", "material_id", "check_type", "passed", "detail", "src_batch", "imported_at"]
+    }
+  ],
+  "row_count": 38,
+  "row_count_by_table": {
+    "material": 8,
+    "material_shard": 9,
+    "material_shard_merge": 5,
+    "material_bom": 6,
+    "material_check": 10
+  },
+  "checksum_algorithm": "sha256",
+  "generated_at": "2024-01-01T00:00:00Z"
+}

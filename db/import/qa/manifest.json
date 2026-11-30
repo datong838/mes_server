@@ -1,0 +1,65 @@
+{
+  "task": "T-X1-qa",
+  "api": "X1.qa",
+  "module": "TNET",
+  "domain": "import",
+  "target_schema": "staging",
+  "source": {
+    "type": "qa",
+    "shards": ["main", "shard-2"],
+    "merge_strategy": "upsert_by_legacy_key",
+    "bom_handling": "strip_utf8_bom",
+    "checksum_algorithm": "sha256"
+  },
+  "dependencies": [
+    { "task": "T-X0-stage", "provides": "staging schema" },
+    { "task": "T-X0-key-map", "provides": "legacy_key -> uuid mapping" }
+  ],
+  "tables": [
+    {
+      "name": "qa_inspection",
+      "staging_table": "staging.qa_inspection",
+      "row_count": 3,
+      "primary_key": "id",
+      "natural_key": "legacy_key",
+      "shards": ["main", "shard-2"],
+      "columns": [
+        "id", "legacy_key", "inspection_no", "work_order_no", "product_code",
+        "batch_no", "status", "inspector", "inspected_at", "source_shard"
+      ]
+    },
+    {
+      "name": "qa_inspection_item",
+      "staging_table": "staging.qa_inspection_item",
+      "row_count": 5,
+      "primary_key": "id",
+      "natural_key": "legacy_key",
+      "shards": ["main", "shard-2"],
+      "merge": true,
+      "columns": [
+        "id", "legacy_key", "inspection_id", "item_no", "item_code", "item_name",
+        "measured_value", "target_value", "tolerance", "result", "source_shard"
+      ]
+    },
+    {
+      "name": "qa_inspection_attachment",
+      "staging_table": "staging.qa_inspection_attachment",
+      "row_count": 3,
+      "primary_key": "id",
+      "natural_key": "legacy_key",
+      "shards": ["main", "shard-2"],
+      "bom": true,
+      "checksum": "sha256",
+      "columns": [
+        "id", "legacy_key", "inspection_id", "file_name", "mime_type", "byte_size",
+        "has_bom", "checksum_sha256", "storage_path", "source_shard"
+      ]
+    }
+  ],
+  "total_row_count": 11,
+  "files": [
+    { "path": "cloud/db/import/qa/import.sql", "role": "ddl_and_load" },
+    { "path": "cloud/db/import/qa/manifest.json", "role": "manifest" },
+    { "path": "cloud/db/import/qa/checksum.sha256", "role": "checksum" }
+  ]
+}

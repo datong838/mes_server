@@ -1,0 +1,37 @@
+{
+  "task": "T-X1-cl",
+  "api": "X1.cl",
+  "module": "TNET",
+  "domain": "import",
+  "target_schema": "staging",
+  "key_map_table": "staging.key_map",
+  "sql_file": "import.sql",
+  "checksum_file": "checksum.sha256",
+  "idempotent": true,
+  "tables": [
+    { "name": "cl_material",       "row_count": 3, "shard_merge": false, "bom": false, "validated": true },
+    { "name": "cl_warehouse",      "row_count": 2, "shard_merge": false, "bom": false, "validated": true },
+    { "name": "cl_bin",            "row_count": 2, "shard_merge": false, "bom": false, "validated": true },
+    { "name": "cl_inbound_order",  "row_count": 1, "shard_merge": false, "bom": false, "validated": true },
+    { "name": "cl_inbound_line",   "row_count": 2, "shard_merge": true,  "bom": false, "validated": true },
+    { "name": "cl_outbound_order", "row_count": 1, "shard_merge": false, "bom": false, "validated": true },
+    { "name": "cl_outbound_line",  "row_count": 1, "shard_merge": true,  "bom": false, "validated": true },
+    { "name": "cl_bom_expand",     "row_count": 2, "shard_merge": false, "bom": true,  "validated": true }
+  ],
+  "total_row_count": 14,
+  "checks": [
+    "bom_parent_missing",
+    "bom_child_missing",
+    "inbound_line_order_missing",
+    "outbound_line_order_missing"
+  ],
+  "views": [
+    "cl_material_merged",
+    "cl_inbound_line_merged",
+    "cl_outbound_line_merged"
+  ],
+  "functions": [
+    "cl_import_row_counts",
+    "cl_import_validate"
+  ]
+}

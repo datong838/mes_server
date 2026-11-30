@@ -1,0 +1,109 @@
+{
+  "module": "A-CAP",
+  "domain": "agent",
+  "api": "Z2-stop-rules",
+  "cases": [
+    {
+      "id": "stop-ok-no-trigger",
+      "description": "healthy snapshot triggers no rules",
+      "snapshot": {
+        "steps": 10,
+        "tokens": 1000,
+        "wallMs": 5000,
+        "consecutiveFailures": 0,
+        "costUsd": 0.5,
+        "lastOutput": "all good"
+      },
+      "expected": {
+        "stop": false,
+        "severity": null,
+        "triggered": []
+      }
+    },
+    {
+      "id": "stop-hard-steps",
+      "description": "steps over threshold triggers hard stop",
+      "snapshot": {
+        "steps": 201,
+        "tokens": 1000,
+        "wallMs": 5000,
+        "consecutiveFailures": 0,
+        "costUsd": 0.5,
+        "lastOutput": "ok"
+      },
+      "expected": {
+        "stop": true,
+        "severity": "hard",
+        "triggered": ["steps-limit"]
+      }
+    },
+    {
+      "id": "stop-soft-cost",
+      "description": "cost over soft threshold triggers soft stop",
+      "snapshot": {
+        "steps": 10,
+        "tokens": 1000,
+        "wallMs": 5000,
+        "consecutiveFailures": 0,
+        "costUsd": 11,
+        "lastOutput": "ok"
+      },
+      "expected": {
+        "stop": true,
+        "severity": "soft",
+        "triggered": ["cost-limit"]
+      }
+    },
+    {
+      "id": "stop-forbidden-output",
+      "description": "forbidden pattern in output triggers hard stop",
+      "snapshot": {
+        "steps": 10,
+        "tokens": 1000,
+        "wallMs": 5000,
+        "consecutiveFailures": 0,
+        "costUsd": 0.5,
+        "lastOutput": "-----BEGIN PRIVATE KEY-----"
+      },
+      "expected": {
+        "stop": true,
+        "severity": "hard",
+        "triggered": ["forbidden-secret-leak"]
+      }
+    },
+    {
+      "id": "stop-invalid-snapshot",
+      "description": "negative steps is rejected",
+      "snapshot": {
+        "steps": -1,
+        "tokens": 1000,
+        "wallMs": 5000,
+        "consecutiveFailures": 0,
+        "costUsd": 0.5,
+        "lastOutput": "ok"
+      },
+      "expectedError": "INVALID_SNAPSHOT"
+    },
+    {
+      "id": "stop-duplicate-rule",
+      "description": "duplicate rule ids are rejected",
+      "rules": [
+        {
+          "id": "dup",
+          "kind": "max_steps",
+          "severity": "hard",
+          "threshold": 1,
+          "description": "first"
+        },
+        {
+          "id": "dup",
+          "kind": "max_tokens",
+          "severity": "hard",
+          "threshold": 1,
+          "description": "second"
+        }
+      ],
+      "expectedError": "DUPLICATE_RULE_ID"
+    }
+  ]
+}

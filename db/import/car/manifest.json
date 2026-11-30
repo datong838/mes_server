@@ -1,0 +1,71 @@
+{
+  "card": "T-X1-car",
+  "api": "X1.car",
+  "module": "TNET",
+  "domain": "import",
+  "target_schema": "staging",
+  "entry": "import.sql",
+  "batch_id": "T-X1-car",
+  "idempotent": true,
+  "depends_on": [
+    "T-X0-stage",
+    "T-X0-key-map"
+  ],
+  "key_map": {
+    "table": "staging.key_map",
+    "columns": ["entity", "old_key", "new_uuid"],
+    "entries": 12
+  },
+  "tables": [
+    {
+      "name": "staging.car_logistics_vehicle",
+      "source": "vehicle_shard_1 + vehicle_shard_2",
+      "merge": "shard-dedupe-by-src_old_key",
+      "primary_key": ["id"],
+      "unique": [["src_old_key"], ["vin"]],
+      "row_count": 4
+    },
+    {
+      "name": "staging.car_logistics_bom",
+      "source": "vehicle_bom",
+      "primary_key": ["id"],
+      "unique": [["src_old_key"]],
+      "foreign_keys": [
+        {
+          "column": "vehicle_old_key",
+          "references": "staging.key_map.old_key",
+          "entity": "car_logistics_vehicle"
+        }
+      ],
+      "row_count": 5
+    },
+    {
+      "name": "staging.car_logistics_check",
+      "source": "vehicle_validation",
+      "primary_key": ["id"],
+      "unique": [["src_old_key"]],
+      "constraints": [
+        "result IN ('PASS','WARN','FAIL')"
+      ],
+      "row_count": 3
+    }
+  ],
+  "row_count": 12,
+  "row_count_by_table": {
+    "staging.car_logistics_vehicle": 4,
+    "staging.car_logistics_bom": 5,
+    "staging.car_logistics_check": 3
+  },
+  "guards": [
+    "row_count_assert_in_sql",
+    "bom_vehicle_reference_not_null",
+    "key_map_coverage"
+  ],
+  "checksum_file": "checksum.sha256",
+  "checksum_algo": "sha256",
+  "artifacts": [
+    "import.sql",
+    "manifest.json",
+    "checksum.sha256"
+  ]
+}

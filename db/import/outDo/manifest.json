@@ -1,0 +1,72 @@
+{
+  "task": "T-X1-outDo",
+  "api": "X1.outDo",
+  "module": "TNET",
+  "domain": "import",
+  "target_schema": "staging",
+  "key_map_table": "staging.key_map",
+  "src_batch": "T-X1-outDo",
+  "idempotent": true,
+  "row_count": 19,
+  "tables": [
+    {
+      "name": "out_do",
+      "staging_table": "staging.out_do",
+      "row_count": 3,
+      "key_entity": "out_do",
+      "primary_key": "id",
+      "unique_keys": ["old_key", "do_no"]
+    },
+    {
+      "name": "out_do_item",
+      "staging_table": "staging.out_do_item",
+      "row_count": 4,
+      "key_entity": "out_do_item",
+      "primary_key": "id",
+      "unique_keys": ["old_key", "do_id,line_no"],
+      "depends_on": ["out_do"]
+    },
+    {
+      "name": "out_do_shard",
+      "staging_table": "staging.out_do_shard",
+      "row_count": 3,
+      "key_entity": "out_do_shard",
+      "primary_key": "id",
+      "unique_keys": ["old_key", "do_id,shard_no"],
+      "depends_on": ["out_do"]
+    },
+    {
+      "name": "out_do_shard_merge",
+      "staging_table": "staging.out_do_shard_merge",
+      "row_count": 2,
+      "key_entity": "out_do_shard_merge",
+      "primary_key": "id",
+      "unique_keys": ["old_key", "do_id,merged_no"],
+      "depends_on": ["out_do", "out_do_shard"]
+    },
+    {
+      "name": "out_do_bom",
+      "staging_table": "staging.out_do_bom",
+      "row_count": 3,
+      "key_entity": "out_do_bom",
+      "primary_key": "id",
+      "unique_keys": ["old_key", "do_id,parent_no,child_no"],
+      "depends_on": ["out_do"]
+    },
+    {
+      "name": "out_do_check",
+      "staging_table": "staging.out_do_check",
+      "row_count": 4,
+      "key_entity": "out_do_check",
+      "primary_key": "id",
+      "unique_keys": ["old_key", "do_id,check_code"],
+      "depends_on": ["out_do"]
+    }
+  ],
+  "checks": [
+    "row_count_per_table_matches_manifest",
+    "key_map_resolved_for_all_rows",
+    "shard_merge_total_qty_equals_sum_of_source_shards",
+    "bom_edges_unique_per_do"
+  ]
+}

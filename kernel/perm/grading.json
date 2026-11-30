@@ -1,0 +1,109 @@
+{
+  "$schema": "https://mes.local/schemas/kernel/perm/grading.schema.json",
+  "module": "K-PERM",
+  "domain": "kernel",
+  "task": "T-Z1-write-grading",
+  "api": "Z1-write-grading",
+  "version": "1.0.0",
+  "description": "写域分级（grading）定义：将写操作按风险等级分级，供 perm-gateway 的七项 AND 校验引用。前端隐藏不作数，最终以服务端 check(action, actor, object) 判定为准。",
+  "dependsOn": [
+    {
+      "task": "T-Z1-perm-gateway",
+      "export": "check",
+      "signature": "check(action: string, actor: Actor, object: PermObject): PermDecision",
+      "note": "服务端七项 AND 校验，返回 allow/deny + reason；前端隐藏不作数"
+    }
+  ],
+  "grades": [
+    {
+      "id": "G0",
+      "name": "read-only",
+      "level": 0,
+      "description": "只读访问，不产生任何持久化副作用。",
+      "requiresApproval": false,
+      "requiresAudit": false,
+      "requiresDualControl": false,
+      "allowedActions": ["read", "list", "query", "export"],
+      "deniedActions": ["create", "update", "delete", "approve", "grant", "revoke"]
+    },
+    {
+      "id": "G1",
+      "name": "low-risk-write",
+      "level": 1,
+      "description": "低风险写：单条记录创建/更新，可回滚，影响面限于本人或本部门。",
+      "requiresApproval": false,
+      "requiresAudit": true,
+      "requiresDualControl": false,
+      "allowedActions": ["read", "list", "query", "export", "create", "update"],
+      "deniedActions": ["delete", "approve", "grant", "revoke"]
+    },
+    {
+      "id": "G2",
+      "name": "medium-risk-write",
+      "level": 2,
+      "description": "中风险写：删除、批量变更、状态流转，需审计留痕。",
+      "requiresApproval": false,
+      "requiresAudit": true,
+      "requiresDualControl": false,
+      "allowedActions": ["read", "list", "query", "export", "create", "update", "delete"],
+      "deniedActions": ["approve", "grant", "revoke"]
+    },
+    {
+      "id": "G3",
+      "name": "high-risk-write",
+      "level": 3,
+      "description": "高风险写：审批、权限授予/回收、跨租户变更，需审批 + 审计。",
+      "requiresApproval": true,
+      "requiresAudit": true,
+      "requiresDualControl": false,
+      "allowedActions": ["read", "list", "query", "export", "create", "update", "delete", "approve", "grant", "revoke"],
+      "deniedActions": []
+    },
+    {
+      "id": "G4",
+      "name": "critical-write",
+      "level": 4,
+      "description": "关键写：不可逆或全局性变更（如租户级配置、密钥轮换），需审批 + 审计 + 双人复核。",
+      "requiresApproval": true,
+      "requiresAudit": true,
+      "requiresDualControl": true,
+      "allowedActions": ["read", "list", "query", "export", "create", "update", "delete", "approve", "grant", "revoke", "rotate", "purge"],
+      "deniedActions": []
+    }
+  ],
+  "actionGrading": {
+    "read": "G0",
+    "list": "G0",
+    "query": "G0",
+    "export": "G0",
+    "create": "G1",
+    "update": "G1",
+    "delete": "G2",
+    "approve": "G3",
+    "grant": "G3",
+    "revoke": "G3",
+    "rotate": "G4",
+    "purge": "G4"
+  },
+  "defaultGrade": "G3",
+  "unknownActionPolicy": "deny",
+  "gateway": {
+    "entry": "check",
+    "checks": [
+      "authenticated",
+      "actorActive",
+      "tenantMatch",
+      "roleGranted",
+      "actionAllowedByGrade",
+      "objectScope",
+      "approvalSatisfied"
+    ],
+    "combine": "AND",
+    "onDeny": "return { allow: false, reason }"
+  },
+  "notes": [
+    "前端隐藏按钮/菜单不构成授权，仅作 UX 提示。",
+    "所有写操作必须经 perm-gateway.check 服务端判定后才可执行。",
+    "grading 仅描述风险等级与附加要求，不替代 check 的七项 AND 校验。"
+  ]
+}

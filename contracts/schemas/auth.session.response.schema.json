@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tnet.mes/contracts/schemas/auth.session.response.schema.json",
+  "title": "auth.session.response",
+  "description": "Session validation result.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["valid", "expiresAt"],
+  "properties": {
+    "valid": { "type": "boolean" },
+    "expiresAt": { "type": "string", "format": "date-time" },
+    "token": { "type": "string", "minLength": 16 },
+    "userId": { "type": "string", "minLength": 1 },
+    "roles": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 },
+      "uniqueItems": true
+    }
+  }
+}

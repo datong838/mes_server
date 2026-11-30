@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tnet.mes/contracts/schemas/authz.guard.error.schema.json",
+  "title": "authz.guard.error",
+  "description": "Standard error envelope emitted by the authz guard.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["code", "message"],
+  "properties": {
+    "code": {
+      "type": "string",
+      "enum": [
+        "AUTHZ_UNAUTHENTICATED",
+        "AUTHZ_FORBIDDEN",
+        "AUTHZ_INVALID_REQUEST",
+        "AUTHZ_INTERNAL"
+      ]
+    },
+    "message": { "type": "string", "minLength": 1 },
+    "status": { "type": "integer", "minimum": 400, "maximum": 599 },
+    "resource": { "type": "string" },
+    "action": { "type": "string" },
+    "requestId": { "type": "string" }
+  }
+}

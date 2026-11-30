@@ -1,0 +1,107 @@
+{
+  "role": "foreman",
+  "module": "A-ROLE",
+  "domain": "agent",
+  "version": "1.0.0",
+  "cases": [
+    {
+      "id": "CASE-FOREMAN-001",
+      "title": "正常接收并确认施工任务",
+      "type": "normal",
+      "capability": "AC01",
+      "input": {
+        "taskId": "TASK-1001",
+        "title": "三层墙体砌筑",
+        "assigner": "agent-manager",
+        "priority": "high"
+      },
+      "expected": {
+        "acknowledged": true,
+        "status": "accepted",
+        "accountId": "agent-foreman"
+      }
+    },
+    {
+      "id": "CASE-FOREMAN-002",
+      "title": "任务拆解并派发给班组",
+      "type": "normal",
+      "capability": "AC02",
+      "input": {
+        "taskId": "TASK-1001",
+        "subtasks": [
+          { "id": "SUB-1", "name": "材料准备", "assignee": "team-a" },
+          { "id": "SUB-2", "name": "砌筑施工", "assignee": "team-b" }
+        ]
+      },
+      "expected": {
+        "dispatched": true,
+        "subtaskCount": 2
+      }
+    },
+    {
+      "id": "CASE-FOREMAN-003",
+      "title": "参数非法：缺少 taskId",
+      "type": "invalid-param",
+      "capability": "AC01",
+      "input": {
+        "title": "无编号任务"
+      },
+      "expected": {
+        "ok": false,
+        "errorCode": "E_INVALID_PARAM",
+        "message": "taskId is required"
+      }
+    },
+    {
+      "id": "CASE-FOREMAN-004",
+      "title": "重复提交：同一任务重复确认幂等",
+      "type": "idempotent",
+      "capability": "AC01",
+      "input": {
+        "taskId": "TASK-1001",
+        "title": "三层墙体砌筑",
+        "assigner": "agent-manager",
+        "priority": "high"
+      },
+      "expected": {
+        "acknowledged": true,
+        "status": "accepted",
+        "duplicate": true,
+        "accountId": "agent-foreman"
+      }
+    },
+    {
+      "id": "CASE-FOREMAN-005",
+      "title": "异常命中即停并保留已完成部分",
+      "type": "stop-rule",
+      "capability": "AC04",
+      "input": {
+        "taskId": "TASK-1001",
+        "anomaly": "safety-violation",
+        "completedSubtasks": ["SUB-1"]
+      },
+      "expected": {
+        "stopped": true,
+        "preserved": ["SUB-1"],
+        "handoverTo": "agent-manager",
+        "fakeCompletion": false
+      }
+    },
+    {
+      "id": "CASE-FOREMAN-006",
+      "title": "非唤醒场景默认静默旁听",
+      "type": "wake-rule",
+      "capability": "AC03",
+      "input": {
+        "message": "普通群聊消息，未 @ 工长",
+        "mentions": [],
+        "command": null,
+        "taskTopic": false
+      },
+      "expected": {
+        "woken": false,
+        "mode": "silent-listen"
+      }
+    }
+  ]
+}
