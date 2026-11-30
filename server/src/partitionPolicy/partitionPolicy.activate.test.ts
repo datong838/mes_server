@@ -17,8 +17,14 @@ class InMemoryRepo implements PartitionPolicyRepo {
     return this.rows.filter((r) => r.tenantId === tenantId && r.tableName === tableName);
   }
   async save(policy: PartitionPolicy): Promise<void> {
+    // 唯一键是 (tenant, table, effectiveFrom)：状态迁移（draft→active、active→superseded）
+    // 必须**替换原行**。旧实现把 status 也塞进匹配键，状态一变就匹配不到 → 变成"追加
+    // 新行"，原 draft 行永远留在数组里 —— 「重复提交幂等」那条用例因此永远拿不到
+    // DRAFT_NOT_FOUND（2026-11-30 全量跑出来的唯一真失败）。
     const idx = this.rows.findIndex(
-      (r) => r.tenantId === policy.tenantId && r.tableName === policy.tableName && r.status === policy.status,
+      (r) => r.tenantId === policy.tenantId
+        && r.tableName === policy.tableName
+        && r.effectiveFrom === policy.effectiveFrom,
     );
     if (idx >= 0) {
       this.rows[idx] = policy;
