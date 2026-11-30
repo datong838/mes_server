@@ -47,10 +47,10 @@ beforeAll(async () => {
   api = createApiServer({ table, handlers: registry, contractsDir: CONTRACTS, port: 0 });
   const port = await api.listen(0);
   base = `http://127.0.0.1:${port}`;
-  // 2026-11-30：preload 串行 import 95 个 handler（新增实现引入 zod 后单模块转换更贵），
-  // 冷启动实测 ~40s，默认 hookTimeout 10s 必假红。此处显式放宽，测试体本身 < 2s。
-  // 起服慢是真实问题，已记入缺陷清单（建议 preload 并行化），不在本测试里遮掩。
-}, 180_000);
+  // 2026-11-30：preload 已并行化（registry.ts 8 路），95 个 handler 从 ~40s 降到
+  // 实测 0.68s（loaded=95 / skipped=44 / failed=0）。这里留 30s 是给慢机器与冷启动
+  // 的余量，不再是"掩盖起服慢"——串行版本必须放宽到 180s 才能过。
+}, 30_000);
 
 afterAll(async () => {
   if (api) await api.close();

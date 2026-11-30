@@ -352,15 +352,30 @@ export function createRegistry(opts: RegistryOptions): Registry {
     async preload() {
       const failed: Array<{ apiId: string; error: string }> = [];
       let loaded = 0;
-      for (const apiId of index.keys()) {
-        try {
-          const fn = await load(apiId);
-          if (fn) loaded += 1;
-          else failed.push({ apiId, error: 'entry export is not a function' });
-        } catch (err) {
-          failed.push({ apiId, error: (err as Error).message.slice(0, 200) });
+      // 2026-11-30：原来是串行 for + await。每个 handler 首次 import 都要走
+      // tsx/ESM 转换，合并后 95 个模块实测 ~40s（rest-alias 门禁的 10s hookTimeout
+      // 必红，只能靠放宽超时掩盖）。改成**有上限的并发**：只是把"等 IO / 等转换"
+      // 的时间叠起来，不增加总 CPU 工作量。
+      // 并发数别放大：每个 handler 模块会各自拉起依赖图，全开（95 路）会顶爆内存；
+      // 实测 8 路是耗时与内存的平衡点。
+      const ids = [...index.keys()];
+      const CONCURRENCY = 8;
+      let cursor = 0;
+      const worker = async (): Promise<void> => {
+        while (cursor < ids.length) {
+          const apiId = ids[cursor];
+          cursor += 1;
+          try {
+            const fn = await load(apiId);
+            if (fn) loaded += 1;
+            else failed.push({ apiId, error: 'entry export is not a function' });
+          } catch (err) {
+            failed.push({ apiId, error: (err as Error).message.slice(0, 200) });
+          }
         }
-      }
+      };
+      const lanes = Math.min(CONCURRENCY, ids.length);
+      await Promise.all(Array.from({ length: lanes }, () => worker()));
       return { loaded, skipped: blocked.size, failed };
     },
   };
