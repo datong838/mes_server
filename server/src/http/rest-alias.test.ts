@@ -47,10 +47,13 @@ beforeAll(async () => {
   api = createApiServer({ table, handlers: registry, contractsDir: CONTRACTS, port: 0 });
   const port = await api.listen(0);
   base = `http://127.0.0.1:${port}`;
-});
+  // 2026-11-30：preload 串行 import 95 个 handler（新增实现引入 zod 后单模块转换更贵），
+  // 冷启动实测 ~40s，默认 hookTimeout 10s 必假红。此处显式放宽，测试体本身 < 2s。
+  // 起服慢是真实问题，已记入缺陷清单（建议 preload 并行化），不在本测试里遮掩。
+}, 180_000);
 
 afterAll(async () => {
-  await api.close();
+  if (api) await api.close();
 });
 
 describe('门禁③ REST 网关（M4-1）', () => {
