@@ -8,5 +8,8 @@ dist/
 !.env.sample
 coverage/
 .DS_Store
+# vite/vitest 本地缓存（预热产物，不入库）
+.vite/
+**/.vite/
 # 本地数据库实例数据（PG 数据目录不入库）
 db/pgdata/
