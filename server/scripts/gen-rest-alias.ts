@@ -15,7 +15,7 @@
  *
  * 用法：npx tsx scripts/gen-rest-alias.ts [--write]
  */
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -79,11 +79,61 @@ function main(): void {
     };
   }
 
+  // ── 人工补充表（rest-alias.manual.json）────────────────────────────
+  // 规则只能覆盖"路径逐段同构"的情形（`cost/calculateDraft` → `cost.calculateDraft`）。
+  // 而 rest-map 里还有一批 kebab 资源式路径（`energy/usage-drafts`、`bank-account`），
+  // 它们的 apiId 要靠**语义判断**（usage-drafts ↔ usage.createDraft），规则转不出来。
+  //
+  // 约束（宁缺勿错）：
+  //   1. 每条必须带 evidence（哪个前端调用点、为什么是这条契约），否则拒收；
+  //   2. 与规则生成结果冲突时**显性报错**，不静默覆盖；
+  //   3. apiId 必须在契约里存在，否则跳过并记录。
+  const MANIFEST = join(HERE, '..', 'src', 'http', 'handler-manifest.json');
+  const hasHandlerIds = new Set<string>(
+    existsSync(MANIFEST)
+      ? (JSON.parse(readFileSync(MANIFEST, 'utf8')) as { entries?: Array<{ apiId: string; entry?: string }> })
+          .entries?.filter((e) => e.entry).map((e) => e.apiId) ?? []
+      : [],
+  );
+  const MANUAL = join(HERE, '..', 'src', 'http', 'rest-alias.manual.json');
+  let manualCount = 0;
+  if (existsSync(MANUAL)) {
+    const manual = JSON.parse(readFileSync(MANUAL, 'utf8')) as {
+      aliases?: Record<string, { apiId: string; evidence: string }>;
+    };
+    for (const [key, v] of Object.entries(manual.aliases ?? {})) {
+      if (typeof v?.apiId !== 'string' || typeof v?.evidence !== 'string' || v.evidence.trim() === '') {
+        conflicts.push(`manual ${key}：缺 apiId 或 evidence，拒绝`);
+        continue;
+      }
+      const prev = aliases[key];
+      if (prev !== undefined) {
+        if (prev.apiId === v.apiId) continue;          // 规则与人工一致：保留规则证据
+        conflicts.push(`manual ${key}：与规则冲突 ${prev.apiId} vs ${v.apiId}`);
+        continue;
+      }
+      const kind = kindOf.get(v.apiId);
+      if (kind === undefined) {
+        skipped.push(`manual ${key} → ${v.apiId}（契约无此 api）`);
+        continue;
+      }
+      aliases[key] = {
+        apiId: v.apiId,
+        confidence: 'manual',
+        evidence: `人工映射（${kind === 'query' ? 'GET' : 'POST'} 语义）：${v.evidence}`,
+        hasHandler: hasHandlerIds.has(v.apiId),
+      };
+      manualCount += 1;
+    }
+  }
+
   const payload = {
     note: 'M4-1 REST 语义别名（gen-rest-alias.ts 生成，勿手改）。命中后按契约路由分发；'
-      + 'hasHandler=false 的会在调用时返回 501（后端尚无实现），属预期。',
+      + 'hasHandler=false 的会在调用时返回 501（后端尚无实现），属预期。'
+      + 'confidence=manual 的条目来自 rest-alias.manual.json（规则覆盖不到、需语义判断的那批）。',
     generated_by: 'scripts/gen-rest-alias.ts',
     total: Object.keys(aliases).length,
+    manual_total: manualCount,
     aliases,
   };
 

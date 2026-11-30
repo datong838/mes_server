@@ -1,0 +1,5 @@
+{
+  "note": "人工映射表：规则转不出来、需要语义判断的 REST 别名。每条必须带 evidence（哪个前端调用点、为什么是这条契约）。生成器合并进 rest-alias.json 时标记 confidence=manual，与规则冲突会显性报错。",
+  "generated_by": "手工维护",
+  "aliases": {}
+}
