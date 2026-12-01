@@ -10,8 +10,10 @@
 //   4. 每 1000 条一批，参数化插入（无转义风险）
 //
 // 重跑语义（源头 CSV 更新后，配合 load_full.py --all 一起跑）：
-//   py --all 会先清空 _jsonl 再重建；本脚本 --all 会**剪除库里本批已不存在的旧表**
-//   （源头删掉整张表时，_jsonl 里不再有它，不清就会永久留在库里）。
+//   py --all 逐表重写 JSONL：有数据 → 原子替换；无 CSV → 置空文件（不删文件，见坑 1）；
+//   有 CSV 但 0 行 → 保留原文件里的 legacy.schema.* 结构记录（见坑 2）。
+//   本脚本 --all 再**剪除库里本批没有对应 JSONL 的旧表**：
+//   正常流程下 py 的置空已让库清空，剪除是兜底（目录里手动少文件、或误埋假 kind 时生效）。
 //   只按 kind 第三段比对，且只动 legacy.full.* / legacy.schema.*，不碰新系统实体。
 //
 // 用法：
@@ -19,6 +21,10 @@
 //   node load_full.mjs --all             # 全部 182 张（含剪除已消失的表）
 //   node load_full.mjs --all --no-prune  # 全部导入但不剪除（排查时用）
 //   node load_full.mjs --verify          # 只核对已入库结果
+//
+//   # 灌正式库 mes_shard_01（租户不同，必须显式传；不传会 FK 违约 → 0 行）
+//   DATABASE_URL='postgres://mrpmes@127.0.0.1:5432/mes_shard_01' \
+//   TENANT_ID='11111111-1111-4111-8111-111111111111' node load_full.mjs --all
 //
 // 🐞 踩坑记录（2026-12-01）
 //   【坑 3】源头删掉整张表时，库里会永久残留
@@ -34,6 +40,12 @@
 //     另外每次重跑前后都要比对总数：
 //       重跑前 1,391,028 数据行 + 72 空表结构 = 1,391,100
 //       `--verify` 之后必须仍是这个数；数字变了就是有表没生成或被误清。
+//
+//   【坑 5】正式库 tenant_id 与测试库不同（2026-12-01 灌 mes_shard_01 时撞到）
+//     records_data.tenant_id 外键指向 auth.tenant；测试库只有 2222…（测试租户A），
+//     正式库只有 1111…（旭德铝制品）。TENANT 写死会导致**每张表 insert 都 FK 违约**，
+//     而报错被逐表 catch 收进失败列表，最终只打印「完成 0 表 / 0 行」+ 10 条失败样例，
+//     极易误判成"JSONL 没生成"。现在支持 TENANT_ID 环境变量，灌正式库必须显式传。
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -44,7 +56,10 @@ const require = createRequire(import.meta.url);
 const { Client } = require('../../../server/node_modules/pg');
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const TENANT = '22222222-2222-4222-8222-222222222222';
+// 租户可配：测试库 auth.tenant 里是 2222…（测试租户A），正式库 mes_shard_01 里是
+// 1111…（旭德铝制品）。写死测试租户会在正式库上外键违约（表象：0 表 0 行 + FK 报错）。
+// 源 CSV 本就是旭德的数据，灌正式库必须显式传 TENANT_ID=11111111-1111-4111-8111-111111111111。
+const TENANT = process.env.TENANT_ID || '22222222-2222-4222-8222-222222222222';
 const DB = process.env.DATABASE_URL || 'postgres://mrpmes@127.0.0.1:5432/mes_shard_01_test';
 const BATCH = 1000;
 
