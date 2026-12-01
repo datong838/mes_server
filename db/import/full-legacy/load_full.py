@@ -1,0 +1,125 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""全列导入器（第 1 批）：老库 CSV → JSONL（一列不丢）
+
+用途：验证「新数据层 100% 承接老维度」。产出 JSONL，由 load_full.ts 写入 records_data。
+与现有 `legacy.<表>`（只存部分列）不同，本器输出 `legacy.full.<表>` 且 doc 含**老表全部列**。
+
+用法：
+  python3 load_full.py khddnr                 # 单表
+  python3 load_full.py khddnr xsfhdnr ...     # 多表
+  python3 load_full.py --all-empty            # 只处理 72 张空表（结构验证）
+
+设计要点（都是为了"不丢"）：
+  1. doc 的键 = 老列名原样（不做语义改名；改名属视图层）
+  2. 类型按 columns.csv 的 data_type 转：数值→number、日期→原样字符串、bit→bool、其余→字符串
+  3. 空串/全空格 → null（老库用空格填充，不转就会被当成有效值）
+  4. 每行带 `_source` = "<表>#<文件>#<行号>"，任何一条都能追回原始 CSV
+  5. key = 老表主键拼接（读 primary_keys.csv），无主键时用行号
+"""
+import csv, json, os, sys, re, glob, collections
+
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '../../../..'))
+DATA = os.path.join(ROOT, 'docs/dbmodule/旭德MES解析/线上数据/数据')
+META = os.path.join(ROOT, 'docs/dbmodule/旭德MES解析/MES数据库解析/数据导出')
+OUT = os.path.join(os.path.dirname(__file__), '_jsonl')
+
+NUM_T = {'int', 'bigint', 'smallint', 'tinyint', 'decimal', 'numeric', 'float', 'real', 'money', 'smallmoney'}
+DATE_T = {'datetime', 'date', 'smalldatetime', 'timestamp', 'datetime2'}
+BOOL_T = {'bit'}
+
+
+def load_columns():
+    per = collections.defaultdict(dict)
+    with open(os.path.join(META, 'columns.csv'), encoding='utf-8-sig') as f:
+        for r in csv.DictReader(f):
+            per[r['table_name']][r['column_name']] = r['data_type'].lower()
+    return per
+
+
+def load_pks():
+    pk = collections.defaultdict(list)
+    with open(os.path.join(META, 'primary_keys.csv'), encoding='utf-8-sig') as f:
+        for r in csv.DictReader(f):
+            pk[r['table_name']].append((int(r['key_ordinal']), r['column_name']))
+    return {t: [c for _, c in sorted(v)] for t, v in pk.items()}
+
+
+def files_for(table):
+    fs = sorted(glob.glob(os.path.join(DATA, f'{table}-*.csv')))
+    single = os.path.join(DATA, f'{table}.csv')
+    if os.path.exists(single):
+        fs = [single] + fs
+    return fs
+
+
+def conv(v, t):
+    v = (v or '').strip()
+    if v == '':
+        return None
+    if t in NUM_T:
+        try:
+            return int(v) if re.fullmatch(r'-?\d+', v) else float(v)
+        except ValueError:
+            return v
+    if t in BOOL_T:
+        return v not in ('0', 'False', 'false')
+    return v  # 日期保留原样字符串：老库 "2023-01-31 0:00:00" 这种格式，转 Date 会引入时区歧义
+
+
+def main(tables):
+    cols, pks = load_columns(), load_pks()
+    os.makedirs(OUT, exist_ok=True)
+    report = []
+    for t in tables:
+        fs = files_for(t)
+        if not fs:
+            report.append((t, 0, 0, 0, 'no file'))
+            continue
+        expect = len(cols.get(t, {}))
+        out_path = os.path.join(OUT, f'{t}.jsonl')
+        n = 0
+        widths = collections.Counter()
+        with open(out_path, 'w', encoding='utf-8') as out:
+            for p in fs:
+                with open(p, encoding='utf-8-sig', errors='replace', newline='') as f:
+                    rd = csv.DictReader(f)
+                    hdr = [h.strip() for h in (rd.fieldnames or [])]
+                    pk = [c for c in pks.get(t, []) if c in hdr]
+                    for i, row in enumerate(rd, 1):
+                        doc = {}
+                        for c in hdr:
+                            if not c:
+                                continue
+                            doc[c] = conv(row.get(c), cols.get(t, {}).get(c, 'varchar'))
+                        doc['_source'] = f"{t}#{os.path.basename(p)}#{i}"
+                        if pk:
+                            k = '#'.join(str(row.get(c) or '').strip() for c in pk)
+                        else:
+                            k = f"{os.path.basename(p)}#{i}"
+                        rec = {'kind': f'legacy.full.{t}', 'key': k or f"{os.path.basename(p)}#{i}", 'doc': doc}
+                        out.write(json.dumps(rec, ensure_ascii=False) + '\n')
+                        n += 1
+                        widths[len(doc) - 1] += 1
+        top = widths.most_common(1)[0] if widths else (0, 0)
+        report.append((t, n, expect, top[0], f'列数分布 {dict(widths)}'))
+    print(f"{'表':28s}{'行数':>8s}{'期望列':>7s}{'实际列':>7s}  判定")
+    ok = 0
+    for t, n, expect, got, extra in report:
+        verdict = 'OK' if (expect == 0 or got == expect) else f'缺 {expect-got} 列'
+        if verdict == 'OK':
+            ok += 1
+        print(f"{t:28s}{n:>8d}{expect:>7d}{got:>7d}  {verdict}   {extra[:60]}")
+    print(f"\n合计 {len(report)} 表，列数一致 {ok} 张；输出目录 {OUT}")
+
+
+if __name__ == '__main__':
+    args = sys.argv[1:]
+    if args in (['--all'], ['--all-empty']):
+        cols = load_columns()
+        tables = [t for t in cols if t != 'sysdiagrams']
+        if args == ['--all-empty']:
+            tables = [t for t in tables if len(files_for(t)) == 1]
+    else:
+        tables = args
+    main(tables)

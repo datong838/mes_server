@@ -13,3 +13,17 @@ coverage/
 **/.vite/
 # 本地数据库实例数据（PG 数据目录不入库）
 db/pgdata/
+# 老库全列导入的中间产物（CSV → JSONL，182 表 / 952MB）
+#
+# 为什么整目录排除、而不是只排超 100MB 的那两个：
+#   JSONL 是**可重建产物**，真正的源数据是 docs/dbmodule/旭德MES解析/线上数据/数据/ 下的
+#   410 个 CSV（174MB，已在外层 mrpmes 仓）。任何一行 JSONL 都能用
+#     python3 db/import/full-legacy/load_full.py --all   # CSV → JSONL
+#     node    db/import/full-legacy/load_full.mjs --all  # JSONL → records_data
+#   从源 CSV 复原，所以按"可重建"一视同仁排除，与文件大小无关。
+#
+# 保留入库的是**导入逻辑本身**（同目录下的脚本）：load_full.py / load_full.mjs /
+# gen_empty_schema.py / audit_c_usage.mjs —— 它们是"数据怎么进来的"唯一说明书。
+db/import/full-legacy/_jsonl/
+# 同类可重建产物：审计/统计脚本的输出
+db/import/full-legacy/_out/
