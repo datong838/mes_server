@@ -1,0 +1,505 @@
+/**
+ * page-aggregates.page.ts —— 8 个"页面级聚合"端点（前端已写死路径，后端一直空着）
+ *
+ * 这批端点的特点：前端页面自己拼了 `/api/tnet/page/xxx`，但服务端从来没有 handler，
+ * 页面只能显示 mock 或空白。它们不是"新设计"，**每个都能落到真实数据上**：
+ *
+ *   GET page/warehouseJourney      仓库旅程  ← wlGyStore 7,867（在制结存）+ khddnr 待发
+ *   GET page/productionJourney     生产旅程  ← produceFinishDetails 307,199 按订单×工序聚合
+ *   GET page/inventory             库存总览  ← wlGyStore 按(物料,部门)聚合
+ *   GET page/theoreticalStock      理论库存  ← wlGyStore + clrkdnr 入库量
+ *   GET page/orderReceiptFollowup  订单收货跟进 ← khddnr 计划发/实发差额
+ *   GET page/material-consumption  物料消耗  ← clckdnr 材料出库 31,814 行
+ *   GET page/warehouseTaskRoute    仓库任务路由 ← 入库待办(clrkdml) + 出库待办(clckdml)
+ *   GET page/orderTransfer         订单转移  ← khddml 客户变更痕迹（lastEditKhddbhDate 等）
+ *
+ * ## 三条口径必须先说清（否则前端会误读数字）
+ *   ① `wlGyStore.quantity` 是**在制结存**，实测 50.6% 为负（3,977/7,867）——负数=欠料，不是错数据。
+ *      所以 finishedStock 允许为负，前端不要当异常。
+ *   ② wlGyStore **没有仓库字段**，只有 `bmdm`（部门）与 `gydm`（工序）。
+ *      本模块用 `bmdm` 当 warehouseCode，仓库名取 `pubbmxx.bmmc`，并在返回里标
+ *      `warehouseSource: 'bmdm'`——不假装有 wlGyStore 里不存在的仓库维度。
+ *   ③ 订单待发量按**产品编码**匹配（khddnr.khcpdm 优先、pmno 回退），匹配不上就记 0 并在
+ *      `matchNote` 里说明匹配率，绝不把"匹配不上"当成"没有待发"。
+ */
+import type { Pool } from 'pg';
+import type { HandlerFn } from '../http/server.js';
+import { asPageInput, num, pageFail, str } from './page-support.js';
+import { readLegacyPage } from './legacy-query.js';
+import { currentTenantId } from '../http/request-context.js';
+
+export interface AggRouteDef {
+  path: string;
+  method: 'GET';
+  kind: 'query';
+}
+
+export const PAGE_AGGREGATES_PAGES: AggRouteDef[] = [
+  { path: 'page/warehouseJourney', method: 'GET', kind: 'query' },
+  { path: 'page/productionJourney', method: 'GET', kind: 'query' },
+  { path: 'page/inventory', method: 'GET', kind: 'query' },
+  { path: 'page/theoreticalStock', method: 'GET', kind: 'query' },
+  { path: 'page/orderReceiptFollowup', method: 'GET', kind: 'query' },
+  { path: 'page/material-consumption', method: 'GET', kind: 'query' },
+  { path: 'page/warehouseTaskRoute', method: 'GET', kind: 'query' },
+  { path: 'page/orderTransfer', method: 'GET', kind: 'query' },
+];
+
+function n(v: unknown, def = 0): number {
+  if (v === undefined || v === null || v === '') return def;
+  const x = Number(v);
+  return Number.isFinite(x) ? x : def;
+}
+
+const round2 = (x: number): number => Math.round(x * 100) / 100;
+
+/** 部门名映射（pubbmxx 26 行，一次查完缓存到本次请求）。 */
+async function deptNames(pool: Pool): Promise<Map<string, string>> {
+  const r = await pool.query<{ doc: { bmdm?: string; bmmc?: string } }>(
+    `select doc from records_data where tenant_id=$1 and kind='legacy.full.pubbmxx'`,
+    [currentTenantId()]);
+  return new Map(r.rows.map((x) => [String(x.doc.bmdm ?? ''), String(x.doc.bmmc ?? '')]));
+}
+
+/**
+ * 订单待发/已发量按**产品型材号 cpdm** 聚合。
+ *
+ * 为什么是 cpdm：实测 `khddnr.cpdm ∩ wlGyStore.wlxh = 501`（同体系），
+ * 而 `khddnr.pmno ∩ wlxh = 0`（pmno 是排模号 0101 这种）、`khcpdm` 是客户产品号（26177A00082-…）也不重叠。
+ * 用错字段会得到"待发量恒为 0"，且看不出错——这类静默错误必须靠重叠率实测才能发现。
+ */
+async function pendingByProduct(pool: Pool): Promise<Map<string, { planned: number; shipped: number; ordered: number }>> {
+  const r = await pool.query<{ doc: Record<string, unknown> }>(
+    `select doc from records_data where tenant_id=$1 and kind='legacy.full.khddnr'`,
+    [currentTenantId()]);
+  const map = new Map<string, { planned: number; shipped: number; ordered: number }>();
+  for (const row of r.rows) {
+    const code = String(row.doc.cpdm ?? '').trim();
+    if (!code) continue;
+    const cur = map.get(code) ?? { planned: 0, shipped: 0, ordered: 0 };
+    cur.planned += n(row.doc.jhfhsl);
+    cur.shipped += n(row.doc.sjfhsl);
+    cur.ordered += n(row.doc.dhsl);
+    map.set(code, cur);
+  }
+  return map;
+}
+
+export function createPageAggregateHandlers(pool: Pool): Map<string, HandlerFn> {
+  const routes = new Map<string, HandlerFn>();
+
+  // ── 1) 仓库旅程：物料 × 部门 的结存 + 订单待发/已发 ──────────
+  routes.set('GET page/warehouseJourney', async (input) => {
+    const { query } = asPageInput(input);
+    const page = Math.max(1, num(query?.page, 1));
+    const pageSize = Math.min(200, num(query?.pageSize, 20));
+    const kw = str(query?.keyword);
+    const wantStatus = str(query?.status);
+    const tenantId = currentTenantId();
+
+    // 按 (物料, 部门) 聚合结存
+    const agg = await pool.query<{ sku: string; bmdm: string; qty: string; cnt: string; last: string }>(
+      `select coalesce(doc->>'wlxh','') sku, coalesce(doc->>'bmdm','') bmdm,
+              coalesce(sum(nullif(doc->>'quantity','')::numeric),0)::text qty,
+              count(*)::text cnt, max(coalesce(doc->>'gydm','')) last
+         from records_data
+        where tenant_id=$1 and kind='legacy.full.wlGyStore'
+          ${kw ? "and (coalesce(doc->>'wlxh','') ilike $2)" : ''}
+        group by 1,2
+        order by abs(coalesce(sum(nullif(doc->>'quantity','')::numeric),0)) desc`,
+      kw ? [tenantId, `%${kw}%`] : [tenantId]);
+
+    const [depts, pending] = await Promise.all([deptNames(pool), pendingByProduct(pool)]);
+    let matched = 0;
+    const rows = agg.rows.map((a) => {
+      const p = pending.get(a.sku);
+      if (p) matched += 1;
+      const finished = round2(Number(a.qty));
+      const plannedOut = p ? round2(p.planned) : 0;
+      const shipped = p ? round2(p.shipped) : 0;
+      const pendingOut = round2(Math.max(0, plannedOut - shipped));
+      // 状态优先级：有待发且部分已发 → 部分交付；有待发未发 → 待发；库存还有货 → 在库；否则已交付
+      const status: 'IN_STOCK' | 'PARTIAL_DELIVERED' | 'DELIVERED' | 'PENDING' =
+        pendingOut > 0 && shipped > 0 ? 'PARTIAL_DELIVERED'
+          : pendingOut > 0 ? 'PENDING'
+            : finished !== 0 ? 'IN_STOCK'
+              : plannedOut > 0 ? 'DELIVERED' : 'PENDING';
+      return {
+        id: `${a.sku}#${a.bmdm}`,
+        warehouseCode: a.bmdm,
+        warehouseName: depts.get(a.bmdm) ?? a.bmdm,
+        sku: a.sku,
+        productName: '',
+        finishedStock: finished,   // 允许为负：在制结存欠料
+        pendingDelivery: pendingOut,
+        deliveredQty: shipped,
+        unit: 'kg',
+        status,
+        updatedAt: '',
+        processCount: Number(a.cnt),
+      };
+    }).filter((r) => (wantStatus && wantStatus !== 'ALL' ? r.status === wantStatus : true));
+
+    const start = (page - 1) * pageSize;
+    return {
+      rows: rows.slice(start, start + pageSize),
+      total: rows.length, page, pageSize,
+      warehouseSource: 'bmdm',
+      matchNote: `订单待发按产品编码匹配：${matched}/${agg.rows.length} 个结存键能对上订单行，其余记 0`,
+    };
+  });
+
+  // ── 2) 生产旅程：订单 × 工序 的完成进度 ─────────────────────
+  routes.set('GET page/productionJourney', async (input) => {
+    const { query } = asPageInput(input);
+    const page = Math.max(1, num(query?.page, 1));
+    const pageSize = Math.min(200, num(query?.pageSize, 20));
+    const wantStatus = str(query?.status);
+    const kw = str(query?.keyword);
+    const tenantId = currentTenantId();
+
+    // 完工明细按 (排模号 pmno, 工序) 聚合。
+    // 不用 wfddbh：实测 produceFinishDetails.wfddbh **0/307,199 全空**（导入后没带订单号），
+    // pmno 有 164,819 行，是唯一可用的产品维度。
+    const done = await pool.query<{ pmno: string; gydm: string; weight: string; pcs: string; last: string }>(
+      `select coalesce(doc->>'pmno','') pmno, coalesce(doc->>'gydm','') gydm,
+              coalesce(sum(nullif(doc->>'weight','')::numeric),0)::text weight,
+              coalesce(sum(nullif(doc->>'quantity','')::numeric),0)::text pcs,
+              max(coalesce(doc->>'finishDate','')) last
+         from records_data
+        where tenant_id=$1 and kind='legacy.full.produceFinishDetails'
+          ${kw ? "and (coalesce(doc->>'pmno','') ilike $2 or coalesce(doc->>'wldm','') ilike $2)" : ''}
+        group by 1,2`,
+      kw ? [tenantId, `%${kw}%`] : [tenantId]);
+
+    // 计划量按 pmno 汇总订单订货量
+    const plan = await pool.query<{ pmno: string; qty: string }>(
+      `select coalesce(doc->>'pmno','') pmno,
+              coalesce(sum(nullif(doc->>'dhsl','')::numeric),0)::text qty
+         from records_data where tenant_id=$1 and kind='legacy.full.khddnr' group by 1`,
+      [tenantId]);
+    const planMap = new Map(plan.rows.map((x) => [x.pmno, Number(x.qty)]));
+    const gy = await pool.query<{ doc: { gydm?: string; gymc?: string } }>(
+      `select doc from records_data where tenant_id=$1 and kind='legacy.full.pubgyxx'`, [tenantId]);
+    const gyMap = new Map(gy.rows.map((x) => [String(x.doc.gydm ?? ''), String(x.doc.gymc ?? '')]));
+
+    const items = done.rows.map((d) => {
+      const planned = planMap.get(d.pmno.replace(/\s/g, '')) ?? 0;
+      const completed = round2(Number(d.weight));
+      const progress = planned > 0 ? Math.min(100, Math.round((completed / planned) * 100)) : 0;
+      const status: 'pending' | 'in_progress' | 'done' =
+        progress >= 100 ? 'done' : progress > 0 ? 'in_progress' : 'pending';
+      return {
+        id: `${d.pmno}:${d.gydm}`,
+        code: d.pmno,
+        name: `${d.pmno || '未标产品'} · ${gyMap.get(d.gydm) ?? (d.gydm || '未标工序')}`,
+        status,
+        progress,
+        plannedQty: planned,
+        completedQty: completed,
+        owner: '',
+        updatedAt: d.last,
+        processCode: d.gydm,
+        outputPcs: Number(d.pcs),
+      };
+    }).filter((x) => x.code !== '')   // 空 pmno 的完工记录（142,380 行无产品号）不参与按产品聚合
+      .filter((x) => (wantStatus && wantStatus !== 'all' ? x.status === wantStatus : true))
+      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+
+    const start = (page - 1) * pageSize;
+    return {
+      items: items.slice(start, start + pageSize),
+      total: items.length, page, pageSize,
+      note: 'plannedQty 取 khddnr.dhsl 订单订货量；completedQty 取完工明细 weight(kg)；两者单位不同时进度仅供参考',
+    };
+  });
+
+  // ── 3) 库存总览（按物料汇总，含工序明细）────────────────────
+  routes.set('GET page/inventory', async (input) => {
+    const { query } = asPageInput(input);
+    const page = Math.max(1, num(query?.page, 1));
+    const pageSize = Math.min(200, num(query?.pageSize, 20));
+    const kw = str(query?.keyword);
+    const tenantId = currentTenantId();
+    const r = await pool.query<{ sku: string; qty: string; depts: string; gys: string }>(
+      `select coalesce(doc->>'wlxh','') sku,
+              coalesce(sum(nullif(doc->>'quantity','')::numeric),0)::text qty,
+              count(distinct doc->>'bmdm')::text depts,
+              count(distinct doc->>'gydm')::text gys
+         from records_data
+        where tenant_id=$1 and kind='legacy.full.wlGyStore'
+          ${kw ? "and coalesce(doc->>'wlxh','') ilike $2" : ''}
+        group by 1 order by abs(coalesce(sum(nullif(doc->>'quantity','')::numeric),0)) desc
+        limit $${kw ? 3 : 2} offset $${kw ? 4 : 3}`,
+      kw ? [tenantId, `%${kw}%`, pageSize, (page - 1) * pageSize] : [tenantId, pageSize, (page - 1) * pageSize]);
+    const cnt = await pool.query<{ c: string }>(
+      `select count(distinct coalesce(doc->>'wlxh',''))::text c from records_data
+        where tenant_id=$1 and kind='legacy.full.wlGyStore' ${kw ? "and coalesce(doc->>'wlxh','') ilike $2" : ''}`,
+      kw ? [tenantId, `%${kw}%`] : [tenantId]);
+    const items = r.rows.map((x) => ({
+      sku: x.sku,
+      quantity: round2(Number(x.qty)),
+      departmentCount: Number(x.depts),
+      processCount: Number(x.gys),
+      negative: Number(x.qty) < 0,
+    }));
+    return {
+      items, total: Number(cnt.rows[0]?.c ?? 0), page, pageSize,
+      negativeRatio: items.length ? Math.round((items.filter((x) => x.negative).length / items.length) * 100) : 0,
+      note: 'quantity 为在制结存，负数 = 欠料（实测全库 50.6% 为负），不是脏数据',
+    };
+  });
+
+  // ── 4) 理论库存：入库/出库（材料维度）与在制结存（型材维度）分开列 ──
+  // 实测：clrkdnr.cldm / clckdnr.cldm 是**内部材料码**（051343 这种），
+  //       wlGyStore.wlxh 是**型材号**（XD-01-0319 这种），两者重叠 **0 条** → 无法逐 SKU 对齐。
+  // 硬凑成一个 variance 会得到一个全错但看起来像真的数字，所以分两段返回。
+  routes.set('GET page/theoreticalStock', async (input) => {
+    const { query } = asPageInput(input);
+    const page = Math.max(1, num(query?.page, 1));
+    const pageSize = Math.min(200, num(query?.pageSize, 20));
+    const kw = str(query?.keyword);
+    const tenantId = currentTenantId();
+
+    const inR = await pool.query<{ cldm: string; qty: string }>(
+      `select coalesce(doc->>'cldm','') cldm, coalesce(sum(nullif(doc->>'sl','')::numeric),0)::text qty
+         from records_data where tenant_id=$1 and kind='legacy.full.clrkdnr'
+          ${kw ? "and coalesce(doc->>'cldm','') ilike $2" : ''}
+        group by 1`, kw ? [tenantId, `%${kw}%`] : [tenantId]);
+    const outR = await pool.query<{ cldm: string; qty: string }>(
+      `select coalesce(doc->>'cldm','') cldm, coalesce(sum(nullif(doc->>'sl','')::numeric),0)::text qty
+         from records_data where tenant_id=$1 and kind='legacy.full.clckdnr'
+          ${kw ? "and coalesce(doc->>'cldm','') ilike $2" : ''}
+        group by 1`, kw ? [tenantId, `%${kw}%`] : [tenantId]);
+    const balR = await pool.query<{ sku: string; qty: string }>(
+      `select coalesce(doc->>'wlxh','') sku, coalesce(sum(nullif(doc->>'quantity','')::numeric),0)::text qty
+         from records_data where tenant_id=$1 and kind='legacy.full.wlGyStore'
+          ${kw ? "and coalesce(doc->>'wlxh','') ilike $2" : ''}
+        group by 1`, kw ? [tenantId, `%${kw}%`] : [tenantId]);
+    // 物料名（入库/出库的 cldm 是 pubclxx.cldm，实测重叠 3,225 / 3,347 个）
+    const names = await pool.query<{ cldm: string; clmc: string }>(
+      `select doc->>'cldm' cldm, coalesce(doc->>'clmc','') clmc from records_data
+        where tenant_id=$1 and kind='legacy.full.pubclxx'`, [tenantId]);
+    const nameMap = new Map(names.rows.map((x) => [x.cldm, x.clmc]));
+    // 型材名（wlmz 905 行）
+    const wl = await pool.query<{ wlxh: string; wlmc: string }>(
+      `select doc->>'wlxh' wlxh, coalesce(doc->>'wlmc','') wlmc from records_data
+        where tenant_id=$1 and kind='legacy.full.wlmz'`, [tenantId]);
+    const wlMap = new Map(wl.rows.map((x) => [x.wlxh, x.wlmc]));
+
+    const inMap = new Map(inR.rows.map((x) => [x.cldm, Number(x.qty)]));
+    const outMap = new Map(outR.rows.map((x) => [x.cldm, Number(x.qty)]));
+    const materials = [...new Set([...inMap.keys(), ...outMap.keys()])].filter(Boolean).map((cldm) => {
+      const inboundQty = round2(inMap.get(cldm) ?? 0);
+      const outboundQty = round2(outMap.get(cldm) ?? 0);
+      return {
+        materialCode: cldm,
+        materialName: nameMap.get(cldm) ?? '',
+        inboundQty, outboundQty,
+        // 材料维度的理论结存 = 入库 - 出库（只按单据算，不含工序流转）
+        theoreticalStock: round2(inboundQty - outboundQty),
+      };
+    }).sort((a, b) => b.inboundQty - a.inboundQty);
+
+    const stockBySku = balR.rows.map((x) => ({
+      sku: x.sku,
+      skuName: wlMap.get(x.sku) ?? '',
+      bookStock: round2(Number(x.qty)),
+      negative: Number(x.qty) < 0,
+    })).sort((a, b) => Math.abs(b.bookStock) - Math.abs(a.bookStock));
+
+    const start = (page - 1) * pageSize;
+    return {
+      materials: materials.slice(start, start + pageSize),
+      totalMaterials: materials.length,
+      stockBySku: stockBySku.slice(start, start + pageSize),
+      totalSkus: stockBySku.length,
+      page, pageSize,
+      alignmentNote: 'clrkdnr/clckdnr.cldm 是内部材料码、wlGyStore.wlxh 是型材号，实测重叠 0 条，无法逐项对齐；两段各自独立',
+    };
+  });
+
+  // ── 5) 订单收货跟进（订单→待发→已发）────────────────────────
+  routes.set('GET page/orderReceiptFollowup', async (input) => {
+    const { query } = asPageInput(input);
+    const page = Math.max(1, num(query?.page, 1));
+    const pageSize = Math.min(200, num(query?.pageSize, 20));
+    const kw = str(query?.keyword);
+    const tenantId = currentTenantId();
+    const r = await pool.query<{
+      wfddbh: string; khdm: string; ordered: string; planned: string; shipped: string; finished: string; last: string;
+    }>(
+      `select btrim(coalesce(doc->>'wfddbh','')) wfddbh,
+              '' khdm,
+              coalesce(sum(nullif(doc->>'dhsl','')::numeric),0)::text ordered,
+              coalesce(sum(nullif(doc->>'jhfhsl','')::numeric),0)::text planned,
+              coalesce(sum(nullif(doc->>'sjfhsl','')::numeric),0)::text shipped,
+              coalesce(sum(nullif(doc->>'finishsl','')::numeric),0)::text finished,
+              max(coalesce(doc->>'jhsj','')) last
+         from records_data where tenant_id=$1 and kind='legacy.full.khddnr'
+          ${kw ? "and (coalesce(doc->>'wfddbh','') ilike $2 or coalesce(doc->>'khcpdm','') ilike $2)" : ''}
+        group by 1 order by max(coalesce(doc->>'jhsj','')) desc limit $${kw ? 3 : 2} offset $${kw ? 4 : 3}`,
+      kw ? [tenantId, `%${kw}%`, pageSize, (page - 1) * pageSize] : [tenantId, pageSize, (page - 1) * pageSize]);
+    const cnt = await pool.query<{ c: string }>(
+      `select count(distinct btrim(coalesce(doc->>'wfddbh','')))::text c from records_data
+        where tenant_id=$1 and kind='legacy.full.khddnr'`, [tenantId]);
+    // 客户在订单头（khddnr 无 khdm 列），按 wfddbh 批量取
+    const cust = await pool.query<{ wfddbh: string; khdm: string }>(
+      `select btrim(coalesce(doc->>'wfddbh','')) wfddbh, coalesce(doc->>'khdm','') khdm
+         from records_data where tenant_id=$1 and kind='legacy.full.khddml'`, [tenantId]);
+    const custMap = new Map(cust.rows.map((c) => [c.wfddbh, c.khdm]));
+    const items = r.rows.map((x) => {
+      const ordered = round2(Number(x.ordered));
+      const shipped = round2(Number(x.shipped));
+      const remain = round2(Math.max(0, ordered - shipped));
+      return {
+        orderNo: x.wfddbh,
+        customerCode: custMap.get(x.wfddbh) ?? '',
+        orderedQty: ordered,
+        plannedShipQty: round2(Number(x.planned)),
+        shippedQty: shipped,
+        finishedQty: round2(Number(x.finished)),
+        remainQty: remain,
+        // 收货完成率（按订货量算，不按计划量——计划量本身可能漏填）
+        receiptRate: ordered > 0 ? Math.round((shipped / ordered) * 100) : 0,
+        dueOn: x.last,
+        status: remain === 0 ? 'COMPLETED' : shipped > 0 ? 'PARTIAL' : 'WAITING',
+      };
+    });
+    return { items, total: Number(cnt.rows[0]?.c ?? 0), page, pageSize };
+  });
+
+  // ── 6) 物料消耗（材料出库 31,814 行）─────────────────────────
+  routes.set('GET page/material-consumption', async (input) => {
+    const { query } = asPageInput(input);
+    const page = Math.max(1, num(query?.page, 1));
+    const pageSize = Math.min(200, num(query?.pageSize, 20));
+    const kw = str(query?.keyword);
+    const tenantId = currentTenantId();
+    const r = await pool.query<{ cldm: string; qty: string; cnt: string; depts: string; last: string }>(
+      `select coalesce(doc->>'cldm','') cldm,
+              coalesce(sum(nullif(doc->>'sl','')::numeric),0)::text qty,
+              count(*)::text cnt, count(distinct doc->>'ckbmdm')::text depts,
+              max(coalesce(doc->>'lysj','')) last
+         from records_data where tenant_id=$1 and kind='legacy.full.clckdnr'
+          ${kw ? "and coalesce(doc->>'cldm','') ilike $2" : ''}
+        group by 1 order by 2 desc limit $${kw ? 3 : 2} offset $${kw ? 4 : 3}`,
+      kw ? [tenantId, `%${kw}%`, pageSize, (page - 1) * pageSize] : [tenantId, pageSize, (page - 1) * pageSize]);
+    const cnt = await pool.query<{ c: string }>(
+      `select count(distinct coalesce(doc->>'cldm',''))::text c from records_data
+        where tenant_id=$1 and kind='legacy.full.clckdnr'`, [tenantId]);
+    return {
+      items: r.rows.map((x) => ({
+        materialCode: x.cldm,
+        consumedQty: round2(Number(x.qty)),
+        ticketCount: Number(x.cnt),
+        departmentCount: Number(x.depts),
+        lastConsumedAt: x.last,
+      })),
+      total: Number(cnt.rows[0]?.c ?? 0), page, pageSize,
+      source: 'legacy.full.clckdnr',
+    };
+  });
+
+  // ── 7) 仓库任务路由：入库/出库待办（按状态未完成）───────────
+  routes.set('GET page/warehouseTaskRoute', async (input) => {
+    const { query } = asPageInput(input);
+    const page = Math.max(1, num(query?.page, 1));
+    const pageSize = Math.min(200, num(query?.pageSize, 20));
+    const tenantId = currentTenantId();
+    // 入库待办：clrkdml（4,610 单）里 jzzt 非记账完成的；出库待办：clckdml（8,482 单）
+    const inR = await pool.query<{
+      rkdh: string; gysdm: string; je: string; rksj: string; jzzt: string; rkdzt: string; rkly: string;
+    }>(
+      `select btrim(coalesce(doc->>'rkdh','')) rkdh, coalesce(doc->>'gysdm','') gysdm,
+              coalesce(doc->>'je','0') je, coalesce(doc->>'rksj','') rksj,
+              coalesce(doc->>'jzzt','') jzzt, coalesce(doc->>'rkdzt','') rkdzt, coalesce(doc->>'rkly','') rkly
+         from records_data where tenant_id=$1 and kind='legacy.full.clrkdml'
+        order by doc->>'rksj' desc limit $2`, [tenantId, pageSize]);
+    const outR = await pool.query<{ ckdh: string; ckbmdm: string; cklx: string; ckrq: string; cnt: string }>(
+      `select btrim(coalesce(doc->>'ckdh','')) ckdh, coalesce(doc->>'ckbmdm','') ckbmdm,
+              coalesce(doc->>'cklx','') cklx, max(coalesce(doc->>'lysj','')) ckrq, count(*)::text cnt
+         from records_data where tenant_id=$1 and kind='legacy.full.clckdnr'
+        group by 1,2,3 order by max(doc->>'lysj') desc limit $2`, [tenantId, pageSize]);
+    const items = [
+      ...inR.rows.map((x) => ({
+        id: `IN:${x.rkdh}`,
+        taskType: 'inbound' as const,
+        documentNo: x.rkdh,
+        partyCode: x.gysdm,
+        departmentCode: '',
+        amount: round2(Number(x.je)),
+        occurredOn: x.rksj,
+        // jzzt/rkdzt/rkly 值域无字典 → 原样透出
+        statusRaw: x.jzzt,
+        storageRaw: x.rkdzt,
+        sourceRaw: x.rkly,
+        done: false,
+      })),
+      ...outR.rows.map((x) => ({
+        id: `OUT:${x.ckdh}#${x.ckbmdm}`,
+        taskType: 'outbound' as const,
+        documentNo: x.ckdh,
+        partyCode: '',
+        departmentCode: x.ckbmdm,
+        amount: 0,
+        occurredOn: x.ckrq,
+        statusRaw: x.cklx,          // cklx 有真实字典 01生产领用/02盘亏/03报废/04转卖/05部门领用/06部门调拨
+        storageRaw: '',
+        sourceRaw: '',
+        lineCount: Number(x.cnt),
+        done: false,
+      })),
+    ];
+    const totalR = await pool.query<{ c: string }>(
+      `select (
+         (select count(*) from records_data where tenant_id=$1 and kind='legacy.full.clrkdml')
+       + (select count(distinct (coalesce(doc->>'ckdh','') || '#' || coalesce(doc->>'ckbmdm','')))
+            from records_data where tenant_id=$1 and kind='legacy.full.clckdnr')
+       )::text c`, [tenantId]);
+    const start = (page - 1) * pageSize;
+    return {
+      items: items.slice(start, start + Math.min(pageSize, items.length)),
+      total: Number(totalR.rows[0]?.c ?? 0), page, pageSize,
+      note: '老单无"完成"标志字段（jzzt/rkdzt 值域无字典），done 恒 false；请以单据状态原值判断',
+    };
+  });
+
+  // ── 8) 订单转移（客户/单号变更痕迹）─────────────────────────
+  routes.set('GET page/orderTransfer', async (input) => {
+    const { query } = asPageInput(input);
+    const page = Math.max(1, num(query?.page, 1));
+    const pageSize = Math.min(200, num(query?.pageSize, 20));
+    const kw = str(query?.keyword);
+    const tenantId = currentTenantId();
+    // 老表里有 lastEditKhddbhDate / relationAdvanceWfddbh → 改过单号或有关联单的订单才是"转移"候选
+    const r = await pool.query<{ doc: Record<string, unknown> }>(
+      `select doc from records_data
+        where tenant_id=$1 and kind='legacy.full.khddml'
+          and (coalesce(doc->>'lastEditKhddbhDate','') <> '' or coalesce(doc->>'relationAdvanceWfddbh','') <> '')
+          ${kw ? "and (coalesce(doc->>'wfddbh','') ilike $2 or coalesce(doc->>'khddbh','') ilike $2)" : ''}
+        order by coalesce(doc->>'lastEditKhddbhDate','') desc
+        limit $${kw ? 3 : 2} offset $${kw ? 4 : 3}`,
+      kw ? [tenantId, `%${kw}%`, pageSize, (page - 1) * pageSize] : [tenantId, pageSize, (page - 1) * pageSize]);
+    const cnt = await pool.query<{ c: string }>(
+      `select count(*)::text c from records_data
+        where tenant_id=$1 and kind='legacy.full.khddml'
+          and (coalesce(doc->>'lastEditKhddbhDate','') <> '' or coalesce(doc->>'relationAdvanceWfddbh','') <> '')`,
+      [tenantId]);
+    const total = Number(cnt.rows[0]?.c ?? 0);
+    return {
+      items: r.rows.map((x) => ({
+        orderNo: String(x.doc.wfddbh ?? ''),
+        customerOrderNo: String(x.doc.khddbh ?? ''),
+        customerCode: String(x.doc.khdm ?? ''),
+        lastEditedAt: String(x.doc.lastEditKhddbhDate ?? ''),
+        relatedAdvanceOrderNo: String(x.doc.relationAdvanceWfddbh ?? ''),
+        transferred: String(x.doc.relationAdvanceWfddbh ?? '') !== '',
+      })),
+      total, page, pageSize,
+      note: '老系统无独立"订单转移"表；本页按 khddml 的 lastEditKhddbhDate / relationAdvanceWfddbh 两个真实痕迹判定',
+    };
+  });
+
+  return routes;
+}

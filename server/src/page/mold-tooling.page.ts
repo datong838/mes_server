@@ -1,0 +1,529 @@
+/**
+ * mold-tooling.page.ts —— 模具 / 工装域 14 条"前端已写死、后端空着"的路径
+ *
+ * 覆盖：
+ *   mold-custody              模具保管交接
+ *   mold/life                 模具寿命（使用次数 vs 寿命上限）
+ *   mold-retirement           模具退役评估
+ *   mold/trial/page           试模记录
+ *   mold/accept               模具验收
+ *   mold/adaptation           模具改造
+ *   mold/handoff/list|detail|accept  模具交接（列表/详情/接收）
+ *   mold/identity             模具身份档案
+ *   tooling                   工装旅程（交接 + 保养 + 统计）
+ *   tooling/lifecycle         工装生命周期
+ *   tooling-task-route        模具任务路由
+ *
+ * ## 真实数据（实测）
+ *   `mjsyjl` 6,805 行 = 模具使用记录：mjbh 模具号 / cldm 物料 / mjzt 状态 / rbdh 日报号 /
+ *                        zdrq 使用日 / factMz 实际模数 / produceWeight 产量(吨)
+ *   `modelInOut` 169 行 = 模具出入库：mjbh / inorout(方向) / fsrq / khdm / djhm / fxyy
+ *
+ * ## 一条不能绕开的现实
+ *   `mjsyjl.mjzt` 有 01/02/03/08/13/14 六种值，**库内没有字典表**。
+ *   所以本模块所有 status 字段都同时给 `statusRaw`（原值）和 `statusMappingMissing: true`，
+ *   `status` 只做能确证的一件事：**该模具是否有出入库未归还记录**（modelInOut.inorout）——
+ *   这是唯一有明确语义的方向位。
+ */
+import type { Pool } from 'pg';
+import type { HandlerFn } from '../http/server.js';
+import { asPageInput, num, pageFail, str } from './page-support.js';
+import { readLegacyPage } from './legacy-query.js';
+import { currentTenantId } from '../http/request-context.js';
+import { createJsonStore } from '../db/json-store.js';
+
+export interface MoldRouteDef {
+  path: string;
+  method: 'GET' | 'POST';
+  kind: 'command' | 'query';
+}
+
+export const MOLD_TOOLING_PAGES: MoldRouteDef[] = [
+  { path: 'mold-custody', method: 'GET', kind: 'query' },
+  { path: 'mold/life', method: 'GET', kind: 'query' },
+  { path: 'mold-retirement', method: 'GET', kind: 'query' },
+  { path: 'mold-retirement/evaluate', method: 'POST', kind: 'command' },
+  { path: 'mold/trial/page', method: 'GET', kind: 'query' },
+  { path: 'mold/accept', method: 'POST', kind: 'command' },
+  { path: 'mold/adaptation', method: 'POST', kind: 'command' },
+  { path: 'mold/handoff/list', method: 'GET', kind: 'query' },
+  { path: 'mold/handoff/detail', method: 'GET', kind: 'query' },
+  { path: 'mold/handoff/accept', method: 'POST', kind: 'command' },
+  { path: 'mold/identity', method: 'GET', kind: 'query' },
+  { path: 'tooling', method: 'GET', kind: 'query' },
+  { path: 'tooling/lifecycle', method: 'GET', kind: 'query' },
+  { path: 'tooling-task-route', method: 'GET', kind: 'query' },
+];
+
+export const KIND_MOLD_HANDOFF = 'moldHandoff';
+export const KIND_MOLD_ACCEPT = 'moldAcceptance';
+export const KIND_MOLD_ADAPT = 'moldAdaptation';
+export const KIND_MOLD_RETIRE = 'moldRetirementEvaluation';
+export const KIND_MOLD_TRIAL = 'moldTrialRecord';
+
+function n(v: unknown, def = 0): number {
+  if (v === undefined || v === null || v === '') return def;
+  const x = Number(v);
+  return Number.isFinite(x) ? x : def;
+}
+
+function bodyOf(input: unknown): Record<string, unknown> {
+  const b = (input as { body?: unknown })?.body;
+  return b !== null && typeof b === 'object' && !Array.isArray(b) ? (b as Record<string, unknown>) : {};
+}
+
+function need(v: string | undefined, name: string): string {
+  const s = str(v);
+  if (!s) throw pageFail('MISSING_FIELD', `缺少参数 ${name}`, 400);
+  return s;
+}
+
+const round2 = (x: number): number => Math.round(x * 100) / 100;
+
+/** 模具使用聚合（mjsyjl 6,805 行按模具号汇总，一次查完缓存）。 */
+async function moldUsageMap(pool: Pool): Promise<Map<string, {
+  uses: number; shots: number; tons: number; first: string; last: string; material: string; stateRaw: string;
+}>> {
+  const r = await pool.query<{ mjbh: string; uses: string; shots: string; tons: string; first: string; last: string; mat: string; st: string }>(
+    `select coalesce(doc->>'mjbh','') mjbh,
+            count(*)::text uses,
+            coalesce(sum(nullif(doc->>'factMz','')::numeric),0)::text shots,
+            coalesce(sum(nullif(doc->>'produceWeight','')::numeric),0)::text tons,
+            min(coalesce(doc->>'zdrq','')) first,
+            max(coalesce(doc->>'zdrq','')) last,
+            max(coalesce(doc->>'cldm','')) mat,
+            max(coalesce(doc->>'mjzt','')) st
+       from records_data where tenant_id=$1 and kind='legacy.full.mjsyjl'
+      group by 1`, [currentTenantId()]);
+  return new Map(r.rows.map((x) => [x.mjbh, {
+    uses: Number(x.uses), shots: Number(x.shots), tons: Number(x.tons),
+    first: x.first, last: x.last, material: x.mat, stateRaw: x.st,
+  }]));
+}
+
+export function createMoldToolingHandlers(pool: Pool): Map<string, HandlerFn> {
+  const routes = new Map<string, HandlerFn>();
+  const storeOf = () => createJsonStore({ db: pool, tenantId: currentTenantId(), now: () => new Date() });
+
+  const assertMold = async (moldCode: string): Promise<void> => {
+    const r = await pool.query<{ c: string }>(
+      `select count(*)::text c from records_data
+        where tenant_id=$1 and kind='legacy.full.mjsyjl' and doc->>'mjbh'=$2`,
+      [currentTenantId(), moldCode]);
+    if (Number(r.rows[0]?.c ?? 0) === 0) {
+      throw pageFail('MOLD_NOT_FOUND', `模具 ${moldCode} 不在使用记录（mjsyjl）中`, 404);
+    }
+  };
+
+  // ── 1) 模具保管交接（老 modelInOut 169 行 + 新交接单）─────────
+  routes.set('GET mold-custody', async (input) => {
+    const { query } = asPageInput(input);
+    const page = Math.max(1, num(query?.page, 1));
+    const pageSize = Math.min(200, num(query?.pageSize, 20));
+    const tenantId = currentTenantId();
+    const moldCode = str(query?.moldCode);
+    const store = storeOf();
+    const ours = await store.list<Record<string, unknown>>(KIND_MOLD_HANDOFF, { limit: 5000 });
+    const items: Array<Record<string, unknown>> = ours.map((r) => ({ id: r.key, ...r.doc }));
+    // 老出入库当"历史保管痕迹"（inorout=1 出，其它入）。
+    // 全量取（modelInOut 只有 169 行），否则 total 会等于本页条数——第 10 轮踩过这个坑。
+    const legacy = await pool.query<{ doc: Record<string, unknown> }>(
+      `select doc from records_data where tenant_id=$1 and kind='legacy.full.modelInOut'
+        ${moldCode ? "and doc->>'mjbh'=$2" : ''}
+        order by doc->>'fsrq' desc limit 1000`,
+      moldCode ? [tenantId, moldCode] : [tenantId]);
+    for (const [i, row] of legacy.rows.entries()) {
+      items.push({
+        id: `legacy-${i}-${String(row.doc.djhm ?? '')}`,
+        moldCode: String(row.doc.mjbh ?? ''),
+        moldName: '',
+        fromUser: String(row.doc.khdm ?? ''),
+        toUser: '',
+        fromDept: '', toDept: '',
+        handoverAt: String(row.doc.fsrq ?? ''),
+        status: String(row.doc.inorout ?? '') === '1' ? 'OUT' : 'IN',
+        directionRaw: String(row.doc.inorout ?? ''),
+        reason: String(row.doc.fxyy ?? ''),
+        amount: round2(n(row.doc.amount)),
+        source: 'legacy.full.modelInOut',
+      });
+    }
+    const filtered = moldCode ? items.filter((x) => x.moldCode === moldCode) : items;
+    const start = (page - 1) * pageSize;
+    return {
+      items: filtered.slice(start, start + pageSize), total: filtered.length, page, pageSize,
+      note: '老库 modelInOut 只有出/入方向（inorout 值域无字典），没有"交接人"字段；新交接单写 kind moldHandoff',
+    };
+  });
+
+  // ── 2) 模具寿命：使用次数 / 寿命上限 ────────────────────────
+  routes.set('GET mold/life', async (input) => {
+    const { query } = asPageInput(input);
+    const page = Math.max(1, num(query?.page, 1));
+    const pageSize = Math.min(200, num(query?.pageSize, 20));
+    const usage = await moldUsageMap(pool);
+    const store = storeOf();
+    // 寿命上限来自 mold.page.ts 的 life-policy（若配过）
+    const policies = await store.list<Record<string, unknown>>('moldLifePolicy', { limit: 5000 }).catch(() => [] as Array<{ key: string; doc: unknown }>);
+    const policyMap = new Map(policies.map((p) => [p.key, p.doc]));
+    const kw = str(query?.keyword);
+    let rows = [...usage.entries()].map(([moldCode, u]) => {
+      const pol = policyMap.get(moldCode) as { maxUsageCount?: number } | undefined;
+      const maxUsage = pol?.maxUsageCount ?? 0;
+      const remain = maxUsage > 0 ? Math.max(0, maxUsage - u.uses) : null;
+      return {
+        id: moldCode,
+        moldCode,
+        moldName: u.material,
+        usageCount: u.uses,
+        maxUsageCount: maxUsage,
+        remainingUses: remain,
+        usageRate: maxUsage > 0 ? Math.round((u.uses / maxUsage) * 100) : null,
+        totalShots: round2(u.shots),
+        totalOutputTon: round2(u.tons),
+        lastMaintainedAt: '',
+        lastUsedAt: u.last,
+        status: maxUsage > 0 ? (u.uses >= maxUsage ? 'EXHAUSTED' : 'ACTIVE') : 'NO_LIMIT_SET',
+        statusRaw: u.stateRaw,
+      };
+    });
+    if (kw) rows = rows.filter((r) => r.moldCode.includes(kw) || r.moldName.includes(kw));
+    rows.sort((a, b) => b.usageCount - a.usageCount);
+    const start = (page - 1) * pageSize;
+    return {
+      items: rows.slice(start, start + pageSize), total: rows.length, page, pageSize,
+      statusMappingMissing: true,
+      note: 'maxUsageCount 来自 moldLifePolicy（未配则为 0 且 status=NO_LIMIT_SET）；mjzt 值域无字典，原值在 statusRaw',
+    };
+  });
+
+  // ── 3) 模具退役评估 ────────────────────────────────────────
+  routes.set('GET mold-retirement', async (input) => {
+    const { query } = asPageInput(input);
+    const page = Math.max(1, num(query?.page, 1));
+    const pageSize = Math.min(200, num(query?.pageSize, 20));
+    const usage = await moldUsageMap(pool);
+    const store = storeOf();
+    const evals = await store.list<Record<string, unknown>>(KIND_MOLD_RETIRE, { limit: 5000 });
+    const evalMap = new Map(evals.map((e) => [e.key, e.doc]));
+    const kw = str(query?.keyword);
+    const wantStatus = str(query?.status);
+    let items = [...usage.entries()].map(([moldCode, u]) => {
+      const ev = evalMap.get(moldCode) as { status?: string; score?: number; evaluatedAt?: string; retireReason?: string } | undefined;
+      return {
+        id: moldCode,
+        moldCode,
+        moldName: u.material,
+        usageCount: u.uses,
+        totalShots: round2(u.shots),
+        status: ev ? String(ev.status ?? 'PENDING') : 'NOT_EVALUATED',
+        retiredAt: ev?.status === 'RETIRED' ? String(ev.evaluatedAt ?? '') : null,
+        retireReason: ev?.retireReason ?? '',
+        lastEvaluatedAt: ev?.evaluatedAt ?? '',
+        evaluationScore: ev?.score ?? null,
+        reEvaluationRequired: ev ? Number(ev.score ?? 0) < 60 : true,
+      };
+    });
+    if (kw) items = items.filter((x) => x.moldCode.includes(kw) || x.moldName.includes(kw));
+    if (wantStatus && wantStatus !== 'ALL') items = items.filter((x) => x.status === wantStatus);
+    items.sort((a, b) => b.usageCount - a.usageCount);
+    const start = (page - 1) * pageSize;
+    return {
+      items: items.slice(start, start + pageSize), total: items.length, page, pageSize,
+      note: '老库无退役流程表；score<60 建议复评（阈值 60 是业务口径，可按需调整）',
+    };
+  });
+
+  routes.set('POST mold-retirement/evaluate', async (input) => {
+    const b = bodyOf(input);
+    const moldCode = need(str(b.moldCode) ?? str(b.moldId), 'moldCode');
+    await assertMold(moldCode);
+    const score = n(b.score, -1);
+    if (score < 0 || score > 100) throw pageFail('INVALID_SCORE', 'score 必须在 0..100', 400);
+    const store = storeOf();
+    const status = score < 40 ? 'RETIRED' : score < 60 ? 'REVIEW' : 'ACTIVE';
+    const doc = {
+      moldCode, score,
+      status,
+      retireReason: str(b.comment) ?? '',
+      evaluatedAt: new Date().toISOString(), evaluatedBy: currentTenantId(),
+      version: '1',
+    };
+    await store.put(KIND_MOLD_RETIRE, moldCode, doc);
+    return { moldId: moldCode, status, evaluatedAt: doc.evaluatedAt, score };
+  });
+
+  // ── 4) 试模记录（mjsyjl 里 rbdh 日报 + factMz）────────────
+  routes.set('GET mold/trial/page', async (input) => {
+    const { query } = asPageInput(input);
+    const page = Math.max(1, num(query?.page, 1));
+    const pageSize = Math.min(200, num(query?.pageSize, 20));
+    const moldCode = str(query?.moldCode);
+    // 实测：老库"试模"没有独立表；mjsyjl 里 factMz（实际模数）与 rbdh（日报号）是唯一可用痕迹。
+    // 注意第 8 轮结论：源码判 modelFunction='试模' 永不触发（值域只有 生产/返工/试样），所以不按它筛。
+    const r = await readLegacyPage<Record<string, unknown>>(pool, {
+      table: 'mjsyjl',
+      filters: [{ field: 'mjbh', value: moldCode }],
+      allowedFields: ['mjbh', 'cldm', 'rbdh'] as const,
+      keyword: { fields: ['mjbh', 'rbdh', 'cldm'], value: str(query?.keyword) },
+      orderBy: { field: 'zdrq', dir: 'desc' },
+      page, pageSize,
+    });
+    const items = r.items.map((x) => ({
+      id: String(x._key ?? ''),
+      moldCode: String(x.mjbh ?? ''),
+      moldName: String(x.cldm ?? ''),
+      trialNo: String(x.rbdh ?? ''),
+      trialDate: String(x.zdrq ?? ''),
+      operator: String(x.zdr ?? ''),
+      machineNo: String(x.scsb ?? ''),
+      shots: n(x.factMz),
+      outputTon: round2(n(x.produceWeight)),
+      result: 'UNKNOWN',
+      statusRaw: String(x.mjzt ?? ''),
+      remark: String(x.bz ?? ''),
+    }));
+    return {
+      items, total: r.total, page, pageSize,
+      note: '老库无试模表：本页取 mjsyjl 的使用记录（rbdh 日报号 + factMz 模数）；result 无数据源，恒 UNKNOWN',
+    };
+  });
+
+  // ── 5) 模具验收 / 改造（新实体，校验模具真实）───────────────
+  routes.set('POST mold/accept', async (input) => {
+    const b = bodyOf(input);
+    const moldCode = need(str(b.moldCode), 'moldCode');
+    await assertMold(moldCode);
+    const store = storeOf();
+    const key = `${moldCode}:${str(b.acceptanceNo) ?? Date.now()}`;
+    const existing = await store.get<Record<string, unknown>>(KIND_MOLD_ACCEPT, key);
+    if (existing) return { ...existing.doc, id: key, replayed: true };
+    const doc = {
+      acceptanceNo: key, moldCode,
+      acceptedBy: str(b.acceptedBy) ?? currentTenantId(),
+      acceptedAt: new Date().toISOString(),
+      items: Array.isArray(b.items) ? b.items : [],
+      result: str(b.result) ?? 'pass',
+      remark: str(b.remark) ?? '',
+      version: '1',
+    };
+    await store.insert(KIND_MOLD_ACCEPT, key, doc);
+    return { ...doc, id: key, replayed: false };
+  });
+
+  routes.set('POST mold/adaptation', async (input) => {
+    const b = bodyOf(input);
+    const moldCode = need(str(b.moldCode), 'moldCode');
+    await assertMold(moldCode);
+    const reason = need(str(b.reason), 'reason');
+    const store = storeOf();
+    const key = `${moldCode}:${Date.now()}`;
+    const doc = {
+      adaptationNo: key, moldCode,
+      reason,
+      before: b.before ?? null,
+      after: b.after ?? null,
+      status: 'applied',
+      appliedAt: new Date().toISOString(), appliedBy: currentTenantId(),
+      version: '1',
+    };
+    await store.insert(KIND_MOLD_ADAPT, key, doc);
+    return { ...doc, id: key };
+  });
+
+  // ── 6) 模具交接（列表 / 详情 / 接收）───────────────────────
+  routes.set('GET mold/handoff/list', async (input) => {
+    const { query } = asPageInput(input);
+    const page = Math.max(1, num(query?.page, 1));
+    const pageSize = Math.min(200, num(query?.pageSize, 20));
+    const store = storeOf();
+    const all = await store.list<Record<string, unknown>>(KIND_MOLD_HANDOFF, { limit: 5000 });
+    const statusWant = str(query?.status);
+    let items = all.map((r) => ({ id: r.key, ...r.doc }));
+    if (statusWant && statusWant !== 'ALL') {
+      items = items.filter((x) => String((x as { status?: string }).status ?? '') === statusWant);
+    }
+    const start = (page - 1) * pageSize;
+    return { items: items.slice(start, start + pageSize), total: items.length, page, pageSize };
+  });
+
+  routes.set('GET mold/handoff/detail', async (input) => {
+    const { query } = asPageInput(input);
+    const id = need(str(query?.id) ?? str(query?.handoffId), 'id');
+    const store = storeOf();
+    const cur = await store.get<Record<string, unknown>>(KIND_MOLD_HANDOFF, id);
+    if (!cur) throw pageFail('NOT_FOUND', `交接单 ${id} 不存在`, 404);
+    return { id, ...cur.doc };
+  });
+
+  routes.set('POST mold/handoff/accept', async (input) => {
+    const b = bodyOf(input);
+    const id = need(str(b.id) ?? str(b.handoffId), 'id');
+    const store = storeOf();
+    const cur = await store.get<Record<string, unknown>>(KIND_MOLD_HANDOFF, id);
+    if (!cur) {
+      // 没单就先建一张（移动端扫码接管的真实场景：现场只有模具号）
+      const moldCode = need(str(b.moldCode), 'moldCode');
+      await assertMold(moldCode);
+      const doc = {
+        handoffId: id, moldCode,
+        fromUser: str(b.fromUser) ?? '', toUser: str(b.toUser) ?? currentTenantId(),
+        fromDept: '', toDept: '',
+        handoverAt: new Date().toISOString(), status: 'ACCEPTED',
+        remark: str(b.remark) ?? '', version: '1',
+      };
+      await store.insert(KIND_MOLD_HANDOFF, id, doc);
+      return { id, ...doc };
+    }
+    if (String(cur.doc.status) === 'ACCEPTED') return { id, ...cur.doc, replayed: true };
+    const next = String(Number(cur.doc.version ?? 1) + 1);
+    const up = await store.patch<Record<string, unknown>>(KIND_MOLD_HANDOFF, id, String(cur.doc.version ?? 1), (d) => ({
+      ...d, status: 'ACCEPTED', acceptedAt: new Date().toISOString(),
+      acceptedBy: str(b.acceptedBy) ?? currentTenantId(), version: next,
+    }));
+    if (!up) throw pageFail('VERSION_CONFLICT', '并发修改，请重试', 409);
+    return { id, ...up };
+  });
+
+  // ── 7) 模具身份档案 ────────────────────────────────────────
+  routes.set('GET mold/identity', async (input) => {
+    const { query } = asPageInput(input);
+    const page = Math.max(1, num(query?.page, 1));
+    const pageSize = Math.min(200, num(query?.pageSize, 20));
+    const moldCode = str(query?.moldCode);
+    const usage = await moldUsageMap(pool);
+    // 规格从 tempMjxx（1,692 行）取，它才有 mjgg（模具规格）与 position（存放位置）
+    const specs = await pool.query<{ doc: Record<string, unknown> }>(
+      `select doc from records_data where tenant_id=$1 and kind='legacy.full.tempMjxx'`, [currentTenantId()]);
+    const specMap = new Map(specs.rows.map((x) => [String(x.doc.mjbh ?? ''), x.doc]));
+    const kw = str(query?.keyword);
+    let items = [...usage.entries()].map(([moldCode2, u]) => {
+      const sp = specMap.get(moldCode2);
+      return {
+        id: moldCode2,
+        moldCode: moldCode2,
+        moldName: u.material || String(sp?.wlmc ?? ''),
+        spec: String(sp?.mjgg ?? ''),
+        category: String(sp?.mjlbmc ?? ''),
+        position: String(sp?.position ?? ''),
+        device: String(sp?.forDevice ?? ''),
+        firstUsedAt: u.first,
+        lastUsedAt: u.last,
+        usageCount: u.uses,
+        statusRaw: u.stateRaw,
+      };
+    });
+    if (moldCode) items = items.filter((x) => x.moldCode === moldCode);
+    if (kw) items = items.filter((x) => x.moldCode.includes(kw) || x.moldName.includes(kw));
+    items.sort((a, b) => b.usageCount - a.usageCount);
+    const start = (page - 1) * pageSize;
+    return { items: items.slice(start, start + pageSize), total: items.length, page, pageSize, statusMappingMissing: true };
+  });
+
+  // ── 8) 工装旅程（交接 + 保养 + 统计）───────────────────────
+  routes.set('GET tooling', async (input) => {
+    const { query } = asPageInput(input);
+    const page = Math.max(1, num(query?.page, 1));
+    const pageSize = Math.min(200, num(query?.pageSize, 20));
+    const usage = await moldUsageMap(pool);
+    const store = storeOf();
+    const handovers = await store.list<Record<string, unknown>>(KIND_MOLD_HANDOFF, { limit: 5000 });
+    const today = new Date().toISOString().slice(0, 10);
+    const pending = handovers.filter((h) => String((h.doc as { status?: string }).status ?? '') === 'PENDING');
+    const acceptedToday = handovers.filter((h) => String((h.doc as { acceptedAt?: string }).acceptedAt ?? '').startsWith(today));
+    // 保养：mold.page.ts 的 repairs 记录（kind moldRepair）
+    const repairs = await store.list<Record<string, unknown>>('moldRepair', { limit: 5000 }).catch(() => [] as Array<{ key: string; doc: unknown }>);
+    const items = [...usage.entries()].map(([moldCode, u]) => ({
+      id: moldCode,
+      moldCode,
+      moldName: u.material,
+      usageCount: u.uses,
+      lastUsedAt: u.last,
+      statusRaw: u.stateRaw,
+    })).sort((a, b) => b.usageCount - a.usageCount);
+    const start = (page - 1) * pageSize;
+    return {
+      stats: {
+        totalMolds: usage.size,
+        pendingHandover: pending.length,
+        overdueMaintenance: 0,
+        acceptedToday: acceptedToday.length,
+        repairRecords: repairs.length,
+      },
+      handovers: handovers.map((h) => ({ id: h.key, ...(h.doc as Record<string, unknown>) })),
+      maintenances: repairs.map((r) => ({ id: r.key, ...(r.doc as Record<string, unknown>) })),
+      molds: items.slice(start, start + pageSize),
+      total: items.length, page, pageSize,
+      note: 'overdueMaintenance 恒 0：老库无保养计划表（mold 模块只记返修），要算逾期需先建保养周期',
+    };
+  });
+
+  // ── 9) 工装生命周期 ───────────────────────────────────────
+  routes.set('GET tooling/lifecycle', async (input) => {
+    const { query } = asPageInput(input);
+    const page = Math.max(1, num(query?.page, 1));
+    const pageSize = Math.min(200, num(query?.pageSize, 20));
+    const usage = await moldUsageMap(pool);
+    const store = storeOf();
+    const policies = await store.list<Record<string, unknown>>('moldLifePolicy', { limit: 5000 }).catch(() => [] as Array<{ key: string; doc: unknown }>);
+    const policyMap = new Map(policies.map((p) => [p.key, p.doc]));
+    const repairs = await store.list<Record<string, unknown>>('moldRepair', { limit: 5000 }).catch(() => [] as Array<{ key: string; doc: unknown }>);
+    const repairCount = new Map<string, number>();
+    for (const r of repairs) {
+      const code = String((r.doc as { moldId?: string; moldCode?: string }).moldId ?? (r.doc as { moldCode?: string }).moldCode ?? '');
+      repairCount.set(code, (repairCount.get(code) ?? 0) + 1);
+    }
+    const kw = str(query?.keyword);
+    const wantStatus = str(query?.status);
+    let items = [...usage.entries()].map(([toolingCode, u]) => {
+      const pol = policyMap.get(toolingCode) as { maxUsageCount?: number } | undefined;
+      const designLife = pol?.maxUsageCount ?? 0;
+      const remaining = designLife > 0 ? Math.max(0, designLife - u.uses) : null;
+      return {
+        id: toolingCode,
+        toolingCode,
+        toolingName: u.material,
+        usedCount: u.uses,
+        designLife,
+        remainingLife: remaining,
+        lifeRate: designLife > 0 ? Math.round((u.uses / designLife) * 100) : null,
+        lastMaintainedAt: '',
+        maintenanceCount: repairCount.get(toolingCode) ?? 0,
+        controlledReuse: u.uses > 0 && (designLife === 0 || u.uses < designLife),
+        lastUsedAt: u.last,
+        status: remaining === null ? 'UNLIMITED' : remaining === 0 ? 'EXHAUSTED' : 'ACTIVE',
+      };
+    });
+    if (kw) items = items.filter((x) => x.toolingCode.includes(kw) || x.toolingName.includes(kw));
+    if (wantStatus && wantStatus !== 'ALL') items = items.filter((x) => x.status === wantStatus);
+    items.sort((a, b) => b.usedCount - a.usedCount);
+    const start = (page - 1) * pageSize;
+    return {
+      items: items.slice(start, start + pageSize), total: items.length, page, pageSize,
+      note: 'designLife 来自 moldLifePolicy；未配则 UNLIMITED（不假装有设计寿命）',
+    };
+  });
+
+  // ── 10) 模具任务路由 ─────────────────────────────────────
+  routes.set('GET tooling-task-route', async (input) => {
+    const { query } = asPageInput(input);
+    const page = Math.max(1, num(query?.page, 1));
+    const pageSize = Math.min(200, num(query?.pageSize, 20));
+    const usage = await moldUsageMap(pool);
+    const store = storeOf();
+    const tasks = await store.list<Record<string, unknown>>('toolingTask', { limit: 5000 }).catch(() => [] as Array<{ key: string; doc: unknown }>);
+    const recent = [...usage.entries()].slice(0, pageSize).map(([moldCode, u]) => ({
+      moldId: moldCode, moldCode, moldName: u.material,
+      location: '', status: u.stateRaw,
+    }));
+    const start = (page - 1) * pageSize;
+    return {
+      molds: recent.slice(start, start + pageSize),
+      tasks: tasks.map((t) => ({ id: t.key, ...(t.doc as Record<string, unknown>) })),
+      total: usage.size, page, pageSize,
+      note: '老库无模具任务表；tasks 来自新实体 toolingTask，molds 来自 mjsyjl 使用记录',
+    };
+  });
+
+  return routes;
+}

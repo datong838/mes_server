@@ -1,0 +1,809 @@
+/**
+ * quote-supplier.page.ts —— 报价 / 供应商 / 物料 / 基础资料 共 22 条路径
+ *
+ * 覆盖：
+ *   quotation(GET) / quotation/submit / quotation/tax-comparison / quote/adoption / customer-quotes
+ *   suppliers / supplier-reviews / supplier-comparison
+ *   material-selections / material-stats
+ *   spec-entry / cutting-plans/preview / engineering/bomRevision/get
+ *   work-orders / work-reports
+ *   job-system / factories / factories/review
+ *   customer-credit / customer-credit/review / customer-engineering / customer-engineering/list
+ *   dispatch-commitments
+ *
+ * ## 真实数据（实测）
+ *   `sailprice` 74 行：bjdh 报价单号 / wldm 物料 / bjcz 单价 / taxFlag 含税 / totalFee 总费用
+ *                      / materialPrice / pressFee / colorFee 等分项 / auditDate / zt 状态
+ *   `cljhcgdnr` 9,209 行：khdm 供应商 / cldm 物料 / cgxj 单价 → 供应商比价的真实来源
+ *   `pubclxx` 4,926 行：材料主数据
+ *   `sys_power` 214 行：岗位/权限体系（job-system 用）
+ *   `pubbmxx` 26 行：部门（factories 用）
+ *   `pubkhxx` 572 行：xyed 信用额度（customer-credit 用）
+ *   `produceFinishDetails` 307,199 行：工单/报工（work-orders / work-reports 用）
+ *
+ * ## 三条不猜
+ *   ① `sailprice.zt` 值域无字典 → 原样 `statusRaw`
+ *   ② `taxFlag` 只有 0/1 两态，但库里没有税率表 → 税额对比只用 taxFlag 分组，不算税率
+ *   ③ 供应商没有独立主数据表，从 `cljhcgdnr.khdm` + `pubkhxx` 名称拼，缺名称的标 `nameMissing`
+ */
+import type { Pool } from 'pg';
+import type { HandlerFn } from '../http/server.js';
+import { asPageInput, num, pageFail, str } from './page-support.js';
+import { readLegacyPage } from './legacy-query.js';
+import { currentTenantId } from '../http/request-context.js';
+import { createJsonStore } from '../db/json-store.js';
+
+export interface QuoteSupplierRouteDef {
+  path: string;
+  method: 'GET' | 'POST';
+  kind: 'command' | 'query';
+}
+
+export const QUOTE_SUPPLIER_PAGES: QuoteSupplierRouteDef[] = [
+  { path: 'quotation', method: 'GET', kind: 'query' },
+  { path: 'quotation/submit', method: 'POST', kind: 'command' },
+  { path: 'quotation/tax-comparison', method: 'GET', kind: 'query' },
+  { path: 'quote/adoption', method: 'POST', kind: 'command' },
+  { path: 'customer-quotes', method: 'GET', kind: 'query' },
+  { path: 'suppliers', method: 'GET', kind: 'query' },
+  { path: 'supplier-reviews', method: 'POST', kind: 'command' },
+  { path: 'supplier-comparison', method: 'GET', kind: 'query' },
+  { path: 'material-selections', method: 'GET', kind: 'query' },
+  { path: 'material-stats', method: 'GET', kind: 'query' },
+  { path: 'spec-entry', method: 'GET', kind: 'query' },
+  { path: 'spec-entry', method: 'POST', kind: 'command' },
+  { path: 'cutting-plans/preview', method: 'POST', kind: 'command' },
+  { path: 'engineering/bomRevision/get', method: 'GET', kind: 'query' },
+  { path: 'work-orders', method: 'GET', kind: 'query' },
+  { path: 'work-reports', method: 'POST', kind: 'command' },
+  { path: 'job-system', method: 'GET', kind: 'query' },
+  { path: 'factories', method: 'GET', kind: 'query' },
+  { path: 'factories/review', method: 'POST', kind: 'command' },
+  { path: 'customer-credit', method: 'GET', kind: 'query' },
+  { path: 'customer-credit/review', method: 'POST', kind: 'command' },
+  { path: 'customer-engineering', method: 'GET', kind: 'query' },
+  { path: 'customer-engineering/list', method: 'GET', kind: 'query' },
+  { path: 'dispatch-commitments', method: 'GET', kind: 'query' },
+];
+
+export const KIND_QUOTATION = 'quotationSheet';
+export const KIND_SUPPLIER_REVIEW = 'supplierReview';
+export const KIND_FACTORY_REVIEW = 'factoryReview';
+export const KIND_CREDIT_REVIEW = 'customerCreditReview';
+
+function n(v: unknown, def = 0): number {
+  if (v === undefined || v === null || v === '') return def;
+  const x = Number(v);
+  return Number.isFinite(x) ? x : def;
+}
+
+function bodyOf(input: unknown): Record<string, unknown> {
+  const b = (input as { body?: unknown })?.body;
+  return b !== null && typeof b === 'object' && !Array.isArray(b) ? (b as Record<string, unknown>) : {};
+}
+
+function need(v: string | undefined, name: string): string {
+  const s = str(v);
+  if (!s) throw pageFail('MISSING_FIELD', `缺少参数 ${name}`, 400);
+  return s;
+}
+
+const round2 = (x: number): number => Math.round(x * 100) / 100;
+
+export function createQuoteSupplierHandlers(pool: Pool): Map<string, HandlerFn> {
+  const routes = new Map<string, HandlerFn>();
+  const storeOf = () => createJsonStore({ db: pool, tenantId: currentTenantId(), now: () => new Date() });
+
+  // ── 报价单列表（sailprice 74 行）─────────────────────────
+  routes.set('GET quotation', async (input) => {
+    const { query } = asPageInput(input);
+    const page = Math.max(1, num(query?.page, 1));
+    const pageSize = Math.min(200, num(query?.pageSize, 20));
+    const r = await readLegacyPage<Record<string, unknown>>(pool, {
+      table: 'sailprice',
+      filters: [{ field: 'khdm', value: str(query?.customerCode) }],
+      allowedFields: ['khdm', 'bjdh', 'wldm'] as const,
+      keyword: { fields: ['bjdh', 'wldm', 'mz', 'pmno'], value: str(query?.keyword) },
+      orderBy: { field: 'bjsj', dir: 'desc' },
+      page, pageSize,
+    });
+    const items = r.items.map((q) => ({
+      id: String(q.bjdh ?? q._key ?? ''),
+      code: String(q.bjdh ?? ''),
+      customer: String(q.khdm ?? ''),
+      currency: 'CNY',
+      statusRaw: String(q.zt ?? ''),
+      status: str(q.auditDate) ? 'AUDITED' : 'DRAFT',
+      totalAmount: round2(n(q.totalFee)),
+      updatedAt: String(q.bjsj ?? ''),
+      lines: [{
+        sku: String(q.wldm ?? ''),
+        name: String(q.mz ?? q.pmno ?? ''),
+        qty: n(q.bjcz, 1),
+        unitPrice: n(q.materialPrice),
+        amount: round2(n(q.totalFee)),
+      }],
+    }));
+    return { items, total: r.total, page, pageSize, note: 'sailprice 每行 = 一条报价明细；单头字段（客户/日期/状态）在其上' };
+  });
+
+  // ── 报价提交（新实体，校验物料真实）─────────────────────
+  routes.set('POST quotation/submit', async (input) => {
+    const b = bodyOf(input);
+    const customer = need(str(b.customer) ?? str(b.customerCode), 'customer');
+    const rawLines = Array.isArray(b.lines) ? (b.lines as Record<string, unknown>[]) : [];
+    if (rawLines.length === 0) throw pageFail('EMPTY_LINES', '报价至少一行', 400);
+    const cust = await pool.query<{ c: string }>(
+      `select count(*)::text c from records_data where tenant_id=$1 and kind='legacy.full.pubkhxx' and doc->>'khdm'=$2`,
+      [currentTenantId(), customer]);
+    if (Number(cust.rows[0]?.c ?? 0) === 0) throw pageFail('CUSTOMER_NOT_FOUND', `客户 ${customer} 不存在`, 404);
+    const lines: Array<Record<string, unknown>> = [];
+    for (const [i, l] of rawLines.entries()) {
+      const sku = need(str(l.sku), `lines[${i}].sku`);
+      // 物料必须存在于 pubclxx 或 wlmz（两个体系都可能）
+      const hit = await pool.query<{ c: string }>(
+        `select count(*)::text c from records_data where tenant_id=$1
+            and ((kind='legacy.full.pubclxx' and doc->>'cldm'=$2) or (kind='legacy.full.wlmz' and doc->>'wlxh'=$2))`,
+        [currentTenantId(), sku]);
+      if (Number(hit.rows[0]?.c ?? 0) === 0) {
+        throw pageFail('MATERIAL_NOT_FOUND', `lines[${i}] 物料 ${sku} 不存在（pubclxx/wlmz 都没有）`, 404);
+      }
+      const qty = n(l.qty);
+      const price = n(l.unitPrice);
+      if (qty <= 0) throw pageFail('INVALID_QTY', `lines[${i}].qty 必须 > 0`, 400);
+      lines.push({ sku, name: str(l.name) ?? '', qty, unitPrice: price, amount: round2(qty * price) });
+    }
+    const total = round2(lines.reduce((s, l) => s + n(l.amount), 0));
+    const store = storeOf();
+    const code = str(b.code) ?? `QT-${Date.now()}`;
+    if (await store.has(KIND_QUOTATION, code)) {
+      throw pageFail('ALREADY_EXISTS', `报价单 ${code} 已存在`, 409);
+    }
+    const doc = {
+      id: code, code, customer, currency: str(b.currency) ?? 'CNY',
+      status: 'SUBMITTED', totalAmount: total, lines,
+      submittedAt: new Date().toISOString(), submittedBy: currentTenantId(), version: '1',
+    };
+    await store.insert(KIND_QUOTATION, code, doc);
+    return doc;
+  });
+
+  // ── 含税对比（taxFlag 分组，不算税率）───────────────────
+  routes.set('GET quotation/tax-comparison', async (input) => {
+    const { query } = asPageInput(input);
+    const sku = str(query?.sku) ?? str(query?.wldm);
+    const tenantId = currentTenantId();
+    const where = ["tenant_id=$1", "kind='legacy.full.sailprice'"];
+    const args: unknown[] = [tenantId];
+    if (sku) { args.push(sku); where.push(`doc->>'wldm'=$${args.length}`); }
+    const r = await pool.query<{ tax: string; cnt: string; avg: string; sum: string }>(
+      `select coalesce(doc->>'taxFlag','(未标)') tax, count(*)::text cnt,
+              avg(coalesce(nullif(doc->>'bjcz','')::numeric,0))::text avg,
+              coalesce(sum(nullif(doc->>'totalFee','')::numeric),0)::text sum
+         from records_data where ${where.join(' and ')} group by 1 order by 1`,
+      args);
+    return {
+      items: r.rows.map((x) => ({
+        taxFlag: x.tax, count: Number(x.cnt),
+        avgUnitPrice: round2(Number(x.avg)),
+        totalFee: round2(Number(x.sum)),
+      })),
+      total: r.rows.length,
+      note: 'taxFlag 仅 0/1 两态；老库无税率表，不做税额换算',
+    };
+  });
+
+  // ── 报价采纳 ──────────────────────────────────────────
+  routes.set('POST quote/adoption', async (input) => {
+    const b = bodyOf(input);
+    const quoteId = need(str(b.quoteId) ?? str(b.bjdh), 'quoteId');
+    const hit = await pool.query<{ doc: Record<string, unknown> }>(
+      `select doc from records_data where tenant_id=$1 and kind='legacy.full.sailprice'
+          and (doc->>'bjdh'=$2 or key=$2) limit 1`, [currentTenantId(), quoteId]);
+    if (!hit.rowCount) throw pageFail('NOT_FOUND', `报价 ${quoteId} 不存在`, 404);
+    const store = storeOf();
+    const key = `ADOPT-${quoteId}`;
+    const existing = await store.get<Record<string, unknown>>('quoteAdoption', key);
+    if (existing) return { ...existing.doc, replayed: true };
+    const doc = {
+      adoptionId: key, quoteId,
+      materialCode: String(hit.rows[0].doc.wldm ?? ''),
+      customerCode: String(hit.rows[0].doc.khdm ?? ''),
+      adoptedPrice: n(hit.rows[0].doc.bjcz),
+      adoptedAt: new Date().toISOString(), adoptedBy: currentTenantId(), version: '1',
+      _legacyRef: { kind: 'legacy.full.sailprice', key: quoteId },
+    };
+    await store.insert('quoteAdoption', key, doc);
+    return { ...doc, replayed: false };
+  });
+
+  // ── 客户报价（sailprice + pubkhxx）──────────────────────
+  routes.set('GET customer-quotes', async (input) => {
+    const { query } = asPageInput(input);
+    const page = Math.max(1, num(query?.page, 1));
+    const pageSize = Math.min(200, num(query?.pageSize, 20));
+    const r = await readLegacyPage<Record<string, unknown>>(pool, {
+      table: 'sailprice',
+      keyword: { fields: ['khdm', 'bjdh', 'wldm'], value: str(query?.keyword) },
+      orderBy: { field: 'bjsj', dir: 'desc' },
+      page, pageSize,
+    });
+    const cust = await pool.query<{ doc: Record<string, unknown> }>(
+      `select doc from records_data where tenant_id=$1 and kind='legacy.full.pubkhxx'`, [currentTenantId()]);
+    const nameMap = new Map(cust.rows.map((x) => [String(x.doc.khdm ?? ''), String(x.doc.khqc ?? '')]));
+    return {
+      items: r.items.map((q) => ({
+        customerId: String(q.khdm ?? ''),
+        customerName: nameMap.get(String(q.khdm ?? '')) ?? String(q.khdm ?? ''),
+        quoteId: String(q.bjdh ?? ''),
+        quoteNo: String(q.bjdh ?? ''),
+        amount: round2(n(q.totalFee)),
+        currency: 'CNY',
+        status: str(q.auditDate) ? 'AUDITED' : 'DRAFT',
+        materialCode: String(q.wldm ?? ''),
+        quotedOn: String(q.bjsj ?? ''),
+      })),
+      total: r.total, page, pageSize,
+    };
+  });
+
+  // ── 供应商（cljhcgdnr.khdm 去重 + pubkhxx 名称）──────────
+  routes.set('GET suppliers', async (input) => {
+    const { query } = asPageInput(input);
+    const page = Math.max(1, num(query?.page, 1));
+    const pageSize = Math.min(200, num(query?.pageSize, 20));
+    const kw = str(query?.keyword);
+    const tenantId = currentTenantId();
+    const r = await pool.query<{ khdm: string; cnt: string; amt: string; last: string }>(
+      `select coalesce(doc->>'khdm','') khdm, count(*)::text cnt,
+              coalesce(sum(nullif(doc->>'cgsl','')::numeric * nullif(doc->>'cgxj','')::numeric),0)::text amt,
+              max(coalesce(doc->>'zdrq','')) last
+         from records_data where tenant_id=$1 and kind='legacy.full.cljhcgdnr'
+          and coalesce(doc->>'khdm','') <> ''
+          ${kw ? "and coalesce(doc->>'khdm','') ilike $2" : ''}
+        group by 1 order by 3 desc limit $${kw ? 3 : 2} offset $${kw ? 4 : 3}`,
+      kw ? [tenantId, `%${kw}%`, pageSize, (page - 1) * pageSize] : [tenantId, pageSize, (page - 1) * pageSize]);
+    const cnt = await pool.query<{ c: string }>(
+      `select count(distinct coalesce(doc->>'khdm',''))::text c from records_data
+        where tenant_id=$1 and kind='legacy.full.cljhcgdnr' and coalesce(doc->>'khdm','') <> ''`, [tenantId]);
+    const cust = await pool.query<{ doc: Record<string, unknown> }>(
+      `select doc from records_data where tenant_id=$1 and kind='legacy.full.pubkhxx'`, [tenantId]);
+    const nameMap = new Map(cust.rows.map((x) => [String(x.doc.khdm ?? ''), String(x.doc.khqc ?? x.doc.khjc ?? '')]));
+    const items = r.rows.map((x) => {
+      const name = nameMap.get(x.khdm) ?? '';
+      return {
+        id: x.khdm,
+        code: x.khdm,
+        name: name || x.khdm,
+        nameMissing: name === '',
+        category: 'purchase',
+        status: 'active',
+        rating: 0,
+        lineCount: Number(x.cnt),
+        purchaseAmount: round2(Number(x.amt)),
+        lastPurchasedAt: x.last,
+      };
+    });
+    return {
+      items, total: Number(cnt.rows[0]?.c ?? 0), page, pageSize,
+      nameMissingCount: items.filter((x) => x.nameMissing).length,
+      note: '老库无供应商主数据表；从 cljhcgdnr.khdm 去重，名称取 pubkhxx（缺名称标 nameMissing）',
+    };
+  });
+
+  // ── 供应商评审 ─────────────────────────────────────────
+  routes.set('POST supplier-reviews', async (input) => {
+    const b = bodyOf(input);
+    const requestId = need(str(b.requestId), 'requestId');
+    const supplierIds = Array.isArray(b.supplierIds) ? b.supplierIds.filter((x): x is string => typeof x === 'string') : [];
+    if (supplierIds.length === 0) throw pageFail('EMPTY_SUPPLIERS', 'supplierIds 不能为空', 400);
+    const store = storeOf();
+    const existing = await store.get<Record<string, unknown>>(KIND_SUPPLIER_REVIEW, requestId);
+    if (existing) return { ...existing.doc, replayed: true };
+    const tenantId = currentTenantId();
+    const found: string[] = [];
+    for (const sid of supplierIds) {
+      const r = await pool.query<{ c: string }>(
+        `select count(*)::text c from records_data where tenant_id=$1 and kind='legacy.full.cljhcgdnr' and doc->>'khdm'=$2`,
+        [tenantId, sid]);
+      if (Number(r.rows[0]?.c ?? 0) > 0) found.push(sid);
+    }
+    if (found.length === 0) throw pageFail('SUPPLIER_NOT_FOUND', '提交的供应商都不存在（cljhcgdnr 无采购记录）', 404);
+    const doc = {
+      requestId, supplierIds: found,
+      rejected: supplierIds.filter((x) => !found.includes(x)),
+      remark: str(b.remark) ?? '',
+      status: 'submitted',
+      submittedAt: new Date().toISOString(), submittedBy: currentTenantId(), version: '1',
+    };
+    await store.insert(KIND_SUPPLIER_REVIEW, requestId, doc);
+    return { ...doc, replayed: false };
+  });
+
+  // ── 供应商比价（同一物料不同供应商单价）──────────────────
+  routes.set('GET supplier-comparison', async (input) => {
+    const { query } = asPageInput(input);
+    const page = Math.max(1, num(query?.page, 1));
+    const pageSize = Math.min(100, num(query?.pageSize, 20));
+    const tenantId = currentTenantId();
+    const kw = str(query?.keyword);
+    // 按物料聚合：每个物料下各供应商的最低价
+    const r = await pool.query<{ cldm: string; wlgg: string; khdm: string; price: string; cnt: string }>(
+      `select coalesce(doc->>'cldm','') cldm, max(coalesce(doc->>'wlgg','')) wlgg,
+              coalesce(doc->>'khdm','') khdm,
+              min(coalesce(nullif(doc->>'cgxj','')::numeric,0))::text price,
+              count(*)::text cnt
+         from records_data where tenant_id=$1 and kind='legacy.full.cljhcgdnr'
+          and coalesce(doc->>'cldm','') <> '' and coalesce(nullif(doc->>'cgxj','')::numeric,0) > 0
+          ${kw ? "and (coalesce(doc->>'cldm','') ilike $2 or coalesce(doc->>'wlgg','') ilike $2)" : ''}
+        group by 1,3 order by 1`,
+      kw ? [tenantId, `%${kw}%`] : [tenantId]);
+    // 按物料归并
+    const byMat = new Map<string, { wlgg: string; quotes: Array<{ supplierId: string; unitPrice: number; lineCount: number }> }>();
+    for (const row of r.rows) {
+      const cur = byMat.get(row.cldm) ?? { wlgg: row.wlgg, quotes: [] };
+      cur.quotes.push({ supplierId: row.khdm, unitPrice: round2(Number(row.price)), lineCount: Number(row.cnt) });
+      byMat.set(row.cldm, cur);
+    }
+    const items = [...byMat.entries()].map(([code, v]) => {
+      const prices = v.quotes.map((q) => q.unitPrice);
+      const low = Math.min(...prices);
+      const high = Math.max(...prices);
+      const best = v.quotes.find((q) => q.unitPrice === low);
+      return {
+        materialCode: code,
+        materialName: v.wlgg,
+        quotes: v.quotes.sort((a, b) => a.unitPrice - b.unitPrice),
+        bestSupplierId: best?.supplierId ?? '',
+        lowestPrice: round2(low),
+        highestPrice: round2(high),
+        spread: round2(high - low),
+        spreadRate: low > 0 ? Math.round(((high - low) / low) * 10000) / 100 : 0,
+      };
+    }).sort((a, b) => b.spread - a.spread);
+    const start = (page - 1) * pageSize;
+    return {
+      items: items.slice(start, start + pageSize), total: items.length, page, pageSize,
+      note: '每个物料取各供应商历史最低采购价（cljhcgdnr.cgxj），spread 大 = 值得重新询价',
+    };
+  });
+
+  // ── 物料选择（pubclxx 4,926）────────────────────────────
+  routes.set('GET material-selections', async (input) => {
+    const { query } = asPageInput(input);
+    const page = Math.max(1, num(query?.page, 1));
+    const pageSize = Math.min(200, num(query?.pageSize, 20));
+    const r = await readLegacyPage<Record<string, unknown>>(pool, {
+      table: 'pubclxx',
+      filters: [{ field: 'cllb', value: str(query?.categoryCode) }],
+      allowedFields: ['cllb', 'cldm'] as const,
+      keyword: { fields: ['cldm', 'clmc', 'gg'], value: str(query?.keyword) },
+      orderBy: { field: 'cldm' },
+      page, pageSize,
+    });
+    return {
+      items: r.items.map((m) => ({
+        id: String(m.cldm ?? ''),
+        code: String(m.cldm ?? ''),
+        name: String(m.clmc ?? ''),
+        spec: String(m.gg ?? ''),
+        category: String(m.cllb ?? ''),
+        unit: String(m.jldw ?? ''),
+        selected: false,
+      })),
+      total: r.total, page, pageSize,
+    };
+  });
+
+  // ── 物料统计（入库/出库/消耗）───────────────────────────
+  routes.set('GET material-stats', async (input) => {
+    const { query } = asPageInput(input);
+    const page = Math.max(1, num(query?.page, 1));
+    const pageSize = Math.min(100, num(query?.pageSize, 20));
+    const tenantId = currentTenantId();
+    const kw = str(query?.keyword);
+    const stock = await pool.query<{ cldm: string; qty: string }>(
+      `select coalesce(doc->>'cldm','') cldm, coalesce(sum(nullif(doc->>'sl','')::numeric),0)::text qty
+         from records_data where tenant_id=$1 and kind='legacy.full.clrkdnr'
+         ${kw ? "and coalesce(doc->>'cldm','') ilike $2" : ''} group by 1`,
+      kw ? [tenantId, `%${kw}%`] : [tenantId]);
+    const outR = await pool.query<{ cldm: string; qty: string }>(
+      `select coalesce(doc->>'cldm','') cldm, coalesce(sum(nullif(doc->>'sl','')::numeric),0)::text qty
+         from records_data where tenant_id=$1 and kind='legacy.full.clckdnr'
+         ${kw ? "and coalesce(doc->>'cldm','') ilike $2" : ''} group by 1`,
+      kw ? [tenantId, `%${kw}%`] : [tenantId]);
+    const names = await pool.query<{ cldm: string; clmc: string; cllb: string }>(
+      `select doc->>'cldm' cldm, coalesce(doc->>'clmc','') clmc, coalesce(doc->>'cllb','') cllb
+         from records_data where tenant_id=$1 and kind='legacy.full.pubclxx'`, [tenantId]);
+    const nameMap = new Map(names.rows.map((x) => [x.cldm, x]));
+    const inMap = new Map(stock.rows.map((x) => [x.cldm, Number(x.qty)]));
+    const outMap = new Map(outR.rows.map((x) => [x.cldm, Number(x.qty)]));
+    const codes = [...new Set([...inMap.keys(), ...outMap.keys()])].filter(Boolean);
+    const items = codes.map((c) => {
+      const meta = nameMap.get(c);
+      return {
+        materialId: c,
+        materialName: meta?.clmc ?? '',
+        category: meta?.cllb ?? '',
+        totalWeightKg: round2(inMap.get(c) ?? 0),
+        totalOutKg: round2(outMap.get(c) ?? 0),
+        netKg: round2((inMap.get(c) ?? 0) - (outMap.get(c) ?? 0)),
+        orderCount: 0,
+      };
+    }).sort((a, b) => b.totalWeightKg - a.totalWeightKg);
+    const start = (page - 1) * pageSize;
+    return { items: items.slice(start, start + pageSize), total: items.length, page, pageSize };
+  });
+
+  // ── 规格录入（wlmz）────────────────────────────────────
+  routes.set('GET spec-entry', async (input) => {
+    const { query } = asPageInput(input);
+    const page = Math.max(1, num(query?.page, 1));
+    const pageSize = Math.min(200, num(query?.pageSize, 20));
+    const r = await readLegacyPage<Record<string, unknown>>(pool, {
+      table: 'wlmz',
+      keyword: { fields: ['wlxh', 'wlmc', 'khcpmc'], value: str(query?.keyword) },
+      orderBy: { field: 'wlxh' },
+      page, pageSize,
+    });
+    return {
+      items: r.items.map((w) => ({
+        id: String(w.wlxh ?? ''),
+        materialCode: String(w.wlxh ?? ''),
+        materialName: String(w.wlmc ?? ''),
+        width: n(w.produceWidth), height: n(w.produceHeight), length: n(w.produceLength),
+        weight: n(w.productWeight),
+        tolerance: String(w.lenErrScope ?? ''),
+        heatTreat: String(w.heatTreat ?? ''),
+      })),
+      total: r.total, page, pageSize,
+    };
+  });
+
+  routes.set('POST spec-entry', async (input) => {
+    const b = bodyOf(input);
+    const materialCode = need(str(b.materialCode), 'materialCode');
+    const hit = await pool.query<{ c: string }>(
+      `select count(*)::text c from records_data where tenant_id=$1 and kind='legacy.full.wlmz' and doc->>'wlxh'=$2`,
+      [currentTenantId(), materialCode]);
+    if (Number(hit.rows[0]?.c ?? 0) === 0) throw pageFail('MATERIAL_NOT_FOUND', `物料模具 ${materialCode} 不存在`, 404);
+    const store = storeOf();
+    const doc = {
+      materialCode,
+      width: n(b.width), height: n(b.height), length: n(b.length), weight: n(b.weight),
+      tolerance: str(b.tolerance) ?? '',
+      enteredAt: new Date().toISOString(), enteredBy: currentTenantId(), version: '1',
+      _legacyRef: { kind: 'legacy.full.wlmz', key: materialCode },
+    };
+    await store.put('specEntry', materialCode, doc);
+    return { id: materialCode, ...doc };
+  });
+
+  // ── 切割方案预览（按 wlmz 长度与板宽算条数）────────────
+  routes.set('POST cutting-plans/preview', async (input) => {
+    const b = bodyOf(input);
+    const materialCode = need(str(b.materialCode), 'materialCode');
+    const hit = await pool.query<{ doc: Record<string, unknown> }>(
+      `select doc from records_data where tenant_id=$1 and kind='legacy.full.wlmz' and doc->>'wlxh'=$2 limit 1`,
+      [currentTenantId(), materialCode]);
+    if (!hit.rowCount) throw pageFail('MATERIAL_NOT_FOUND', `物料 ${materialCode} 不存在（wlmz）`, 404);
+    const w = hit.rows[0].doc;
+    const boardLengthMm = n(b.boardLengthMm, 6000);
+    const kerfMm = n(b.kerfMm, 3);
+    const pieceLengthMm = n(w.produceLength) || n(b.pieceLengthMm, 0);
+    if (pieceLengthMm <= 0) throw pageFail('NO_LENGTH', `物料 ${materialCode} 没有生产长度（produceLength=0），无法排切`, 400);
+    const perBoard = Math.floor((boardLengthMm + kerfMm) / (pieceLengthMm + kerfMm));
+    const needQty = n(b.quantity, 0);
+    const boards = needQty > 0 ? Math.ceil(needQty / Math.max(1, perBoard)) : 0;
+    return {
+      planId: `CUT-${materialCode}-${Date.now()}`,
+      planName: `${materialCode} 排切`,
+      boardWidthMm: n(w.produceWidth),
+      boardHeightMm: n(w.produceHeight),
+      boardLengthMm,
+      pieceLengthMm,
+      kerfMm,
+      perBoardCount: perBoard,
+      requiredBoards: boards,
+      wasteRate: boardLengthMm > 0
+        ? Math.round(((boardLengthMm - perBoard * pieceLengthMm) / boardLengthMm) * 10000) / 100 : 0,
+      items: [{
+        id: `${materialCode}-1`,
+        materialCode,
+        materialName: String(w.wlmc ?? ''),
+        lengthMm: pieceLengthMm,
+        widthMm: n(w.produceWidth),
+        quantity: needQty,
+        grainDirection: String(w.cutEnd ?? ''),
+      }],
+      updatedAt: new Date().toISOString(),
+      note: 'perBoardCount = floor((板长+锯缝)/(料长+锯缝))；wasteRate 为理论余料率',
+    };
+  });
+
+  // ── BOM 版本（wlPmNo 1,430）────────────────────────────
+  routes.set('GET engineering/bomRevision/get', async (input) => {
+    const { query } = asPageInput(input);
+    const wlxh = need(str(query?.wlxh) ?? str(query?.materialCode), 'wlxh');
+    const r = await pool.query<{ doc: Record<string, unknown> }>(
+      `select doc from records_data where tenant_id=$1 and kind='legacy.full.wlPmNo' and doc->>'wlxh'=$2
+        order by doc->>'pmNO'`, [currentTenantId(), wlxh]);
+    if (!r.rowCount) throw pageFail('NOT_FOUND', `物料 ${wlxh} 没有排模版本（wlPmNo）`, 404);
+    const w = await pool.query<{ doc: Record<string, unknown> }>(
+      `select doc from records_data where tenant_id=$1 and kind='legacy.full.wlmz' and doc->>'wlxh'=$2 limit 1`,
+      [currentTenantId(), wlxh]);
+    return {
+      wlxh,
+      materialName: String(w.rows[0]?.doc.wlmc ?? ''),
+      revisions: r.rows.map((x) => ({
+        pmNo: String(x.doc.pmNO ?? ''),
+        cutFlag: x.doc.cutFlag ?? null,
+        bestTccd: x.doc.bestTccd ?? null,
+        fixLength: x.doc.fixLength ?? null,
+        surThickness: x.doc.surThickness ?? null,
+        heatTreat: x.doc.heatTreat ?? null,
+        stopped: String(x.doc.pmStopFlag ?? '') === '1',
+        roadMap: x.doc.roadMapDetails ?? null,
+      })),
+      total: r.rows.length,
+      note: 'BOM 版本 = 排模号 pmNO；roadMapDetails 是老库唯一的工艺路线文本',
+    };
+  });
+
+  // ── 工单（完工明细按报工单聚合）────────────────────────
+  routes.set('GET work-orders', async (input) => {
+    const { query } = asPageInput(input);
+    const page = Math.max(1, num(query?.page, 1));
+    const pageSize = Math.min(200, num(query?.pageSize, 20));
+    const tenantId = currentTenantId();
+    const kw = str(query?.keyword);
+    const r = await pool.query<{ dj: string; cnt: string; kg: string; last: string }>(
+      `select coalesce(doc->>'sourceDjbh','') dj, count(*)::text cnt,
+              coalesce(sum(nullif(doc->>'weight','')::numeric),0)::text kg,
+              max(coalesce(doc->>'finishDate','')) last
+         from records_data where tenant_id=$1 and kind='legacy.full.produceFinishDetails'
+          and coalesce(doc->>'sourceDjbh','') <> ''
+          ${kw ? "and coalesce(doc->>'sourceDjbh','') ilike $2" : ''}
+        group by 1 order by 4 desc limit $${kw ? 3 : 2} offset $${kw ? 4 : 3}`,
+      kw ? [tenantId, `%${kw}%`, pageSize, (page - 1) * pageSize] : [tenantId, pageSize, (page - 1) * pageSize]);
+    const cnt = await pool.query<{ c: string }>(
+      `select count(distinct coalesce(doc->>'sourceDjbh',''))::text c from records_data
+        where tenant_id=$1 and kind='legacy.full.produceFinishDetails' and coalesce(doc->>'sourceDjbh','') <> ''`,
+      [tenantId]);
+    return {
+      items: r.rows.map((x) => ({
+        id: x.dj, code: x.dj, name: `工单 ${x.dj}`,
+        outputKg: round2(Number(x.kg)), recordCount: Number(x.cnt), lastReportedAt: x.last,
+      })),
+      total: Number(cnt.rows[0]?.c ?? 0), page, pageSize,
+      note: '工单号来自完工明细 sourceDjbh；空号行（185,748 行）不参与',
+    };
+  });
+
+  routes.set('POST work-reports', async (input) => {
+    const b = bodyOf(input);
+    const workOrderId = need(str(b.workOrderId), 'workOrderId');
+    const quantity = n(b.quantity);
+    if (quantity <= 0) throw pageFail('INVALID_QTY', 'quantity 必须 > 0', 400);
+    const hit = await pool.query<{ c: string }>(
+      `select count(*)::text c from records_data where tenant_id=$1 and kind='legacy.full.produceFinishDetails'
+          and doc->>'sourceDjbh'=$2`, [currentTenantId(), workOrderId]);
+    if (Number(hit.rows[0]?.c ?? 0) === 0) throw pageFail('WORK_ORDER_NOT_FOUND', `工单 ${workOrderId} 不存在`, 404);
+    const store = storeOf();
+    const reportId = `${workOrderId}:${Date.now()}`;
+    await store.insert('workReport', reportId, {
+      reportId, workOrderId, quantity: round2(quantity),
+      hours: round2(n(b.hours)),
+      remark: str(b.remark) ?? '',
+      reportedAt: new Date().toISOString(), reportedBy: currentTenantId(), version: '1',
+    });
+    return { reportId, workOrderId, quantity: round2(quantity), hours: round2(n(b.hours)) };
+  });
+
+  // ── 岗位体系（sys_power 214）───────────────────────────
+  routes.set('GET job-system', async (input) => {
+    const { query } = asPageInput(input);
+    const tenantId = currentTenantId();
+    // 实测列：HC(层级) / ID / CZQX(操作名) / MKID / MKMC(模块名) / dataOrder / displayOrder
+    const r = await pool.query<{ doc: Record<string, unknown> }>(
+      `select doc from records_data where tenant_id=$1 and kind='legacy.full.sys_power'
+        order by (doc->>'displayOrder')::int nulls last limit 500`, [tenantId]);
+    const items = r.rows.map((x) => ({
+      id: String(x.doc.ID ?? ''),
+      code: String(x.doc.MKID ?? x.doc.ID ?? ''),
+      name: `${String(x.doc.MKMC ?? '')}·${String(x.doc.CZQX ?? '')}`,
+      moduleName: String(x.doc.MKMC ?? ''),
+      action: String(x.doc.CZQX ?? ''),
+      level: n(x.doc.HC),
+      description: '',
+      displayOrder: n(x.doc.displayOrder),
+      dataOrder: n(x.doc.dataOrder),
+      createdAt: '', updatedAt: '',
+    }));
+    const modules = [...new Set(items.map((x) => x.moduleName).filter(Boolean))];
+    return {
+      items, total: items.length,
+      moduleCount: modules.length,
+      modules,
+      note: 'sys_power 214 行 = 模块×操作 的权限点清单，不是职级表',
+    };
+  });
+
+  // ── 工厂（pubbmxx 26 造"厂区"视角）────────────────────
+  routes.set('GET factories', async (input) => {
+    const { query } = asPageInput(input);
+    const page = Math.max(1, num(query?.page, 1));
+    const pageSize = Math.min(200, num(query?.pageSize, 20));
+    const r = await readLegacyPage<Record<string, unknown>>(pool, {
+      table: 'pubbmxx',
+      keyword: { fields: ['bmdm', 'bmmc'], value: str(query?.keyword) },
+      orderBy: { field: 'bmdm' },
+      page, pageSize,
+    });
+    return {
+      items: r.items.map((d) => ({
+        id: String(d.bmdm ?? ''),
+        code: String(d.bmdm ?? ''),
+        name: String(d.bmmc ?? ''),
+        region: String(d.bmxz ?? ''),
+        status: String(d.stopFlag ?? '') === '1' ? 'stopped' : 'active',
+        headcount: n(d.bmrs),
+      })),
+      total: r.total, page, pageSize,
+      note: '老库无"厂区"表；factories 用部门层级（pubbmxx 26 行）表达',
+    };
+  });
+
+  routes.set('POST factories/review', async (input) => {
+    const b = bodyOf(input);
+    const targetId = need(str(b.targetId), 'targetId');
+    const requestId = need(str(b.requestId), 'requestId');
+    const hit = await pool.query<{ c: string }>(
+      `select count(*)::text c from records_data where tenant_id=$1 and kind='legacy.full.pubbmxx' and doc->>'bmdm'=$2`,
+      [currentTenantId(), targetId]);
+    if (Number(hit.rows[0]?.c ?? 0) === 0) throw pageFail('NOT_FOUND', `部门/厂区 ${targetId} 不存在`, 404);
+    const store = storeOf();
+    const existing = await store.get<Record<string, unknown>>(KIND_FACTORY_REVIEW, requestId);
+    if (existing) return { ...existing.doc, replayed: true };
+    const doc = {
+      requestId, targetId,
+      kind: str(b.kind) ?? 'factory',
+      operator: str(b.operator) ?? currentTenantId(),
+      status: 'submitted',
+      submittedAt: new Date().toISOString(), version: '1',
+    };
+    await store.insert(KIND_FACTORY_REVIEW, requestId, doc);
+    return { ...doc, replayed: false };
+  });
+
+  // ── 客户信用（pubkhxx.xyed）────────────────────────────
+  routes.set('GET customer-credit', async (input) => {
+    const { query } = asPageInput(input);
+    const page = Math.max(1, num(query?.page, 1));
+    const pageSize = Math.min(200, num(query?.pageSize, 20));
+    const r = await readLegacyPage<Record<string, unknown>>(pool, {
+      table: 'pubkhxx',
+      keyword: { fields: ['khdm', 'khqc', 'khjc'], value: str(query?.keyword) },
+      orderBy: { field: 'khdm' },
+      page, pageSize,
+    });
+    const store = storeOf();
+    const reviews = await store.list<Record<string, unknown>>(KIND_CREDIT_REVIEW, { limit: 5000 });
+    const revMap = new Map(reviews.map((x) => [x.key, x.doc]));
+    const items = r.items.map((c) => {
+      const code = String(c.khdm ?? '');
+      const limit = n(c.xyed);
+      const rev = revMap.get(code) as { decision?: string; newLimit?: number } | undefined;
+      return {
+        id: code,
+        customerCode: code,
+        customerName: String(c.khqc ?? c.khjc ?? ''),
+        creditLimit: round2(limit),
+        adjustedLimit: rev?.newLimit !== undefined ? round2(rev.newLimit) : null,
+        effectiveLimit: round2(rev?.newLimit !== undefined ? rev.newLimit : limit),
+        category: String(c.khlb ?? ''),
+        paymentTerm: String(c.jsfs ?? ''),
+        reviewStatus: rev ? String(rev.decision ?? 'pending') : 'not_reviewed',
+      };
+    });
+    const creditCount = await pool.query<{ c: string }>(
+      `select count(*)::text c from records_data where tenant_id=$1 and kind='legacy.full.pubkhxx'
+          and coalesce(nullif(doc->>'xyed','')::numeric,0) > 0`, [currentTenantId()]);
+    return {
+      items, total: r.total, page, pageSize,
+      withCredit: Number(creditCount.rows[0]?.c ?? 0),
+      note: 'xyed=0 的客户共 572-withCredit 家（老库未设额度）',
+    };
+  });
+
+  routes.set('POST customer-credit/review', async (input) => {
+    const b = bodyOf(input);
+    const customerCode = need(str(b.customerCode), 'customerCode');
+    const decision = need(str(b.decision), 'decision');
+    if (!['approve', 'reject'].includes(decision)) {
+      throw pageFail('INVALID_DECISION', 'decision 只能是 approve/reject', 400);
+    }
+    const hit = await pool.query<{ c: string }>(
+      `select count(*)::text c from records_data where tenant_id=$1 and kind='legacy.full.pubkhxx' and doc->>'khdm'=$2`,
+      [currentTenantId(), customerCode]);
+    if (Number(hit.rows[0]?.c ?? 0) === 0) throw pageFail('CUSTOMER_NOT_FOUND', `客户 ${customerCode} 不存在`, 404);
+    const store = storeOf();
+    const doc = {
+      customerCode, decision,
+      newLimit: round2(n(b.newLimit)),
+      reason: str(b.reason) ?? '',
+      reviewedAt: new Date().toISOString(), reviewedBy: currentTenantId(), version: '1',
+      _legacyRef: { kind: 'legacy.full.pubkhxx', key: customerCode },
+    };
+    await store.put(KIND_CREDIT_REVIEW, customerCode, doc);
+    return { id: customerCode, ...doc };
+  });
+
+  // ── 客户工程确认（wlmz 按客户）────────────────────────
+  const custEng = async (input: unknown) => {
+    const { query } = asPageInput(input);
+    const page = Math.max(1, num(query?.page, 1));
+    const pageSize = Math.min(200, num(query?.pageSize, 20));
+    const r = await readLegacyPage<Record<string, unknown>>(pool, {
+      table: 'wlmz',
+      filters: [{ field: 'khdm', value: str(query?.customerCode) }],
+      allowedFields: ['khdm', 'wlxh', 'mjdm'] as const,
+      keyword: { fields: ['wlxh', 'khcpmc', 'mjdm'], value: str(query?.keyword) },
+      orderBy: { field: 'wlxh' },
+      page, pageSize,
+    });
+    return {
+      items: r.items.map((w) => ({
+        id: String(w.wlxh ?? ''),
+        customerCode: String(w.khdm ?? ''),
+        customerName: String(w.khcpmc ?? ''),
+        projectCode: String(w.mjdm ?? ''),
+        projectName: String(w.wlmc ?? ''),
+        bomRevisionId: String(w.wlxh ?? ''),
+        bomRevisionCode: String(w.mjdm ?? ''),
+        status: str(w.iState) ? 'confirmed' : 'pending',
+      })),
+      total: r.total, page, pageSize,
+    };
+  };
+  routes.set('GET customer-engineering', custEng);
+  routes.set('GET customer-engineering/list', custEng);
+
+  // ── 派工承诺（生产按工序×人）──────────────────────────
+  routes.set('GET dispatch-commitments', async (input) => {
+    const { query } = asPageInput(input);
+    const page = Math.max(1, num(query?.page, 1));
+    const pageSize = Math.min(200, num(query?.pageSize, 20));
+    const tenantId = currentTenantId();
+    const kw = str(query?.keyword);
+    const r = await pool.query<{ gydm: string; workers: string; kg: string; cnt: string; last: string }>(
+      `select coalesce(doc->>'gydm','') gydm, max(coalesce(doc->>'workers','')) workers,
+              coalesce(sum(nullif(doc->>'weight','')::numeric),0)::text kg,
+              count(*)::text cnt, max(coalesce(doc->>'finishDate','')) last
+         from records_data where tenant_id=$1 and kind='legacy.full.produceFinishDetails'
+          ${kw ? "and (coalesce(doc->>'gydm','') ilike $2 or coalesce(doc->>'workers','') ilike $2)" : ''}
+        group by 1 order by 5 desc limit $${kw ? 3 : 2} offset $${kw ? 4 : 3}`,
+      kw ? [tenantId, `%${kw}%`, pageSize, (page - 1) * pageSize] : [tenantId, pageSize, (page - 1) * pageSize]);
+    const cnt = await pool.query<{ c: string }>(
+      `select count(distinct coalesce(doc->>'gydm',''))::text c from records_data
+        where tenant_id=$1 and kind='legacy.full.produceFinishDetails'`, [tenantId]);
+    return {
+      items: r.rows.map((x) => ({
+        id: `DC-${x.gydm}`,
+        dispatchNo: `DC-${x.gydm}`,
+        resourceId: x.gydm,
+        resourceName: `工序 ${x.gydm}`,
+        quantity: round2(Number(x.kg)),
+        unit: 'kg',
+        operator: x.workers,
+        status: 'committed',
+        recordCount: Number(x.cnt),
+        committedAt: x.last,
+      })),
+      total: Number(cnt.rows[0]?.c ?? 0), page, pageSize,
+      note: '老库无派工承诺表；按工序聚合完工量作为承诺基线',
+    };
+  });
+
+  return routes;
+}

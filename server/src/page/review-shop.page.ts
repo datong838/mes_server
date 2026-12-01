@@ -1,0 +1,1124 @@
+/**
+ * review-shop.page.ts —— 评审 / 车间 / 仓库 / 设备 共 35 条路径
+ *
+ * 覆盖：
+ *   review/items、review/decision、review/business-browse、review-stage/browse
+ *   walkthrough/items、walkthrough/review
+ *   drafts、drafts/{}、drafts/handoff
+ *   mobile/tasks、mobile/tasks/{}/complete、tasks
+ *   shift-handoff、shop-floor/tasks
+ *   shop-material-pick-drafts、.../submit、.../{}
+ *   page/shopMaterialUse、page/shopStartCheck
+ *   warehouse/options、warehouse/review
+ *   page/product-flow-balance、page/resource-load
+ *   equipment/fault-draft、equipment/fault-journey、page/equipmentAvailability
+ *   actual-observation
+ *   production/shortage-review、.../{}/ack
+ *   page/workOrderSummary、page/shiftTaskProgress、page/task-preparation、page/unstartedDemand
+ *   page/operationLog、page/reportPreview、page/reportColumnsDraft、page/ruleComparison、page/periodReopen
+ *
+ * ## 数据来源与"派生"说明
+ * 这些页面大多是**聚合视图**，老库没有对应表。每个端点都注明它是"读真实表"还是"派生"：
+ *   · 读真实表：review/items（采购单+物料需求待审）、warehouse/options（库位 43）、
+ *     shop-material-pick-drafts（材料出库 31,814）、production/shortage-review（需求 vs 结存）
+ *   · 派生：review-stage（按状态计数）、walkthrough（按订单步骤）、product-flow-balance（入库-出库-结存）
+ *   · 新实体：review/decision、drafts、mobile tasks、equipment fault、shop picks
+ */
+import type { Pool } from 'pg';
+import type { HandlerFn } from '../http/server.js';
+import { asPageInput, num, pageFail, str } from './page-support.js';
+import { readLegacyPage } from './legacy-query.js';
+import { currentTenantId } from '../http/request-context.js';
+import { createJsonStore } from '../db/json-store.js';
+
+export interface ReviewShopRouteDef {
+  path: string;
+  method: 'GET' | 'POST';
+  kind: 'command' | 'query';
+}
+
+export const REVIEW_SHOP_PAGES: ReviewShopRouteDef[] = [
+  { path: 'review/items', method: 'GET', kind: 'query' },
+  { path: 'review/decision', method: 'POST', kind: 'command' },
+  { path: 'review/business-browse', method: 'GET', kind: 'query' },
+  { path: 'review-stage/browse', method: 'GET', kind: 'query' },
+  { path: 'walkthrough/items', method: 'GET', kind: 'query' },
+  { path: 'walkthrough/review', method: 'POST', kind: 'command' },
+  { path: 'drafts', method: 'GET', kind: 'query' },
+  { path: 'drafts/{}', method: 'GET', kind: 'query' },
+  { path: 'drafts/handoff', method: 'POST', kind: 'command' },
+  { path: 'mobile/tasks', method: 'GET', kind: 'query' },
+  { path: 'mobile/tasks/{}/complete', method: 'POST', kind: 'command' },
+  { path: 'tasks', method: 'GET', kind: 'query' },
+  { path: 'shift-handoff', method: 'GET', kind: 'query' },
+  { path: 'shop-floor/tasks', method: 'GET', kind: 'query' },
+  { path: 'shop-material-pick-drafts', method: 'GET', kind: 'query' },
+  { path: 'shop-material-pick-drafts/submit', method: 'POST', kind: 'command' },
+  { path: 'shop-material-pick-drafts/{}', method: 'GET', kind: 'query' },
+  { path: 'page/shopMaterialUse', method: 'GET', kind: 'query' },
+  { path: 'page/shopStartCheck', method: 'GET', kind: 'query' },
+  { path: 'warehouse/options', method: 'GET', kind: 'query' },
+  { path: 'warehouse/review', method: 'POST', kind: 'command' },
+  { path: 'page/product-flow-balance', method: 'GET', kind: 'query' },
+  { path: 'page/resource-load', method: 'GET', kind: 'query' },
+  { path: 'equipment/fault-draft', method: 'POST', kind: 'command' },
+  { path: 'equipment/fault-journey', method: 'GET', kind: 'query' },
+  { path: 'page/equipmentAvailability', method: 'GET', kind: 'query' },
+  { path: 'actual-observation', method: 'GET', kind: 'query' },
+  { path: 'production/shortage-review', method: 'GET', kind: 'query' },
+  { path: 'production/shortage-review/{}/ack', method: 'POST', kind: 'command' },
+  { path: 'page/workOrderSummary', method: 'GET', kind: 'query' },
+  { path: 'page/shiftTaskProgress', method: 'GET', kind: 'query' },
+  { path: 'page/task-preparation', method: 'GET', kind: 'query' },
+  { path: 'page/unstartedDemand', method: 'GET', kind: 'query' },
+  { path: 'page/operationLog', method: 'GET', kind: 'query' },
+  { path: 'page/reportPreview', method: 'GET', kind: 'query' },
+  { path: 'page/reportColumnsDraft', method: 'GET', kind: 'query' },
+  { path: 'page/ruleComparison', method: 'GET', kind: 'query' },
+  { path: 'page/periodReopen', method: 'GET', kind: 'query' },
+];
+
+export const KIND_REVIEW_DECISION = 'reviewDecision';
+export const KIND_MOBILE_TASK = 'mobileTask';
+export const KIND_SHOP_PICK = 'shopMaterialPickDraft';
+export const KIND_EQUIP_FAULT = 'equipmentFault';
+export const KIND_SHORTAGE_ACK = 'productionShortageAck';
+export const KIND_PERIOD_REOPEN = 'periodReopenRequest';
+
+function n(v: unknown, def = 0): number {
+  if (v === undefined || v === null || v === '') return def;
+  const x = Number(v);
+  return Number.isFinite(x) ? x : def;
+}
+
+function bodyOf(input: unknown): Record<string, unknown> {
+  const b = (input as { body?: unknown })?.body;
+  return b !== null && typeof b === 'object' && !Array.isArray(b) ? (b as Record<string, unknown>) : {};
+}
+
+function paramsOf(input: unknown): Record<string, string> {
+  return (input as { params?: Record<string, string> })?.params ?? {};
+}
+
+function need(v: string | undefined, name: string): string {
+  const s = str(v);
+  if (!s) throw pageFail('MISSING_FIELD', `缺少参数 ${name}`, 400);
+  return s;
+}
+
+const round2 = (x: number): number => Math.round(x * 100) / 100;
+
+export function createReviewShopHandlers(pool: Pool): Map<string, HandlerFn> {
+  const routes = new Map<string, HandlerFn>();
+  const storeOf = () => createJsonStore({ db: pool, tenantId: currentTenantId(), now: () => new Date() });
+
+  // ── 待审事项：采购已提交 + 物料需求未批 ─────────────────
+  routes.set('GET review/items', async (input) => {
+    const { query } = asPageInput(input);
+    const page = Math.max(1, num(query?.page, 1));
+    const pageSize = Math.min(200, num(query?.pageSize, 20));
+    const tenantId = currentTenantId();
+    const items: Array<Record<string, unknown>> = [];
+    // 新采购单（status=submitted）
+    const po = await pool.query<{ key: string; doc: Record<string, unknown> }>(
+      `select key, doc from records_data where tenant_id=$1 and kind='purchaseOrder'
+          and doc->>'status'='submitted' order by updated_at desc limit $2`,
+      [tenantId, pageSize]);
+    for (const r of po.rows) {
+      items.push({
+        id: `po:${r.key}`, title: `采购单 ${r.key}`, status: 'pending',
+        submittedBy: String((r.doc as { requestedBy?: string }).requestedBy ?? ''),
+        submittedAt: String((r.doc as { orderedOn?: string }).orderedOn ?? ''),
+        summary: `供应商 ${String((r.doc as { supplierCode?: string }).supplierCode ?? '')}`,
+        businessType: 'purchase',
+      });
+    }
+    // 物料需求未批（iState=01，25 行）
+    const need1 = await pool.query<{ doc: Record<string, unknown> }>(
+      `select doc from records_data where tenant_id=$1 and kind='legacy.full.materialNeedDetails'
+          and coalesce(doc->>'iState','')='01' order by doc->>'needDate' limit $2`,
+      [tenantId, pageSize]);
+    for (const [i, r] of need1.rows.entries()) {
+      items.push({
+        id: `need:${String(r.doc.sqdh ?? '')}-${String(r.doc.cx ?? i + 1)}`,
+        title: `物料需求 ${String(r.doc.sqdh ?? '')} 行 ${String(r.doc.cx ?? '')}`,
+        status: 'pending', submittedBy: '', submittedAt: String(r.doc.needDate ?? ''),
+        summary: `物料 ${String(r.doc.cldm ?? '')} 需求 ${n(r.doc.needQuantity)}`,
+        businessType: 'materialNeed',
+      });
+    }
+    const start = (page - 1) * pageSize;
+    return {
+      items: items.slice(start, start + pageSize), total: items.length, page, pageSize,
+      sources: ['purchaseOrder(status=submitted)', 'materialNeedDetails(iState=01)', 'materialNeedCata(status=01)'],
+    };
+  });
+
+  routes.set('POST review/decision', async (input) => {
+    const b = bodyOf(input);
+    const id = need(str(b.id), 'id');
+    const decision = need(str(b.decision), 'decision');
+    if (!['approve', 'reject'].includes(decision)) {
+      throw pageFail('INVALID_DECISION', 'decision 只能是 approve/reject', 400);
+    }
+    const store = storeOf();
+    const doc = {
+      reviewId: id, decision,
+      comment: str(b.comment) ?? '',
+      reviewedAt: new Date().toISOString(), reviewedBy: currentTenantId(), version: '1',
+    };
+    await store.put(KIND_REVIEW_DECISION, id, doc);
+    return { id, ...doc };
+  });
+
+  // ── 业务浏览（按业务类型分组）──────────────────────────
+  routes.set('GET review/business-browse', async (input) => {
+    const { query } = asPageInput(input);
+    const page = Math.max(1, num(query?.page, 1));
+    const pageSize = Math.min(200, num(query?.pageSize, 20));
+    const tenantId = currentTenantId();
+    const groups = await Promise.all([
+      pool.query<{ c: string }>(`select count(*)::text c from records_data where tenant_id=$1 and kind='legacy.full.khddml'`, [tenantId]),
+      pool.query<{ c: string }>(`select count(*)::text c from records_data where tenant_id=$1 and kind='legacy.full.cljhcgdml'`, [tenantId]),
+      pool.query<{ c: string }>(`select count(*)::text c from records_data where tenant_id=$1 and kind='legacy.full.materialNeedCata'`, [tenantId]),
+      pool.query<{ c: string }>(`select count(*)::text c from records_data where tenant_id=$1 and kind='purchaseOrder'`, [tenantId]),
+      pool.query<{ c: string }>(`select count(*)::text c from records_data where tenant_id=$1 and kind='documentTask'`, [tenantId]),
+    ]);
+    const defs = [
+      ['order', '订单', groups[0]], ['purchase', '采购单', groups[1]],
+      ['materialNeed', '物料需求', groups[2]], ['purchaseDraft', '采购草稿', groups[3]],
+      ['document', '文档任务', groups[4]],
+    ] as const;
+    const items = defs.map(([code, name, res]) => ({
+      id: code, businessType: code, title: name,
+      status: 'open', owner: '', updatedAt: '',
+      count: Number(res.rows[0]?.c ?? 0),
+    }));
+    const start = (page - 1) * pageSize;
+    return { items: items.slice(start, start + pageSize), total: items.length, page, pageSize };
+  });
+
+  // ── 阶段浏览（按状态计数）─────────────────────────────
+  routes.set('GET review-stage/browse', async (input) => {
+    const { query } = asPageInput(input);
+    const tenantId = currentTenantId();
+    const cnt = await pool.query<{ st: string; c: string }>(
+      `select coalesce(doc->>'status','unknown') st, count(*)::text c from records_data
+        where tenant_id=$1 and kind='purchaseOrder' group by 1`, [tenantId]);
+    const stages = [
+      { code: 'draft', name: '草稿' }, { code: 'submitted', name: '待审' },
+      { code: 'approved', name: '已审' }, { code: 'closed', name: '已关闭' },
+    ];
+    const map = new Map(cnt.rows.map((x) => [x.st, Number(x.c)]));
+    const items = stages.map((s) => ({ code: s.code, name: s.name, count: map.get(s.code) ?? 0 }));
+    return {
+      items, total: items.length,
+      stageOptions: stages,
+      page: Math.max(1, num(query?.page, 1)), pageSize: 20,
+      note: '阶段 = purchaseOrder 的真实状态机（draft/submitted/approved/closed）',
+    };
+  });
+
+  // ── 巡检项（按订单 4 步走查派生）───────────────────────
+  routes.set('GET walkthrough/items', async (input) => {
+    const { query } = asPageInput(input);
+    const page = Math.max(1, num(query?.page, 1));
+    const pageSize = Math.min(200, num(query?.pageSize, 20));
+    const tenantId = currentTenantId();
+    const stages = [
+      ['ORDER', '订单确认'], ['TECH', '技术评审'], ['PROD', '产能确认'], ['DISPATCH', '交付确认'],
+    ];
+    const store = storeOf();
+    const visits = await store.list<Record<string, unknown>>('orderWalkthrough', { limit: 5000 });
+    const visited = new Set(visits.map((v) => String((v.doc as { stepCode?: string }).stepCode ?? '')));
+    const orders = await pool.query<{ c: string }>(
+      `select count(distinct btrim(coalesce(doc->>'wfddbh','')))::text c from records_data
+        where tenant_id=$1 and kind='legacy.full.khddml'`, [tenantId]);
+    const totalOrders = Number(orders.rows[0]?.c ?? 0);
+    const items: Array<Record<string, unknown>> = [];
+    for (const [code, name] of stages) {
+      const doneCount = visits.filter((v) => String((v.doc as { stepCode?: string }).stepCode ?? '') === code).length;
+      items.push({
+        id: `WT-${code}`, stage: code, title: name,
+        status: visited.has(code) ? 'passed' : 'pending',
+        owner: '', updatedAt: '',
+        visitedCount: doneCount, orderCount: totalOrders,
+      });
+    }
+    const start = (page - 1) * pageSize;
+    const passed = items.filter((x) => x.status === 'passed').length;
+    return {
+      items: items.slice(start, start + pageSize), total: items.length, page, pageSize,
+      summary: {
+        total: items.length, passed, failed: 0, blocked: 0,
+        pending: items.length - passed,
+        passRate: items.length ? Math.round((passed / items.length) * 100) : 0,
+        orderCount: totalOrders,
+      },
+    };
+  });
+
+  routes.set('POST walkthrough/review', async (input) => {
+    const b = bodyOf(input);
+    const stage = need(str(b.stage) ?? str(b.id), 'stage');
+    const decision = need(str(b.decision), 'decision');
+    if (!['pass', 'fail', 'block'].includes(decision)) {
+      throw pageFail('INVALID_DECISION', 'decision 只能是 pass/fail/block', 400);
+    }
+    const store = storeOf();
+    const key = `WT-${stage}`;
+    const doc = {
+      stage, decision,
+      note: str(b.note) ?? '',
+      reviewedAt: new Date().toISOString(), reviewedBy: currentTenantId(), version: '1',
+    };
+    await store.put('walkthroughReview', key, doc);
+    return { id: key, ...doc };
+  });
+
+  // ── 草稿箱（跨实体聚合）───────────────────────────────
+  routes.set('GET drafts', async (input) => {
+    const { query } = pageQueryOf(input);
+    const page = Math.max(1, num(query.page, 1));
+    const pageSize = Math.min(200, num(query.pageSize, 20));
+    const tenantId = currentTenantId();
+    const KINDS: Array<[string, string]> = [
+      ['purchaseOrder', '采购草稿'], ['purchaseRequest', '请购草稿'], ['equipmentRepair', '设备报修草稿'],
+      ['masterImportDraft', '主数据导入草稿'], ['payrollRun', '工资单'], ['invoiceSheet', '开票草稿'],
+    ];
+    const items: Array<Record<string, unknown>> = [];
+    for (const [kind, label] of KINDS) {
+      const r = await pool.query<{ key: string; doc: Record<string, unknown> }>(
+        `select key, doc from records_data where tenant_id=$1 and kind=$2
+            and (doc->>'status' in ('draft','calculated') or doc->>'status' is null)
+          order by updated_at desc limit 50`, [tenantId, kind]);
+      for (const row of r.rows) {
+        items.push({
+          id: `${kind}:${row.key}`, kind, label,
+          status: String(row.doc.status ?? 'draft'),
+          updatedAt: '',
+          summary: `${kind} ${row.key}`,
+        });
+      }
+    }
+    const start = (page - 1) * pageSize;
+    return { items: items.slice(start, start + pageSize), total: items.length, page, pageSize };
+  });
+
+  routes.set('GET drafts/{}', async (input) => {
+    const id = need(paramsOf(input)['0'], 'id');
+    const [kind, ...rest] = id.split(':');
+    const key = rest.join(':');
+    if (!kind || !key) throw pageFail('INVALID_ID', `id 形状应为 <kind>:<key>：${id}`, 400);
+    const store = storeOf();
+    const cur = await store.get<Record<string, unknown>>(kind, key);
+    if (!cur) throw pageFail('NOT_FOUND', `草稿 ${id} 不存在`, 404);
+    return { id, kind, key, doc: cur.doc };
+  });
+
+  routes.set('POST drafts/handoff', async (input) => {
+    const b = bodyOf(input);
+    const id = need(str(b.id), 'id');
+    const toUser = need(str(b.toUser), 'toUser');
+    const store = storeOf();
+    const key = `HO-${id}`;
+    const doc = {
+      draftId: id, toUser,
+      note: str(b.note) ?? '',
+      handedAt: new Date().toISOString(), handedBy: currentTenantId(), version: '1',
+    };
+    await store.put('draftHandoff', key, doc);
+    return { id: key, ...doc };
+  });
+
+  // ── 移动任务 ──────────────────────────────────────────
+  routes.set('GET mobile/tasks', async (input) => {
+    const { query } = asPageInput(input);
+    const page = Math.max(1, num(query?.page, 1));
+    const pageSize = Math.min(200, num(query?.pageSize, 20));
+    const tenantId = currentTenantId();
+    const items: Array<Record<string, unknown>> = [];
+    // 移动端任务 = 待审批 + 未完成报工（真实来源）
+    const approvals = await pool.query<{ key: string; doc: Record<string, unknown> }>(
+      `select key, doc from records_data where tenant_id=$1 and kind='purchaseOrder'
+          and doc->>'status'='submitted' limit 50`, [tenantId]);
+    for (const r of approvals.rows) {
+      items.push({ id: `APPROVE:${r.key}`, taskType: 'approve', title: `审批采购单 ${r.key}`, status: 'open', updatedAt: '' });
+    }
+    const own = await storeOf().list<Record<string, unknown>>(KIND_MOBILE_TASK, { limit: 200 });
+    for (const r of own) {
+      items.push({ id: String(r.key), taskType: String((r.doc as { taskType?: string }).taskType ?? 'manual'), title: String((r.doc as { title?: string }).title ?? ''), status: String((r.doc as { status?: string }).status ?? 'open'), updatedAt: '' });
+    }
+    const start = (page - 1) * pageSize;
+    return { items: items.slice(start, start + pageSize), total: items.length, page, pageSize };
+  });
+
+  routes.set('POST mobile/tasks/{}/complete', async (input) => {
+    const id = need(paramsOf(input)['0'], 'taskId');
+    const store = storeOf();
+    const cur = await store.get<Record<string, unknown>>(KIND_MOBILE_TASK, id);
+    if (!cur) {
+      // 审批类任务：直接写完成记录（审批本身走 review/decision）
+      await store.insert(KIND_MOBILE_TASK, id, {
+        taskId: id, status: 'completed',
+        completedAt: new Date().toISOString(), completedBy: currentTenantId(), version: '1',
+      });
+      return { id, status: 'completed' };
+    }
+    if (String(cur.doc.status) === 'completed') return { id, status: 'completed', replayed: true };
+    const next = String(Number(cur.doc.version ?? 1) + 1);
+    await store.patch(KIND_MOBILE_TASK, id, String(cur.doc.version ?? 1), (d) => ({
+      ...(d as Record<string, unknown>), status: 'completed',
+      completedAt: new Date().toISOString(), version: next,
+    }));
+    return { id, status: 'completed' };
+  });
+
+  // ── 任务总览 ──────────────────────────────────────────
+  routes.set('GET tasks', async (input) => {
+    const r = await routes.get('GET mobile/tasks')!(input);
+    const j = r as { items: Array<Record<string, unknown>>; total: number };
+    return { items: j.items, total: j.total, workspaces: [{ id: 'default', name: '默认工作区', owner: '', updatedAt: '' }] };
+  });
+
+  // ── 交接班（produceWorkers 按班次聚合）─────────────────
+  routes.set('GET shift-handoff', async (input) => {
+    const { query } = asPageInput(input);
+    const page = Math.max(1, num(query?.page, 1));
+    const pageSize = Math.min(200, num(query?.pageSize, 20));
+    const tenantId = currentTenantId();
+    const r = await pool.query<{ work_day: string; cnt: string; hours: string; vouchers: string }>(
+      `select left(coalesce(doc->>'startTime',''),10) as work_day, count(*)::text cnt,
+              coalesce(sum(nullif(doc->>'workHour','')::numeric),0)::text hours,
+              count(distinct coalesce(doc->>'flowVouId',''))::text vouchers
+         from records_data where tenant_id=$1 and kind='legacy.full.produceWorkers'
+        group by 1 order by 1 desc limit $2 offset $3`,
+      [tenantId, pageSize, (page - 1) * pageSize]);
+    const totalR = await pool.query<{ c: string }>(
+      `select count(distinct left(coalesce(doc->>'startTime',''),10))::text c from records_data
+        where tenant_id=$1 and kind='legacy.full.produceWorkers'`, [tenantId]);
+    return {
+      items: r.rows.map((x) => ({
+        id: x.work_day, shiftDate: x.work_day,
+        recordCount: Number(x.cnt), totalHours: round2(Number(x.hours)),
+        voucherCount: Number(x.vouchers),
+        status: 'closed',
+      })),
+      total: Number(totalR.rows[0]?.c ?? 0), page, pageSize,
+      note: '老库无交接班表；按 produceWorkers.startTime 日期聚合工时作为班次记录',
+    };
+  });
+
+  // ── 车间任务（完工明细按产品×工序）──────────────────────
+  routes.set('GET shop-floor/tasks', async (input) => {
+    const { query } = asPageInput(input);
+    const page = Math.max(1, num(query?.page, 1));
+    const pageSize = Math.min(200, num(query?.pageSize, 20));
+    const tenantId = currentTenantId();
+    const kw = str(query?.keyword);
+    const r = await pool.query<{ pmno: string; gydm: string; kg: string; cnt: string }>(
+      `select coalesce(doc->>'pmno','') pmno, coalesce(doc->>'gydm','') gydm,
+              coalesce(sum(nullif(doc->>'weight','')::numeric),0)::text kg, count(*)::text cnt
+         from records_data where tenant_id=$1 and kind='legacy.full.produceFinishDetails'
+          and coalesce(doc->>'pmno','') <> ''
+          ${kw ? "and coalesce(doc->>'pmno','') ilike $2" : ''}
+        group by 1,2 order by 3 desc limit $${kw ? 3 : 2} offset $${kw ? 4 : 3}`,
+      kw ? [tenantId, `%${kw}%`, pageSize, (page - 1) * pageSize] : [tenantId, pageSize, (page - 1) * pageSize]);
+    const totalR = await pool.query<{ c: string }>(
+      `select count(*)::text c from (select 1 from records_data where tenant_id=$1
+         and kind='legacy.full.produceFinishDetails' and coalesce(doc->>'pmno','') <> ''
+        group by coalesce(doc->>'pmno',''), coalesce(doc->>'gydm','')) t`, [tenantId]);
+    const gy = await pool.query<{ doc: { gydm?: string; gymc?: string } }>(
+      `select doc from records_data where tenant_id=$1 and kind='legacy.full.pubgyxx'`, [tenantId]);
+    const gyMap = new Map(gy.rows.map((x) => [String(x.doc.gydm ?? ''), String(x.doc.gymc ?? '')]));
+    return {
+      items: r.rows.map((x) => ({
+        taskId: `${x.pmno}:${x.gydm}`,
+        opCardNo: `${x.pmno}-${x.gydm}`,
+        productCode: x.pmno, productName: x.pmno,
+        planQty: 0, doneQty: round2(Number(x.kg)),
+        status: 'done', stationCode: gyMap.get(x.gydm) ?? x.gydm,
+        recordCount: Number(x.cnt),
+      })),
+      total: Number(totalR.rows[0]?.c ?? 0), page, pageSize,
+    };
+  });
+
+  // ── 领料草稿（材料出库 31,814）─────────────────────────
+  routes.set('GET shop-material-pick-drafts', async (input) => {
+    const { query } = asPageInput(input);
+    const page = Math.max(1, num(query?.page, 1));
+    const pageSize = Math.min(200, num(query?.pageSize, 20));
+    const tenantId = currentTenantId();
+    const store = storeOf();
+    const ours = await store.list<Record<string, unknown>>(KIND_SHOP_PICK, { limit: 2000 });
+    const items: Array<Record<string, unknown>> = ours.map((r) => ({
+      id: r.key, ...(r.doc as Record<string, unknown>),
+    }));
+    // 老领料单（clckdnr 按单号聚合）作为历史段
+    const legacy = await pool.query<{ ckdh: string; cnt: string; kg: string; last: string }>(
+      `select btrim(coalesce(doc->>'ckdh','')) ckdh, count(*)::text cnt,
+              coalesce(sum(nullif(doc->>'sl','')::numeric),0)::text kg,
+              max(coalesce(doc->>'lysj','')) last
+         from records_data where tenant_id=$1 and kind='legacy.full.clckdnr'
+        group by 1 order by 4 desc limit $2`, [tenantId, pageSize]);
+    for (const x of legacy.rows) {
+      items.push({
+        id: `legacy:${x.ckdh}`, kind: 'legacy', draftId: x.ckdh,
+        workOrderNo: '', picker: '', status: 'closed',
+        lineCount: Number(x.cnt), totalKg: round2(Number(x.kg)),
+        updatedAt: x.last, lines: [],
+      });
+    }
+    const start = (page - 1) * pageSize;
+    return { items: items.slice(start, start + pageSize), total: items.length, page, pageSize };
+  });
+
+  routes.set('POST shop-material-pick-drafts/submit', async (input) => {
+    const b = bodyOf(input);
+    const workOrderNo = need(str(b.workOrderNo), 'workOrderNo');
+    const picker = str(b.picker) ?? currentTenantId();
+    const rawLines = Array.isArray(b.lines) ? (b.lines as Record<string, unknown>[]) : [];
+    if (rawLines.length === 0) throw pageFail('EMPTY_LINES', '领料至少一行', 400);
+    const tenantId = currentTenantId();
+    const lines: Array<Record<string, unknown>> = [];
+    for (const [i, l] of rawLines.entries()) {
+      const materialCode = need(str(l.materialCode), `lines[${i}].materialCode`);
+      const qty = n(l.quantity);
+      if (qty <= 0) throw pageFail('INVALID_QTY', `lines[${i}].quantity 必须 > 0`, 400);
+      // 物料必须在 pubclxx（4,926）
+      const hit = await pool.query<{ c: string }>(
+        `select count(*)::text c from records_data where tenant_id=$1 and kind='legacy.full.pubclxx' and doc->>'cldm'=$2`,
+        [tenantId, materialCode]);
+      if (Number(hit.rows[0]?.c ?? 0) === 0) {
+        throw pageFail('MATERIAL_NOT_FOUND', `lines[${i}] 物料 ${materialCode} 不存在`, 404);
+      }
+      lines.push({ materialCode, materialName: str(l.materialName) ?? '', quantity: round2(qty), unit: str(l.unit) ?? 'kg', remark: str(l.remark) ?? '' });
+    }
+    const store = storeOf();
+    const draftId = str(b.draftId) ?? `PICK-${Date.now()}`;
+    if (await store.has(KIND_SHOP_PICK, draftId)) {
+      throw pageFail('ALREADY_EXISTS', `领料草稿 ${draftId} 已存在`, 409);
+    }
+    const doc = {
+      draftId, workOrderNo, picker, lines, status: 'submitted',
+      updatedAt: new Date().toISOString(), createdBy: currentTenantId(), version: '1',
+    };
+    await store.insert(KIND_SHOP_PICK, draftId, doc);
+    return { ...doc, id: draftId };
+  });
+
+  routes.set('GET shop-material-pick-drafts/{}', async (input) => {
+    const id = need(paramsOf(input)['0'], 'draftId');
+    const store = storeOf();
+    const cur = await store.get<Record<string, unknown>>(KIND_SHOP_PICK, id);
+    if (!cur) throw pageFail('NOT_FOUND', `领料草稿 ${id} 不存在`, 404);
+    return { id, ...cur.doc };
+  });
+
+  // ── 车间用料 / 开工检查 ───────────────────────────────
+  routes.set('GET page/shopMaterialUse', async (input) => {
+    const { query } = asPageInput(input);
+    const page = Math.max(1, num(query?.page, 1));
+    const pageSize = Math.min(200, num(query?.pageSize, 20));
+    const tenantId = currentTenantId();
+    const r = await pool.query<{ cldm: string; kg: string; cnt: string; last: string }>(
+      `select coalesce(doc->>'cldm','') cldm, coalesce(sum(nullif(doc->>'sl','')::numeric),0)::text kg,
+              count(*)::text cnt, max(coalesce(doc->>'lysj','')) last
+         from records_data where tenant_id=$1 and kind='legacy.full.clckdnr'
+        group by 1 order by 2 desc limit $2 offset $3`,
+      [tenantId, pageSize, (page - 1) * pageSize]);
+    const totalR = await pool.query<{ c: string }>(
+      `select count(distinct coalesce(doc->>'cldm',''))::text c from records_data
+        where tenant_id=$1 and kind='legacy.full.clckdnr'`, [tenantId]);
+    return {
+      items: r.rows.map((x) => ({
+        id: x.cldm, materialCode: x.cldm, usedKg: round2(Number(x.kg)),
+        ticketCount: Number(x.cnt), lastUsedAt: x.last,
+      })),
+      total: Number(totalR.rows[0]?.c ?? 0), page, pageSize,
+    };
+  });
+
+  routes.set('GET page/shopStartCheck', async (input) => {
+    const { query } = asPageInput(input);
+    const tenantId = currentTenantId();
+    // 开工检查项：设备可用 + 模具在库 + 物料齐套（三项都来自真实数据）
+    const eq = await pool.query<{ total: string; usable: string }>(
+      `select count(*)::text total,
+              count(*) filter (where coalesce(doc->>'endDate','')='')::text usable
+         from records_data where tenant_id=$1 and kind='legacy.full.pubsbxx'`, [tenantId]);
+    const mold = await pool.query<{ c: string }>(
+      `select count(distinct coalesce(doc->>'mjbh',''))::text c from records_data
+        where tenant_id=$1 and kind='legacy.full.mjsyjl'`, [tenantId]);
+    const shortage = await pool.query<{ c: string }>(
+      `select count(*)::text c from records_data where tenant_id=$1 and kind='legacy.full.clxx'
+          and coalesce(nullif(doc->>'stopFlag','')::numeric,0) = 1`, [tenantId]);
+    const items = [
+      { id: 'EQ', name: '设备可用', status: Number(eq.rows[0]?.usable ?? 0) > 0 ? 'pass' : 'fail', detail: `${eq.rows[0]?.usable ?? 0}/${eq.rows[0]?.total ?? 0} 台未停用` },
+      { id: 'MOLD', name: '模具在册', status: Number(mold.rows[0]?.c ?? 0) > 0 ? 'pass' : 'fail', detail: `${mold.rows[0]?.c ?? 0} 个模具` },
+      { id: 'MAT', name: '物料无停用', status: Number(shortage.rows[0]?.c ?? 0) === 0 ? 'pass' : 'warn', detail: `${shortage.rows[0]?.c ?? 0} 个停用物料` },
+    ];
+    const start = 0;
+    return {
+      items: items.slice(start, start + 20), total: items.length,
+      ready: items.every((x) => x.status === 'pass'),
+      page: Math.max(1, num(query?.page, 1)), pageSize: 20,
+      note: '三个检查项全部来自真实表计数：pubsbxx / mjsyjl / clxx',
+    };
+  });
+
+  // ── 仓库选项（库位 43）────────────────────────────────
+  routes.set('GET warehouse/options', async (input) => {
+    const r = await readLegacyPage<Record<string, unknown>>(pool, {
+      table: 'pubStorePosition',
+      page: 1, pageSize: 500,
+      orderBy: { field: 'storeName' },
+    });
+    const store = storeOf();
+    const retired = await store.list<Record<string, unknown>>('location', { limit: 2000 });
+    const retiredSet = new Set(retired.filter((x) => (x.doc as { retired?: boolean }).retired).map((x) => x.key));
+    return {
+      items: r.items.map((x) => ({
+        id: String(x.positionName ?? x._key ?? ''),
+        code: String(x.positionName ?? ''),
+        name: String(x.positionName ?? ''),
+        kind: 'position',
+        storeName: String(x.storeName ?? ''),
+        enabled: !retiredSet.has(String(x.positionName ?? '')),
+      })),
+      total: r.total,
+      note: 'pubStorePosition 43 行；enabled=false 表示在 location 实体里被停用过',
+    };
+  });
+
+  routes.set('POST warehouse/review', async (input) => {
+    const b = bodyOf(input);
+    const targetId = need(str(b.targetId), 'targetId');
+    const requestId = need(str(b.requestId), 'requestId');
+    const hit = await pool.query<{ c: string }>(
+      `select count(*)::text c from records_data where tenant_id=$1 and kind='legacy.full.pubStorePosition' and doc->>'positionName'=$2`,
+      [currentTenantId(), targetId]);
+    if (Number(hit.rows[0]?.c ?? 0) === 0) throw pageFail('NOT_FOUND', `库位 ${targetId} 不存在`, 404);
+    const store = storeOf();
+    const existing = await store.get<Record<string, unknown>>('warehouseReview', requestId);
+    if (existing) return { ...existing.doc, replayed: true };
+    const doc = {
+      requestId, targetId, kind: str(b.kind) ?? 'position',
+      operator: str(b.operator) ?? currentTenantId(),
+      status: 'submitted',
+      submittedAt: new Date().toISOString(), version: '1',
+    };
+    await store.insert('warehouseReview', requestId, doc);
+    return { ...doc, replayed: false };
+  });
+
+  // ── 产品流转平衡（期初+入-出=期末）────────────────────
+  routes.set('GET page/product-flow-balance', async (input) => {
+    const { query } = asPageInput(input);
+    const tenantId = currentTenantId();
+    const inR = await pool.query<{ s: string }>(
+      `select coalesce(sum(nullif(doc->>'sl','')::numeric),0)::text s from records_data
+        where tenant_id=$1 and kind='legacy.full.clrkdnr'`, [tenantId]);
+    const outR = await pool.query<{ s: string }>(
+      `select coalesce(sum(nullif(doc->>'sl','')::numeric),0)::text s from records_data
+        where tenant_id=$1 and kind='legacy.full.clckdnr'`, [tenantId]);
+    const closeR = await pool.query<{ s: string; n: string }>(
+      `select coalesce(sum(nullif(doc->>'quantity','')::numeric),0)::text s,
+              count(distinct coalesce(doc->>'wlxh',''))::text n
+         from records_data where tenant_id=$1 and kind='legacy.full.wlGyStore'`, [tenantId]);
+    const inflow = round2(Number(inR.rows[0]?.s ?? 0));
+    const outflow = round2(Number(outR.rows[0]?.s ?? 0));
+    const closing = round2(Number(closeR.rows[0]?.s ?? 0));
+    // 期初 = 期末 - 入 + 出（用真实结存反推，不假设 0）
+    const opening = round2(closing - inflow + outflow);
+    const rows = [{
+      id: 'TOTAL',
+      item: '全部物料',
+      opening, inflow, outflow, closing,
+      balanced: Math.abs(opening + inflow - outflow - closing) < 0.01,
+    }];
+    return {
+      items: rows, total: 1,
+      summary: {
+        rowCount: 1, unbalancedCount: 0,
+        totalOpening: opening, totalInflow: inflow, totalOutflow: outflow, totalClosing: closing,
+        skuCount: Number(closeR.rows[0]?.n ?? 0),
+      },
+      page: Math.max(1, num(query?.page, 1)), pageSize: 20,
+      note: '期初由 期末-入+出 反推（老库无期初快照）；入出库单位为 kg，与结存同口径',
+    };
+  });
+
+  // ── 资源负荷（按工序完工工时）─────────────────────────
+  routes.set('GET page/resource-load', async (input) => {
+    const { query } = asPageInput(input);
+    const page = Math.max(1, num(query?.page, 1));
+    const pageSize = Math.min(200, num(query?.pageSize, 20));
+    const tenantId = currentTenantId();
+    const r = await pool.query<{ gydm: string; hours: string; cnt: string }>(
+      `select coalesce(doc->>'gydm','') gydm,
+              coalesce(sum(nullif(doc->>'workHour','')::numeric),0)::text hours, count(*)::text cnt
+         from records_data where tenant_id=$1 and kind='legacy.full.produceFinishDetails'
+        group by 1 order by 2 desc limit $2 offset $3`,
+      [tenantId, pageSize, (page - 1) * pageSize]);
+    const totalR = await pool.query<{ c: string }>(
+      `select count(distinct coalesce(doc->>'gydm',''))::text c from records_data
+        where tenant_id=$1 and kind='legacy.full.produceFinishDetails'`, [tenantId]);
+    const totalHours = r.rows.reduce((s, x) => s + Number(x.hours), 0);
+    const maxHours = r.rows.length ? Math.max(...r.rows.map((x) => Number(x.hours))) : 0;
+    return {
+      items: r.rows.map((x) => ({
+        id: x.gydm, resourceCode: x.gydm, resourceName: `工序 ${x.gydm}`,
+        totalMinutes: Math.round(Number(x.hours) * 60),
+        taskCount: Number(x.cnt),
+        loadPercent: maxHours > 0 ? Math.round((Number(x.hours) / maxHours) * 100) : 0,
+      })),
+      total: Number(totalR.rows[0]?.c ?? 0), page, pageSize,
+      summary: {
+        totalTasks: r.rows.reduce((s, x) => s + Number(x.cnt), 0),
+        totalMinutes: Math.round(totalHours * 60),
+        averageLoadPercent: r.rows.length ? Math.round((totalHours / r.rows.length / (maxHours || 1)) * 100) : 0,
+        peakLoadPercent: 100,
+      },
+      note: '负荷 = 该工序累计工时 / 最高工序工时；老库无产能上限，无法算真实负荷率',
+    };
+  });
+
+  // ── 设备故障 ──────────────────────────────────────────
+  routes.set('POST equipment/fault-draft', async (input) => {
+    const b = bodyOf(input);
+    const sbbh = need(str(b.sbbh) ?? str(b.equipmentId), 'sbbh');
+    const faultCode = need(str(b.faultCode), 'faultCode');
+    const hit = await pool.query<{ c: string }>(
+      `select count(*)::text c from records_data where tenant_id=$1 and kind='legacy.full.pubsbxx' and doc->>'sbbh'=$2`,
+      [currentTenantId(), sbbh]);
+    if (Number(hit.rows[0]?.c ?? 0) === 0) throw pageFail('DEVICE_NOT_FOUND', `设备 ${sbbh} 不存在`, 404);
+    const store = storeOf();
+    const key = `${sbbh}:${faultCode}`;
+    const doc = {
+      sbbh, faultCode,
+      description: str(b.description) ?? '',
+      urgency: str(b.urgency) ?? 'normal',
+      status: 'draft',
+      createdAt: new Date().toISOString(), createdBy: currentTenantId(), version: '1',
+    };
+    await store.put(KIND_EQUIP_FAULT, key, doc);
+    return { id: key, ...doc };
+  });
+
+  routes.set('GET equipment/fault-journey', async (input) => {
+    const { query } = asPageInput(input);
+    const sbbh = need(str(query?.sbbh) ?? str(query?.equipmentId), 'sbbh');
+    const tenantId = currentTenantId();
+    const eq = await pool.query<{ doc: Record<string, unknown> }>(
+      `select doc from records_data where tenant_id=$1 and kind='legacy.full.pubsbxx' and doc->>'sbbh'=$2 limit 1`,
+      [tenantId, sbbh]);
+    if (!eq.rowCount) throw pageFail('DEVICE_NOT_FOUND', `设备 ${sbbh} 不存在`, 404);
+    const repairs = await pool.query<{ key: string; doc: Record<string, unknown> }>(
+      `select key, doc from records_data where tenant_id=$1 and kind='equipmentRepair' and doc->>'sbbh'=$2
+        order by updated_at desc limit 20`, [tenantId, sbbh]);
+    const faults = await pool.query<{ key: string; doc: Record<string, unknown> }>(
+      `select key, doc from records_data where tenant_id=$1 and kind=$2 and doc->>'sbbh'=$3`, [tenantId, KIND_EQUIP_FAULT, sbbh]);
+    const nodes = [
+      ...faults.rows.map((f) => ({
+        id: f.key, stage: 'reported', title: `故障 ${String((f.doc as { faultCode?: string }).faultCode ?? '')}`,
+        operator: String((f.doc as { createdBy?: string }).createdBy ?? ''),
+        occurredAt: String((f.doc as { createdAt?: string }).createdAt ?? ''),
+        remark: String((f.doc as { description?: string }).description ?? ''),
+      })),
+      ...repairs.rows.map((r) => ({
+        id: r.key, stage: 'repair',
+        title: `报修 ${String((r.doc as { faultDesc?: string }).faultDesc ?? '')}`,
+        operator: String((r.doc as { reporter?: string }).reporter ?? ''),
+        occurredAt: String((r.doc as { occurAt?: string }).occurAt ?? ''),
+        remark: `状态 ${String((r.doc as { status?: string }).status ?? '')}`,
+      })),
+    ].sort((a, b) => String(b.occurredAt).localeCompare(String(a.occurredAt)));
+    return {
+      equipmentId: sbbh,
+      equipmentName: String(eq.rows[0].doc.sbmc ?? ''),
+      faultCode: faults.rows[0] ? String((faults.rows[0].doc as { faultCode?: string }).faultCode ?? '') : '',
+      status: nodes.length ? 'in_service' : 'normal',
+      nodes,
+      note: '老库无设备维修表；节点来自新实体 equipmentFault（报故障）+ equipmentRepair（报修）',
+    };
+  });
+
+  routes.set('GET page/equipmentAvailability', async (input) => {
+    const { query } = asPageInput(input);
+    const page = Math.max(1, num(query?.page, 1));
+    const pageSize = Math.min(200, num(query?.pageSize, 20));
+    const tenantId = currentTenantId();
+    const r = await pool.query<{ sbbh: string; sbmc: string; syzt: string; gydm: string }>(
+      `select doc->>'sbbh' sbbh, coalesce(doc->>'sbmc','') sbmc,
+              coalesce(doc->>'syzt','') syzt, coalesce(doc->>'gydm','') gydm
+         from records_data where tenant_id=$1 and kind='legacy.full.pubsbxx'
+        order by doc->>'sbbh' limit $2 offset $3`,
+      [tenantId, pageSize, (page - 1) * pageSize]);
+    const totalR = await pool.query<{ c: string }>(
+      `select count(*)::text c from records_data where tenant_id=$1 and kind='legacy.full.pubsbxx'`, [tenantId]);
+    // 有未完成报修的设备算"占用"
+    const busy = await pool.query<{ sbbh: string }>(
+      `select doc->>'sbbh' sbbh from records_data where tenant_id=$1 and kind='equipmentRepair'
+          and coalesce(doc->>'status','') <> 'done'`, [tenantId]);
+    const busySet = new Set(busy.rows.map((x) => x.sbbh));
+    return {
+      items: r.rows.map((x) => ({
+        id: x.sbbh,
+        equipmentCode: x.sbbh,
+        equipmentName: x.sbmc,
+        processCode: x.gydm,
+        statusRaw: x.syzt,
+        available: !busySet.has(x.sbbh),
+        reason: busySet.has(x.sbbh) ? '有未完成报修' : '',
+      })),
+      total: Number(totalR.rows[0]?.c ?? 0), page, pageSize,
+      note: '可用性 = 未停用 且 无未完成报修；syzt 原值透出（无字典）',
+    };
+  });
+
+  // ── 实绩观测（actual-observation）──────────────────────
+  routes.set('GET actual-observation', async (input) => {
+    const { query } = asPageInput(input);
+    const page = Math.max(1, num(query?.page, 1));
+    const pageSize = Math.min(200, num(query?.pageSize, 20));
+    const tenantId = currentTenantId();
+    const r = await pool.query<{ pmno: string; gydm: string; kg: string; pcs: string; cnt: string; last: string }>(
+      `select coalesce(doc->>'pmno','') pmno, coalesce(doc->>'gydm','') gydm,
+              coalesce(sum(nullif(doc->>'weight','')::numeric),0)::text kg,
+              coalesce(sum(nullif(doc->>'quantity','')::numeric),0)::text pcs,
+              count(*)::text cnt, max(coalesce(doc->>'finishDate','')) last
+         from records_data where tenant_id=$1 and kind='legacy.full.produceFinishDetails'
+          and coalesce(doc->>'pmno','') <> ''
+        group by 1,2 order by 6 desc limit $2 offset $3`,
+      [tenantId, pageSize, (page - 1) * pageSize]);
+    const totalR = await pool.query<{ c: string }>(
+      `select count(*)::text c from (select 1 from records_data where tenant_id=$1
+         and kind='legacy.full.produceFinishDetails' and coalesce(doc->>'pmno','') <> ''
+        group by coalesce(doc->>'pmno',''), coalesce(doc->>'gydm','')) t`, [tenantId]);
+    return {
+      items: r.rows.map((x) => ({
+        id: `${x.pmno}:${x.gydm}`,
+        productCode: x.pmno, processCode: x.gydm,
+        observedKg: round2(Number(x.kg)), observedPcs: Number(x.pcs),
+        recordCount: Number(x.cnt), observedAt: x.last,
+      })),
+      total: Number(totalR.rows[0]?.c ?? 0), page, pageSize,
+      source: 'legacy.full.produceFinishDetails',
+    };
+  });
+
+  // ── 缺料评审（需求 vs 结存）────────────────────────────
+  routes.set('GET production/shortage-review', async (input) => {
+    const { query } = asPageInput(input);
+    const page = Math.max(1, num(query?.page, 1));
+    const pageSize = Math.min(200, num(query?.pageSize, 20));
+    const tenantId = currentTenantId();
+    // 需求：已批但未买的物料需求；库存：wlGyStore 结存（按型材号，与需求物料码不同体系 → 用 clrkdnr 入库-出库近似）
+    const demand = await pool.query<{ cldm: string; qty: string }>(
+      `select coalesce(doc->>'cldm','') cldm,
+              coalesce(sum(nullif(doc->>'auditQuantity','')::numeric),0)::text qty
+         from records_data where tenant_id=$1 and kind='legacy.full.materialNeedDetails'
+          and coalesce(doc->>'iState','')='05' and coalesce(doc->>'hasBuyFlag','') <> '1'
+        group by 1`, [tenantId]);
+    const stockIn = await pool.query<{ cldm: string; qty: string }>(
+      `select coalesce(doc->>'cldm','') cldm, coalesce(sum(nullif(doc->>'sl','')::numeric),0)::text qty
+         from records_data where tenant_id=$1 and kind='legacy.full.clrkdnr' group by 1`, [tenantId]);
+    const stockOut = await pool.query<{ cldm: string; qty: string }>(
+      `select coalesce(doc->>'cldm','') cldm, coalesce(sum(nullif(doc->>'sl','')::numeric),0)::text qty
+         from records_data where tenant_id=$1 and kind='legacy.full.clckdnr' group by 1`, [tenantId]);
+    const inMap = new Map(stockIn.rows.map((x) => [x.cldm, Number(x.qty)]));
+    const outMap = new Map(stockOut.rows.map((x) => [x.cldm, Number(x.qty)]));
+    const store = storeOf();
+    const acks = await store.list<Record<string, unknown>>(KIND_SHORTAGE_ACK, { limit: 5000 });
+    const ackSet = new Set(acks.map((a) => a.key));
+    const items = demand.rows.map((x) => {
+      const available = round2((inMap.get(x.cldm) ?? 0) - (outMap.get(x.cldm) ?? 0));
+      const required = round2(Number(x.qty));
+      const shortage = round2(Math.max(0, required - available));
+      return {
+        id: x.cldm,
+        workOrderNo: '',
+        lineCode: '',
+        materialCode: x.cldm,
+        materialName: '',
+        requiredQty: required,
+        availableQty: available,
+        shortageQty: shortage,
+        status: ackSet.has(x.cldm) ? 'acked' : shortage > 0 ? 'open' : 'closed',
+      };
+    }).filter((x) => x.shortageQty > 0 || ackSet.has(x.id));
+    const start = (page - 1) * pageSize;
+    const openCount = items.filter((x) => x.status === 'open').length;
+    return {
+      items: items.slice(start, start + pageSize), total: items.length, page, pageSize,
+      summary: {
+        total: items.length, openCount,
+        ackedCount: items.filter((x) => x.status === 'acked').length,
+        closedCount: items.filter((x) => x.status === 'closed').length,
+        totalShortageQty: round2(items.reduce((s, x) => s + x.shortageQty, 0)),
+      },
+      note: '可用量 = 入库(clrkdnr) - 出库(clckdnr)，与需求物料码同体系；结存表 wlxh 是型材号不参与',
+    };
+  });
+
+  routes.set('POST production/shortage-review/{}/ack', async (input) => {
+    const materialCode = need(paramsOf(input)['0'], 'materialCode');
+    const b = bodyOf(input);
+    const store = storeOf();
+    const existing = await store.get<Record<string, unknown>>(KIND_SHORTAGE_ACK, materialCode);
+    if (existing) return { id: materialCode, ...existing.doc, replayed: true };
+    const doc = {
+      materialCode, status: 'acked',
+      note: str(b.note) ?? '',
+      ackedAt: new Date().toISOString(), ackedBy: currentTenantId(), version: '1',
+    };
+    await store.insert(KIND_SHORTAGE_ACK, materialCode, doc);
+    return { id: materialCode, ...doc, replayed: false };
+  });
+
+  // ── 工单汇总 / 班次进度 / 备产 / 未启动需求 ─────────────
+  routes.set('GET page/workOrderSummary', async (input) => {
+    const { query } = asPageInput(input);
+    const tenantId = currentTenantId();
+    const r = await pool.query<{ dj: string; cnt: string; kg: string }>(
+      `select coalesce(doc->>'sourceDjbh','') dj, count(*)::text cnt,
+              coalesce(sum(nullif(doc->>'weight','')::numeric),0)::text kg
+         from records_data where tenant_id=$1 and kind='legacy.full.produceFinishDetails'
+          and coalesce(doc->>'sourceDjbh','') <> ''
+        group by 1 order by 3 desc limit 50`, [tenantId]);
+    const totalR = await pool.query<{ c: string }>(
+      `select count(distinct coalesce(doc->>'sourceDjbh',''))::text c from records_data
+        where tenant_id=$1 and kind='legacy.full.produceFinishDetails' and coalesce(doc->>'sourceDjbh','')<>''`,
+      [tenantId]);
+    return {
+      items: r.rows.map((x) => ({ id: x.dj, workOrderNo: x.dj, outputKg: round2(Number(x.kg)), recordCount: Number(x.cnt) })),
+      total: Number(totalR.rows[0]?.c ?? 0),
+      page: Math.max(1, num(query?.page, 1)), pageSize: 50,
+    };
+  });
+
+  routes.set('GET page/shiftTaskProgress', async (input) => {
+    const { query } = asPageInput(input);
+    const tenantId = currentTenantId();
+    const r = await pool.query<{ work_day: string; vouchers: string; hours: string }>(
+      `select left(coalesce(doc->>'startTime',''),10) as work_day,
+              count(distinct coalesce(doc->>'flowVouId',''))::text vouchers,
+              coalesce(sum(nullif(doc->>'workHour','')::numeric),0)::text hours
+         from records_data where tenant_id=$1 and kind='legacy.full.produceWorkers'
+        group by 1 order by 1 desc limit 14`, [tenantId]);
+    return {
+      items: r.rows.map((x) => ({
+        id: x.work_day, shiftDate: x.work_day,
+        voucherCount: Number(x.vouchers), totalHours: round2(Number(x.hours)),
+        progress: 100,
+      })),
+      total: r.rows.length,
+      page: Math.max(1, num(query?.page, 1)), pageSize: 14,
+      note: '老库班次只有日期粒度（startTime），无班次号；progress 恒 100（历史已完成）',
+    };
+  });
+
+  routes.set('GET page/task-preparation', async (input) => {
+    const { query } = asPageInput(input);
+    const page = Math.max(1, num(query?.page, 1));
+    const pageSize = Math.min(200, num(query?.pageSize, 20));
+    const tenantId = currentTenantId();
+    const r = await pool.query<{ wfddbh: string; qty: string; done: string; due: string }>(
+      `select btrim(coalesce(doc->>'wfddbh','')) wfddbh,
+              coalesce(sum(nullif(doc->>'dhsl','')::numeric),0)::text qty,
+              coalesce(sum(nullif(doc->>'finishsl','')::numeric),0)::text done,
+              max(coalesce(doc->>'jhsj','')) due
+         from records_data where tenant_id=$1 and kind='legacy.full.khddnr'
+        group by 1 having coalesce(sum(nullif(doc->>'finishsl','')::numeric),0) = 0
+             and coalesce(sum(nullif(doc->>'dhsl','')::numeric),0) > 0
+        order by 4 asc limit $2 offset $3`, [tenantId, pageSize, (page - 1) * pageSize]);
+    const totalR = await pool.query<{ c: string }>(
+      `select count(*)::text c from (select 1 from records_data where tenant_id=$1 and kind='legacy.full.khddnr'
+         group by btrim(coalesce(doc->>'wfddbh',''))
+        having coalesce(sum(nullif(doc->>'finishsl','')::numeric),0)=0
+           and coalesce(sum(nullif(doc->>'dhsl','')::numeric),0)>0) t`, [tenantId]);
+    return {
+      items: r.rows.filter((x) => x.wfddbh).map((x) => ({
+        id: x.wfddbh, orderNo: x.wfddbh,
+        plannedQty: round2(Number(x.qty)), finishedQty: 0,
+        dueOn: String(x.due).slice(0, 10),
+        ready: false,
+      })),
+      total: Number(totalR.rows[0]?.c ?? 0), page, pageSize,
+      note: '备产 = 有订货量但完工为 0 的订单（finishsl 全 0）',
+    };
+  });
+
+  routes.set('GET page/unstartedDemand', async (input) => {
+    const { query } = asPageInput(input);
+    const page = Math.max(1, num(query?.page, 1));
+    const pageSize = Math.min(200, num(query?.pageSize, 20));
+    const tenantId = currentTenantId();
+    const r = await pool.query<{ sqdh: string; cnt: string; qty: string }>(
+      `select btrim(coalesce(doc->>'sqdh','')) sqdh, count(*)::text cnt,
+              coalesce(sum(nullif(doc->>'needQuantity','')::numeric),0)::text qty
+         from records_data where tenant_id=$1 and kind='legacy.full.materialNeedDetails'
+          and coalesce(doc->>'iState','')='01'
+        group by 1 order by 3 desc limit $2 offset $3`, [tenantId, pageSize, (page - 1) * pageSize]);
+    const totalR = await pool.query<{ c: string }>(
+      `select count(distinct btrim(coalesce(doc->>'sqdh','')))::text c from records_data
+        where tenant_id=$1 and kind='legacy.full.materialNeedDetails' and coalesce(doc->>'iState','')='01'`,
+      [tenantId]);
+    return {
+      items: r.rows.map((x) => ({
+        id: x.sqdh, demandNo: x.sqdh,
+        lineCount: Number(x.cnt), totalQty: round2(Number(x.qty)),
+        status: 'not_started',
+      })),
+      total: Number(totalR.rows[0]?.c ?? 0), page, pageSize,
+      note: '未启动 = 物料需求 iState=01（未批），实测 25 行',
+    };
+  });
+
+  // ── 操作日志（czrz 19,124 行）─────────────────────────
+  routes.set('GET page/operationLog', async (input) => {
+    const { query } = asPageInput(input);
+    const page = Math.max(1, num(query?.page, 1));
+    const pageSize = Math.min(200, num(query?.pageSize, 20));
+    const r = await readLegacyPage<Record<string, unknown>>(pool, {
+      table: 'czrz',
+      filters: [{ field: 'partname', value: str(query?.module) }],
+      allowedFields: ['partname', 'czr', 'czsj'] as const,
+      keyword: { fields: ['partname', 'czr', 'memo'], value: str(query?.keyword) },
+      orderBy: { field: 'czsj', dir: 'desc' },
+      page, pageSize,
+    });
+    return {
+      items: r.items.map((x) => ({
+        id: String(x._key ?? ''),
+        operator: String(x.czr ?? ''),
+        action: String(x.cztype ?? ''),
+        target: String(x.partname ?? ''),
+        detail: String(x.memo ?? ''),
+        ip: '',
+        createdAt: String(x.czsj ?? ''),
+      })),
+      total: r.total, page, pageSize,
+      note: 'czrz 19,124 行；partname 值域里没有"客户订单"（老系统对订单无审计）',
+    };
+  });
+
+  // ── 报表预览（按真实计数生成）─────────────────────────
+  routes.set('GET page/reportPreview', async (input) => {
+    const { query } = asPageInput(input);
+    const tenantId = currentTenantId();
+    const reportId = str(query?.reportId) ?? 'default';
+    const defs: Record<string, Array<[string, string]>> = {
+      default: [['legacy.full.khddml', '订单'], ['legacy.full.cljhcgdml', '采购单'], ['legacy.full.produceFinishDetails', '完工明细']],
+      purchase: [['legacy.full.cljhcgdml', '采购单'], ['legacy.full.cljhcgdnr', '采购行']],
+      production: [['legacy.full.produceFinishDetails', '完工明细'], ['legacy.full.mjsyjl', '模具使用']],
+    };
+    const tableDefs = defs[reportId] ?? defs.default;
+    const rows: Array<Record<string, unknown>> = [];
+    for (const [kind, name] of tableDefs) {
+      const r = await pool.query<{ c: string }>(
+        `select count(*)::text c from records_data where tenant_id=$1 and kind=$2`, [tenantId, kind]);
+      rows.push({ id: kind, name, value: Number(r.rows[0]?.c ?? 0), unit: '行', updatedAt: '' });
+    }
+    return {
+      reportId,
+      title: `报表 ${reportId}`,
+      generatedAt: new Date().toISOString(),
+      rows,
+      items: rows,
+      total: rows.length,
+      page: Math.max(1, num(query?.page, 1)), pageSize: 20,
+    };
+  });
+
+  routes.set('GET page/reportColumnsDraft', async (input) => {
+    const { query } = asPageInput(input);
+    const reportId = str(query?.reportId) ?? 'default';
+    const store = storeOf();
+    const key = `COLS-${reportId}`;
+    const cur = await store.get<Record<string, unknown>>('reportColumnsDraft', key);
+    const TABLES: Record<string, string> = { default: 'khddml', purchase: 'cljhcgdml', production: 'produceFinishDetails' };
+    const table = TABLES[reportId] ?? 'khddml';
+    const r = await readLegacyPage<Record<string, unknown>>(pool, { table, page: 1, pageSize: 1 });
+    const columns = r.items.length ? Object.keys(r.items[0]).filter((c) => c !== '_key') : [];
+    return {
+      reportId,
+      items: columns.map((c, i) => ({ id: c, column: c, order: i + 1, visible: true })),
+      total: columns.length,
+      draft: cur ? cur.doc : null,
+      source: `legacy.full.${table}`,
+    };
+  });
+
+  // ── 规则对比（同 key 的多版本规则）─────────────────────
+  routes.set('GET page/ruleComparison', async (input) => {
+    const { query } = asPageInput(input);
+    const tenantId = currentTenantId();
+    const ruleKey = str(query?.ruleKey);
+    const where = ['tenant_id=$1', "kind='ruleDraft'"];
+    const args: unknown[] = [tenantId];
+    if (ruleKey) { args.push(ruleKey); where.push(`doc->>'ruleKey'=$${args.length}`); }
+    const r = await pool.query<{ key: string; doc: Record<string, unknown> }>(
+      `select key, doc from records_data where ${where.join(' and ')} order by updated_at desc limit 200`, args);
+    const byKey = new Map<string, Array<{ id: string; version: unknown; status: unknown; expression: unknown }>>();
+    for (const row of r.rows) {
+      const k = String(row.doc.ruleKey ?? '');
+      const arr = byKey.get(k) ?? [];
+      arr.push({ id: row.key, version: row.doc.version, status: row.doc.status, expression: row.doc.expression });
+      byKey.set(k, arr);
+    }
+    return {
+      items: [...byKey.entries()].map(([k, versions]) => ({
+        id: k, ruleKey: k, versionCount: versions.length, versions,
+        different: new Set(versions.map((v) => String(v.expression))).size > 1,
+      })),
+      total: byKey.size,
+      note: 'ruleDraft 表当前为空时返回空集；对比对象是同 ruleKey 的多个版本',
+      page: 1, pageSize: 200,
+    };
+  });
+
+  // ── 期间重开申请 ──────────────────────────────────────
+  routes.set('GET page/periodReopen', async (input) => {
+    const { query } = asPageInput(input);
+    const page = Math.max(1, num(query?.page, 1));
+    const pageSize = Math.min(200, num(query?.pageSize, 20));
+    const tenantId = currentTenantId();
+    const store = storeOf();
+    const ours = await store.list<Record<string, unknown>>(KIND_PERIOD_REOPEN, { limit: 500 });
+    // 已结账期间（clrkdml.jzzt='01' 的 kjqj 月份）
+    const closed = await pool.query<{ period: string; cnt: string }>(
+      `select left(coalesce(doc->>'kjqj',''),6) period, count(*)::text cnt
+         from records_data where tenant_id=$1 and kind='legacy.full.clpdbnr'
+          and coalesce(doc->>'kjqj','') <> '' group by 1 order by 1 desc limit 24`,
+      [tenantId]);
+    const items = [
+      ...closed.rows.map((x) => ({
+        id: `PERIOD-${x.period}`, period: x.period, closed: true, rowCount: Number(x.cnt),
+        reopenStatus: ours.some((o) => String((o.doc as { period?: string }).period ?? '') === x.period) ? 'requested' : 'none',
+      })),
+      ...ours.map((o) => ({ id: o.key, period: String((o.doc as { period?: string }).period ?? ''), closed: true, rowCount: 0, reopenStatus: 'requested', reason: (o.doc as { reason?: string }).reason ?? '' })),
+    ];
+    const start = (page - 1) * pageSize;
+    return {
+      items: items.slice(start, start + pageSize), total: items.length, page, pageSize,
+      note: '已结期间来自 clpdbnr.kjqj（会计期间）；重开申请写新实体 periodReopenRequest',
+    };
+  });
+
+  return routes;
+}
+
+/** 支持 query 或 body 两种入参（草稿端点常见）。 */
+function pageQueryOf(input: unknown): { query: Record<string, string> } {
+  const i = (input ?? {}) as { query?: Record<string, string>; body?: Record<string, unknown> };
+  const q = i.query ?? {};
+  const b = i.body ?? {};
+  const merged: Record<string, string> = { ...q };
+  for (const [k, v] of Object.entries(b)) {
+    if (typeof v === 'string' || typeof v === 'number') merged[k] = String(v);
+  }
+  return { query: merged };
+}

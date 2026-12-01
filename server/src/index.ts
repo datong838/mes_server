@@ -40,6 +40,50 @@ import { CONTROLLED_OUTPUTS_PAGES, createControlledOutputsHandlers } from './pag
 import { INVOICE_MATCH_PAGES, createInvoiceMatchHandlers } from './page/invoice-match.page.js';
 import { ACTUAL_OBSERVATION_PAGES, createActualObservationHandlers } from './page/actual-observation.page.js';
 import { MOBILE_APPROVALS_PAGES, createMobileApprovalsHandlers } from './page/mobile-approvals.page.js';
+import { LEGACY_DATA_PAGES, createLegacyDataHandlers } from './page/legacy-data.page.js';
+import { LEGACY_WRITE_PAGES, createLegacyWriteHandlers } from './page/legacy-write.page.js';
+import { INVENTORY_PAGES, createInventoryHandlers } from './page/inventory.page.js';
+import { SHIPMENT_PAGES, createShipmentHandlers } from './page/shipment.page.js';
+import { PURCHASE_ORDER_PAGES, createPurchaseOrderHandlers } from './page/purchase-order.page.js';
+import { MATERIAL_INBOUND_PAGES, createMaterialInboundHandlers } from './page/material-inbound.page.js';
+import { MATERIAL_OUTBOUND_PAGES, createMaterialOutboundHandlers } from './page/material-outbound.page.js';
+import { MOLD_PAGES, createMoldHandlers } from './page/mold.page.js';
+import { PRODUCTION_PAGES, createProductionHandlers } from './page/production.page.js';
+import { MATERIAL_REQUIREMENT_PAGES, createMaterialRequirementHandlers } from './page/material-requirement.page.js';
+import { SUBCONTRACT_PAGES, createSubcontractHandlers } from './page/subcontract.page.js';
+import { SHIPPING_NOTICE_PAGES, createShippingNoticeHandlers } from './page/shipping-notice.page.js';
+import { ACCOUNT_PAGES, createAccountHandlers } from './page/account.page.js';
+import { PROCUREMENT_RFQ_PAGES, createProcurementRfqHandlers } from './page/procurement-rfq.page.js';
+import { DRAWING_SPEC_PAGES, createDrawingSpecHandlers } from './page/drawing-spec.page.js';
+import { LOCATION_PAGES, createLocationHandlers } from './page/location.page.js';
+import { PERSONNEL_PAGES, createPersonnelHandlers } from './page/personnel.page.js';
+import { CASH_HANDOFF_PAGES, createCashHandoffHandlers } from './page/cash-handoff.page.js';
+import { STOCKTAKE_PAGES, createStocktakeHandlers } from './page/stocktake.page.js';
+// 第 5 步补齐：80 个"前端已声明、后端无 handler"的方法（按域分 6 个模块）
+import { EQUIPMENT_PAGES, createEquipmentHandlers } from './page/equipment.page.js';
+import { PROCUREMENT_FLOW_PAGES, createProcurementFlowHandlers } from './page/procurement-flow.page.js';
+import { ORDER_FLOW_PAGES, createOrderFlowHandlers } from './page/order-flow.page.js';
+import { FINANCE_PAGES, createFinanceHandlers } from './page/finance.page.js';
+import { PAYROLL_PAGES, createPayrollHandlers } from './page/payroll.page.js';
+import { DOCUMENT_PAGES, createDocumentHandlers } from './page/document-flow.page.js';
+import { MISC_PAGES, createMiscHandlers } from './page/misc-flow.page.js';
+// 第 2 步补齐：主数据 overlay 维护 + 订单/采购补子动作 + 结算开票单头
+import { MASTER_PAGES, createMasterDataHandlers } from './page/master-data.page.js';
+import { ORDER_EDIT_PAGES, createOrderEditHandlers } from './page/order-edit.page.js';
+import { PURCHASE_EDIT_PAGES, createPurchaseEditHandlers } from './page/purchase-edit.page.js';
+import { SETTLE_INVOICE_PAGES, createSettleInvoiceHandlers } from './page/settle-invoice.page.js';
+import { LEDGER_EXTRAS_PAGES, createLedgerExtrasHandlers } from './page/ledger-extras.page.js';
+import { PAGE_AGGREGATES_PAGES, createPageAggregateHandlers } from './page/page-aggregates.page.js';
+import { PURCHASE_FLOW_PAGES, createPurchaseFlowHandlers } from './page/purchase-flow.page.js';
+import { MOLD_TOOLING_PAGES, createMoldToolingHandlers } from './page/mold-tooling.page.js';
+import { ORDER_PRODUCTION_PAGES, createOrderProductionHandlers } from './page/order-production.page.js';
+import { ROUTE_ALIAS_PAGES, createRouteAliasHandlers } from './page/route-aliases.page.js';
+import { HR_DESIGN_PAGES, createHrDesignHandlers } from './page/hr-design.page.js';
+import { QUOTE_SUPPLIER_PAGES, createQuoteSupplierHandlers } from './page/quote-supplier.page.js';
+import { REVIEW_SHOP_PAGES, createReviewShopHandlers } from './page/review-shop.page.js';
+import { FINAL_CLOSING_PAGES, createFinalClosingHandlers } from './page/final-closing.page.js';
+import { SUBCONTRACT_VIEW_PAGES, createSubcontractViewHandlers } from './page/subcontract-view.page.js';
+import { PLANNING_PAGES, createPlanningHandlers } from './page/planning.page.js';
 import type { HandlerFn, HandlerResolver } from './http/server.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url)); // .../src（本文件在 src/ 根）
@@ -205,7 +249,11 @@ async function main(): Promise<void> {
     return;
   }
 
-  // AUTH_MODE=on 才拦业务路由；默认 off（M3 联调前保持 M2 行为）
+  // AUTH_MODE=on 才拦业务路由；off 时**注入开发租户**而不是不设 principal。
+  // 2026-12-01 实测修复：off 模式下 authorize 缺失 → 没有任何 principal →
+  // page 层（13 个模块 30+ 端点，全部走 currentTenantId()）一律 500 NO_REQUEST_CONTEXT。
+  // 表现为"接口存在但打不通"，与"没实现"难以区分。开发租户用 env DEV_TENANT_ID 覆盖。
+  const devTenantId = process.env.DEV_TENANT_ID ?? '22222222-2222-4222-8222-222222222222';
   const authorize = authMode === 'on' && authService
     ? async (req: IncomingMessage) => {
         const token = bearerOf(req);
@@ -215,7 +263,11 @@ async function main(): Promise<void> {
         }
         return { ok: true as const, principal: r.value };
       }
-    : undefined;
+    : async () => ({
+        ok: true as const,
+        // 形状与 authService 返回的 principal 对齐：page 层只用到 tenantId/userId/roles
+        principal: { tenantId: devTenantId, credentialId: 'dev-credential' } as never,
+      });
 
   // ── M4-2 page 聚合层（试点 1 页 2 端点）──────────────────────
   // 只在有库时启用（page 层直接读 records_data）；无库模式保持 404，绝不假装成功。
@@ -240,6 +292,73 @@ async function main(): Promise<void> {
       { defs: INVOICE_MATCH_PAGES, make: createInvoiceMatchHandlers },
       { defs: ACTUAL_OBSERVATION_PAGES, make: createActualObservationHandlers },
       { defs: MOBILE_APPROVALS_PAGES, make: createMobileApprovalsHandlers },
+      // 老库全量数据通道：182 表（含 72 空表）可直接 GET，空表返回 200+空数组
+      { defs: LEGACY_DATA_PAGES, make: createLegacyDataHandlers },
+      // 写通道：新实体 CRUD（CAS）+ 订单三态；legacy.* 快照只读
+      { defs: LEGACY_WRITE_PAGES, make: createLegacyWriteHandlers },
+      // 在制结存：movementSign() 承接 cacu_flow_wlGyStore 的真实符号规则
+      { defs: INVENTORY_PAGES, make: createInventoryHandlers },
+      // 发货确认：回写订单累计（增量语义，对应老 khddnr.sjfhsl），可选扣成品库存
+      { defs: SHIPMENT_PAGES, make: createShipmentHandlers },
+      // 采购订单（三态）+ 行收货累计（增量语义，对应老 cljhcgdnr.shsl）
+      { defs: PURCHASE_ORDER_PAGES, make: createPurchaseOrderHandlers },
+      // 材料入库：回写采购行收货数；老系统不动库存，stockEffect 显式开启
+      { defs: MATERIAL_INBOUND_PAGES, make: createMaterialInboundHandlers },
+      // 材料出库：复合键（单号@部门）+ cklx 字典；申请核销实测全空，属新增能力
+      { defs: MATERIAL_OUTBOUND_PAGES, make: createMaterialOutboundHandlers },
+      // 模具：使用批次登记 + 寿命累计（新）+ 返修台账
+      { defs: MOLD_PAGES, make: createMoldHandlers },
+      // 报工/完工：在制结存 + 模具产出（几何公式）+ 订单完工累计 + 工时分摊
+      { defs: PRODUCTION_PAGES, make: createProductionHandlers },
+      // 物料需求申请：老系统唯一「审批真跑过」的模块（98.8% 已批复），承接 iState
+      { defs: MATERIAL_REQUIREMENT_PAGES, make: createMaterialRequirementHandlers },
+      // 委外外发/收回：isMaterialFlag 区分材料与产品行；收回校验累计量（老系统没有）
+      { defs: SUBCONTRACT_PAGES, make: createSubcontractHandlers },
+      // 第 5 步：前端已声明接口的真实现（ShippingApi / AccountAccessApi / ProcurementApi / DrawingSpecApi）
+      { defs: SHIPPING_NOTICE_PAGES, make: createShippingNoticeHandlers },
+      { defs: ACCOUNT_PAGES, make: createAccountHandlers },
+      { defs: PROCUREMENT_RFQ_PAGES, make: createProcurementRfqHandlers },
+      { defs: DRAWING_SPEC_PAGES, make: createDrawingSpecHandlers },
+      // 第 5 步第二批（LocationService / PersonnelChangeApi / CashHandoffService）
+      { defs: LOCATION_PAGES, make: createLocationHandlers },
+      { defs: PERSONNEL_PAGES, make: createPersonnelHandlers },
+      { defs: CASH_HANDOFF_PAGES, make: createCashHandoffHandlers },
+      // 材料盘点：账面量按部门汇总在制结存实时算；过账才可调库存
+      { defs: STOCKTAKE_PAGES, make: createStocktakeHandlers },
+      // 第 5 步补齐（2026-12-01）：80 个前端已声明方法
+      { defs: EQUIPMENT_PAGES, make: createEquipmentHandlers },
+      { defs: PROCUREMENT_FLOW_PAGES, make: createProcurementFlowHandlers },
+      { defs: ORDER_FLOW_PAGES, make: createOrderFlowHandlers },
+      { defs: FINANCE_PAGES, make: createFinanceHandlers },
+      { defs: PAYROLL_PAGES, make: createPayrollHandlers },
+      { defs: DOCUMENT_PAGES, make: createDocumentHandlers },
+      { defs: MISC_PAGES, make: createMiscHandlers },
+      // 第 2 步补齐（2026-12-01 第二批）
+      { defs: MASTER_PAGES, make: createMasterDataHandlers },
+      { defs: ORDER_EDIT_PAGES, make: createOrderEditHandlers },
+      { defs: PURCHASE_EDIT_PAGES, make: createPurchaseEditHandlers },
+      { defs: SETTLE_INVOICE_PAGES, make: createSettleInvoiceHandlers },
+      { defs: LEDGER_EXTRAS_PAGES, make: createLedgerExtrasHandlers },
+      // 前端已写死但后端空着的页面级聚合端点
+      { defs: PAGE_AGGREGATES_PAGES, make: createPageAggregateHandlers },
+      // 前置已写死路径的补齐：采购族 12 条 / 模具工装族 14 条
+      { defs: PURCHASE_FLOW_PAGES, make: createPurchaseFlowHandlers },
+      { defs: MOLD_TOOLING_PAGES, make: createMoldToolingHandlers },
+      // 订单/销售/生产三族 17 条
+      { defs: ORDER_PRODUCTION_PAGES, make: createOrderProductionHandlers },
+      // 路径别名薄包装 23 条（后端已有能力，前端调的是另一个路径）
+      { defs: ROUTE_ALIAS_PAGES, make: createRouteAliasHandlers },
+      // 人事/设计/销售辅助 31 条
+      { defs: HR_DESIGN_PAGES, make: createHrDesignHandlers },
+      // 报价/供应商/物料/基础资料 24 条
+      { defs: QUOTE_SUPPLIER_PAGES, make: createQuoteSupplierHandlers },
+      // 评审/车间/仓库/设备 38 条
+      { defs: REVIEW_SHOP_PAGES, make: createReviewShopHandlers },
+      // 第 4 步收尾：最后 13 条前端路径 + 订单详情 + 模具交接
+      { defs: FINAL_CLOSING_PAGES, make: createFinalClosingHandlers },
+      // 委外（单数路径）14 条 + 排产/计划/银行 7 条
+      { defs: SUBCONTRACT_VIEW_PAGES, make: createSubcontractViewHandlers },
+      { defs: PLANNING_PAGES, make: createPlanningHandlers },
     ];
     const pages = new Map<string, Array<{ method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'; kind: 'command' | 'query' }>>();
     for (const m of modules) {
