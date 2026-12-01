@@ -19,6 +19,21 @@
 //   node load_full.mjs --all             # 全部 182 张（含剪除已消失的表）
 //   node load_full.mjs --all --no-prune  # 全部导入但不剪除（排查时用）
 //   node load_full.mjs --verify          # 只核对已入库结果
+//
+// 🐞 踩坑记录（2026-12-01）
+//   【坑 3】源头删掉整张表时，库里会永久残留
+//     每张表导入前确实 `delete ... where kind in (full, schema)`，看起来覆盖干净；
+//     但这个 delete 只对"本批循环到的表"生效。如果源头把某张表整个删了，
+//     `_jsonl` 里不再有它 → 循环不会碰它 → 库里那批旧行永远留着。
+//     现在 `--all` 会先按 kind 第三段比对一次，把"库里存在、本批没有 JSONL"的表删掉，
+//     并打印 `[prune] ...` 便于审计；`--no-prune` 可关闭。
+//
+//   【坑 4】自测方法（别只看"完成 182 表"这一行）
+//     剪除逻辑的正确性靠埋假数据验：往 records_data 插 2 行 `legacy.full.zzz_gone`
+//     和 1 行 `legacy.schema.zzz_gone`，跑 `--all`，结束后这 3 行必须消失。
+//     另外每次重跑前后都要比对总数：
+//       重跑前 1,391,028 数据行 + 72 空表结构 = 1,391,100
+//       `--verify` 之后必须仍是这个数；数字变了就是有表没生成或被误清。
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import path from 'node:path';
