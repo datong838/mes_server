@@ -16,6 +16,15 @@
   3. 空串/全空格 → null（老库用空格填充，不转就会被当成有效值）
   4. 每行带 `_source` = "<表>#<文件>#<行号>"，任何一条都能追回原始 CSV
   5. key = 老表主键拼接（读 primary_keys.csv），无主键时用行号
+
+重跑语义（源头 CSV 更新后直接重跑，结果覆盖上一批）：
+  6. 单表：`load_full.py khddnr` 只重写 khddnr.jsonl（覆盖，不追加）
+  7. `--all`：重写全部 182 张；**源数据里已消失的表会被置成空文件**（而不是跳过），
+     否则旧 jsonl 残留、随后被 load_full.mjs 当成有效数据导回库
+  8. **执行顺序必须是** `load_full.py` → `gen_empty_schema.py` → `load_full.mjs`：
+     空表的 jsonl 里放的是 gen_empty_schema.py 产的**结构记录**（legacy.schema.*），
+     load_full.py 若对空表也写文件会把它覆盖成 0 字节（本脚本已改成"无数据行不替换"来防这个）
+  9. `--all-empty` 只补 72 张空表的结构记录，不清目录、不覆盖有数据的表
 """
 import csv, json, os, sys, re, glob, collections
 
@@ -67,20 +76,31 @@ def conv(v, t):
     return v  # 日期保留原样字符串：老库 "2023-01-31 0:00:00" 这种格式，转 Date 会引入时区歧义
 
 
-def main(tables):
+def main(tables, truncate_missing=False):
     cols, pks = load_columns(), load_pks()
     os.makedirs(OUT, exist_ok=True)
     report = []
     for t in tables:
         fs = files_for(t)
+        out_path = os.path.join(OUT, f'{t}.jsonl')
         if not fs:
             report.append((t, 0, 0, 0, 'no file'))
+            if truncate_missing:
+                # 源数据里这张表已经没有了 → **覆盖成空文件**（不是跳过、也不是删文件）。
+                # 跳过会让上一批的旧 jsonl 留下来，随后被 load_full.mjs 当成有效数据导回库；
+                # 置空则导入时先 delete 再插 0 行，库里也随之清空 —— 语义就是"源没了，库也没了"。
+                with open(out_path, 'w', encoding='utf-8'):
+                    pass
+                report[-1] = (t, 0, 0, 0, 'no file → 已置空')
             continue
         expect = len(cols.get(t, {}))
-        out_path = os.path.join(OUT, f'{t}.jsonl')
         n = 0
         widths = collections.Counter()
-        with open(out_path, 'w', encoding='utf-8') as out:
+        # 先写临时文件，**有数据行才替换**正式文件：
+        # 空表的 <t>.jsonl 里放的是 gen_empty_schema.py 产的结构记录（legacy.schema.<t>），
+        # 直接 'w' 打开会把它覆盖成 0 字节 → 结构记录全丢（实测踩过，72 张全归零）。
+        tmp_path = out_path + '.tmp'
+        with open(tmp_path, 'w', encoding='utf-8') as out:
             for p in fs:
                 with open(p, encoding='utf-8-sig', errors='replace', newline='') as f:
                     rd = csv.DictReader(f)
@@ -101,6 +121,11 @@ def main(tables):
                         out.write(json.dumps(rec, ensure_ascii=False) + '\n')
                         n += 1
                         widths[len(doc) - 1] += 1
+        if n > 0:
+            os.replace(tmp_path, out_path)          # 覆盖上一批（rename 原子替换）
+        else:
+            # 没有数据行：保留原有 JSONL（空表结构优先），临时文件改名留痕便于排查
+            os.replace(tmp_path, out_path + '.empty')
         top = widths.most_common(1)[0] if widths else (0, 0)
         report.append((t, n, expect, top[0], f'列数分布 {dict(widths)}'))
     print(f"{'表':28s}{'行数':>8s}{'期望列':>7s}{'实际列':>7s}  判定")
@@ -120,6 +145,7 @@ if __name__ == '__main__':
         tables = [t for t in cols if t != 'sysdiagrams']
         if args == ['--all-empty']:
             tables = [t for t in tables if len(files_for(t)) == 1]
+        # 只有 --all 是全量重建（清目录）；--all-empty 只补空表结构，单表只覆盖自己
+        main(tables, truncate_missing=(args == ['--all']))
     else:
-        tables = args
-    main(tables)
+        main(args)

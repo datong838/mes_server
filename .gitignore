@@ -27,3 +27,6 @@ db/pgdata/
 db/import/full-legacy/_jsonl/
 # 同类可重建产物：审计/统计脚本的输出
 db/import/full-legacy/_out/
+# Python 字节码缓存（导入脚本是 py，跑一次就会生成）
+__pycache__/
+*.pyc

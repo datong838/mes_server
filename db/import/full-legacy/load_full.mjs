@@ -5,12 +5,19 @@
 // 特点：
 //   1. 流式读（大表 produceWorkers 200MB+ 不进内存）
 //   2. 按记录自带的 kind 写入（数据表 legacy.full.<表> / 空表 legacy.schema.<表>）
-//   3. 幂等：只删自己的 kind（legacy.full.<表> / legacy.schema.<表>）
+//   3. 幂等：只删自己的 kind（legacy.full.<表> / legacy.schema.<表>），再全量插入
+//      —— 源数据行数变少也不会残留旧行
 //   4. 每 1000 条一批，参数化插入（无转义风险）
 //
+// 重跑语义（源头 CSV 更新后，配合 load_full.py --all 一起跑）：
+//   py --all 会先清空 _jsonl 再重建；本脚本 --all 会**剪除库里本批已不存在的旧表**
+//   （源头删掉整张表时，_jsonl 里不再有它，不清就会永久留在库里）。
+//   只按 kind 第三段比对，且只动 legacy.full.* / legacy.schema.*，不碰新系统实体。
+//
 // 用法：
-//   node load_full.mjs khddnr            # 单表
-//   node load_full.mjs --all             # 全部 182 张
+//   node load_full.mjs khddnr            # 单表（只覆盖该表）
+//   node load_full.mjs --all             # 全部 182 张（含剪除已消失的表）
+//   node load_full.mjs --all --no-prune  # 全部导入但不剪除（排查时用）
 //   node load_full.mjs --verify          # 只核对已入库结果
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
@@ -88,6 +95,29 @@ try {
     const tables = mode === '--all'
       ? fs.readdirSync(path.join(HERE, '_jsonl')).filter((f) => f.endsWith('.jsonl')).map((f) => f.slice(0, -6)).sort()
       : args;
+    if (mode === '--all') {
+      // 剪除 PG 里"本批已经没有对应 JSONL"的旧表。
+      // 每张表导入前已经 delete 自己的 kind，但如果源头删掉了整张表，
+      // _jsonl 里不再有它 → 循环不会碰它 → 旧数据永久留在库里（脏数据）。
+      // 这里按 kind 第三段（表名）比对，只动 legacy.full.* / legacy.schema.*。
+      const present = new Set(tables);
+      const existing = await c.query(
+        `select distinct split_part(kind,'.',3) t from records_data
+          where tenant_id=$1 and (kind like 'legacy.full.%' or kind like 'legacy.schema.%')`, [TENANT]);
+      const stale = existing.rows.map((r) => r.t).filter((t) => t && !present.has(t));
+      if (stale.length) {
+        if (args.includes('--no-prune')) {
+          console.log(`[prune] 跳过剪除 ${stale.length} 张（--no-prune）: ${stale.join(', ')}`);
+        } else {
+          const del = await c.query(
+            `delete from records_data
+              where tenant_id=$1 and split_part(kind,'.',3) = any($2::text[])
+                and (kind like 'legacy.full.%' or kind like 'legacy.schema.%')`,
+            [TENANT, stale]);
+          console.log(`[prune] 源数据已无这些表，删除库内残留 ${del.rowCount} 行: ${stale.join(', ')}`);
+        }
+      }
+    }
     let totalRows = 0;
     let totalTab = 0;
     const fail = [];
