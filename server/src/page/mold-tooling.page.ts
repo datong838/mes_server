@@ -117,43 +117,140 @@ export function createMoldToolingHandlers(pool: Pool): Map<string, HandlerFn> {
   };
 
   // ── 1) 模具保管交接（老 modelInOut 169 行 + 新交接单）─────────
+  /**
+   * 模具外发加工台账（mold-custody）
+   *
+   * 这页原来叫「模具保管交接」，按"谁交给谁"建模 —— 但老库 `modelInOut` 根本没有交接人字段，
+   * 只有 `khdm`（外协单位）和 `jsr`（接收人代码）。核实后改定为**外发加工台账**：
+   * 哪付模具、发给哪家外协、为什么发（改模/设变/烧焊）、花了多少、什么时候回来。
+   *
+   * 数据事实（2026-12-04 实测 169 行 / 138 付模具）：
+   *   · `khdm` 169/169 命中 pubkhxx，且**全是 khlb=02**（外协供应商），4 家。
+   *   · `fxyy`（发修原因）169/169 有值，其中「客户设变」类占大头：
+   *     客户设变 38 / 客户设变改模 16 / 客户设变截面变更 12 / 客户设变开口加大 6 …
+   *   · `amount` 137/169 有值，合计 56,880。
+   *   · `finishDate` 167/169 有值 —— 2 付还没回来。
+   *   · `inorout` 169 行全是 1，值域无字典，所以不再用它判"出/入"（原来把全部标成 OUT）。
+   *
+   * 分类规则（页面上写明）：原因含「客户」→ customer；含 不良/断裂/磨损/维修/返修 → quality；
+   * 其余 → other。这是按文本归的类，不是字典结论。
+   */
   routes.set('GET mold-custody', async (input) => {
     const { query } = asPageInput(input);
     const page = Math.max(1, num(query?.page, 1));
     const pageSize = Math.min(200, num(query?.pageSize, 20));
     const tenantId = currentTenantId();
-    const moldCode = str(query?.moldCode);
-    const store = storeOf();
-    const ours = await store.list<Record<string, unknown>>(KIND_MOLD_HANDOFF, { limit: 5000 });
-    const items: Array<Record<string, unknown>> = ours.map((r) => ({ id: r.key, ...r.doc }));
-    // 老出入库当"历史保管痕迹"（inorout=1 出，其它入）。
-    // 全量取（modelInOut 只有 169 行），否则 total 会等于本页条数——第 10 轮踩过这个坑。
-    const legacy = await pool.query<{ doc: Record<string, unknown> }>(
+    const moldCode = str(query?.moldCode)?.trim() ?? '';
+    const keyword = str(query?.keyword)?.trim() ?? '';
+    // all / customer=客户设变 / quality=质量返修 / open=未回厂
+    const view = ['customer', 'quality', 'open'].includes(String(query?.view ?? ''))
+      ? String(query?.view)
+      : 'all';
+
+    const raw = await pool.query<{ doc: Record<string, unknown> }>(
       `select doc from records_data where tenant_id=$1 and kind='legacy.full.modelInOut'
-        ${moldCode ? "and doc->>'mjbh'=$2" : ''}
-        order by doc->>'fsrq' desc limit 1000`,
-      moldCode ? [tenantId, moldCode] : [tenantId]);
-    for (const [i, row] of legacy.rows.entries()) {
-      items.push({
-        id: `legacy-${i}-${String(row.doc.djhm ?? '')}`,
-        moldCode: String(row.doc.mjbh ?? ''),
-        moldName: '',
-        fromUser: String(row.doc.khdm ?? ''),
-        toUser: '',
-        fromDept: '', toDept: '',
-        handoverAt: String(row.doc.fsrq ?? ''),
-        status: String(row.doc.inorout ?? '') === '1' ? 'OUT' : 'IN',
-        directionRaw: String(row.doc.inorout ?? ''),
-        reason: String(row.doc.fxyy ?? ''),
-        amount: round2(n(row.doc.amount)),
+        order by left(coalesce(doc->>'fsrq',''),10) desc`, [tenantId]);
+
+    const nameR = await pool.query<{ code: string; name: string }>(
+      `select coalesce(doc->>'khdm','') code, coalesce(nullif(doc->>'khjc',''), doc->>'khqc','') name
+         from records_data where tenant_id=$1 and kind='legacy.full.pubkhxx'`, [tenantId]);
+    const nameMap = new Map(nameR.rows.map((x) => [x.code, x.name]));
+
+    const openR = await storeOf().list<Record<string, unknown>>(KIND_MOLD_HANDOFF, { limit: 5000 })
+      .catch(() => [] as Array<{ key: string; doc: unknown }>);
+
+    const classify = (reason: string): 'customer' | 'quality' | 'other' => {
+      if (/客户/.test(reason)) return 'customer';
+      if (/(不良|断裂|磨损|维修|返修)/.test(reason)) return 'quality';
+      return 'other';
+    };
+
+    const all = raw.rows.map((r, i) => {
+      const d = r.doc;
+      const reason = String(d.fxyy ?? '').trim();
+      const sentAt = String(d.fsrq ?? '').slice(0, 10);
+      const finishedAt = String(d.finishDate ?? '').slice(0, 10);
+      const supplierCode = String(d.khdm ?? '');
+      return {
+        id: `legacy-${i}-${String(d.djhm ?? '')}-${String(d.mjbh ?? '')}`,
+        docNo: String(d.djhm ?? ''),
+        moldCode: String(d.mjbh ?? ''),
+        moldModel: String(d.mjdm ?? ''),
+        supplierCode,
+        supplierName: nameMap.get(supplierCode) ?? '',
+        reason: reason || '(未填原因)',
+        category: classify(reason),
+        sentAt,
+        finishedAt,
+        isOpen: finishedAt === '',
+        amount: round2(n(d.amount)),
+        receiver: String(d.jsr ?? ''),
+        maker: String(d.zdr ?? ''),
         source: 'legacy.full.modelInOut',
-      });
+      };
+    });
+
+    const kw = keyword.toLowerCase();
+    const matched = all.filter((x) => {
+      if (moldCode && x.moldCode !== moldCode) return false;
+      if (kw) {
+        const hay = `${x.moldCode} ${x.moldModel} ${x.supplierCode} ${x.supplierName} ${x.reason} ${x.docNo}`.toLowerCase();
+        if (!hay.includes(kw)) return false;
+      }
+      if (view === 'customer') return x.category === 'customer';
+      if (view === 'quality') return x.category === 'quality';
+      if (view === 'open') return x.isOpen;
+      return true;
+    });
+
+    const sum = {
+      total: all.length,
+      molds: new Set(all.map((x) => x.moldCode)).size,
+      parties: new Set(all.map((x) => x.supplierCode)).size,
+      amountTotal: round2(all.reduce((s2, x) => s2 + x.amount, 0)),
+      customerCount: all.filter((x) => x.category === 'customer').length,
+      customerAmount: round2(all.filter((x) => x.category === 'customer').reduce((s2, x) => s2 + x.amount, 0)),
+      qualityCount: all.filter((x) => x.category === 'quality').length,
+      qualityAmount: round2(all.filter((x) => x.category === 'quality').reduce((s2, x) => s2 + x.amount, 0)),
+      openCount: all.filter((x) => x.isOpen).length,
+      dateRange: all.length
+        ? `${all[all.length - 1].sentAt} ~ ${all[0].sentAt}`
+        : '',
+    };
+
+    // 原因分布（前 20）
+    const byReason = new Map<string, { reason: string; count: number; amount: number; category: string }>();
+    for (const x of all) {
+      const cur = byReason.get(x.reason) ?? { reason: x.reason, count: 0, amount: 0, category: x.category };
+      cur.count += 1;
+      cur.amount = round2(cur.amount + x.amount);
+      byReason.set(x.reason, cur);
     }
-    const filtered = moldCode ? items.filter((x) => x.moldCode === moldCode) : items;
+    const reasonStats = [...byReason.values()].sort((a, b) => b.count - a.count).slice(0, 20);
+
+    // 供应商分布
+    const bySupplier = new Map<string, { code: string; name: string; count: number; amount: number }>();
+    for (const x of all) {
+      const cur = bySupplier.get(x.supplierCode) ?? {
+        code: x.supplierCode, name: x.supplierName, count: 0, amount: 0,
+      };
+      cur.count += 1;
+      cur.amount = round2(cur.amount + x.amount);
+      bySupplier.set(x.supplierCode, cur);
+    }
+
     const start = (page - 1) * pageSize;
     return {
-      items: filtered.slice(start, start + pageSize), total: filtered.length, page, pageSize,
-      note: '老库 modelInOut 只有出/入方向（inorout 值域无字典），没有"交接人"字段；新交接单写 kind moldHandoff',
+      items: matched.slice(start, start + pageSize),
+      total: matched.length, page, pageSize,
+      summary: sum,
+      reasonStats,
+      supplierStats: [...bySupplier.values()].sort((a, b) => b.count - a.count),
+      newHandoffs: openR.length,
+      filters: { view, moldCode: moldCode || null, keyword: keyword || null },
+      note: '老库 modelInOut 没有"交接人"字段，只有 khdm（外协单位，169/169 命中 pubkhxx 且全是 khlb=02）'
+        + '和 jsr（接收人代码）。inorout 169 行全是 1、值域无字典，不用于判出入。'
+        + '原因分类按文本归：含「客户」→ 客户设变；含 不良/断裂/磨损/维修/返修 → 质量返修；其余 → 其他变更。',
     };
   });
 
