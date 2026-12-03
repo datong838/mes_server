@@ -816,9 +816,18 @@ export function createReviewShopHandlers(pool: Pool): Map<string, HandlerFn> {
     const pageSize = Math.min(200, num(query?.pageSize, 20));
     const tenantId = currentTenantId();
     // 需求：已批但未买的物料需求；库存：wlGyStore 结存（按型材号，与需求物料码不同体系 → 用 clrkdnr 入库-出库近似）
-    const demand = await pool.query<{ cldm: string; qty: string }>(
+    // 同一物料码可能多行需求，聚合数量，但规格/牌号/最早需求日期/关联订单要一起带出来，
+    // 否则页面只有「050831 缺 120」这种编号，看不出缺的是什么东西
+    const demand = await pool.query<{
+      cldm: string; qty: string; spec: string; grade: string; need_date: string; bind_order: string; lines: string;
+    }>(
       `select coalesce(doc->>'cldm','') cldm,
-              coalesce(sum(nullif(doc->>'auditQuantity','')::numeric),0)::text qty
+              coalesce(sum(nullif(doc->>'auditQuantity','')::numeric),0)::text qty,
+              max(coalesce(doc->>'wlgg','')) spec,
+              max(coalesce(doc->>'ph','')) grade,
+              min(nullif(left(coalesce(doc->>'needDate',''),10),'')) need_date,
+              max(coalesce(doc->>'bindWfddbh','')) bind_order,
+              count(*)::text lines
          from records_data where tenant_id=$1 and kind='legacy.full.materialNeedDetails'
           and coalesce(doc->>'iState','')='05' and coalesce(doc->>'hasBuyFlag','') <> '1'
         group by 1`, [tenantId]);
@@ -830,6 +839,10 @@ export function createReviewShopHandlers(pool: Pool): Map<string, HandlerFn> {
          from records_data where tenant_id=$1 and kind='legacy.full.clckdnr' group by 1`, [tenantId]);
     const inMap = new Map(stockIn.rows.map((x) => [x.cldm, Number(x.qty)]));
     const outMap = new Map(stockOut.rows.map((x) => [x.cldm, Number(x.qty)]));
+    const nameRows = await pool.query<{ wlxh: string; wlmc: string }>(
+      `select coalesce(doc->>'wlxh','') wlxh, coalesce(doc->>'wlmc','') wlmc
+         from records_data where tenant_id=$1 and kind='legacy.full.wlmz'`, [tenantId]);
+    const nameMap = new Map(nameRows.rows.map((x) => [x.wlxh, x.wlmc]));
     const store = storeOf();
     const acks = await store.list<Record<string, unknown>>(KIND_SHORTAGE_ACK, { limit: 5000 });
     const ackSet = new Set(acks.map((a) => a.key));
@@ -839,27 +852,48 @@ export function createReviewShopHandlers(pool: Pool): Map<string, HandlerFn> {
       const shortage = round2(Math.max(0, required - available));
       return {
         id: x.cldm,
-        workOrderNo: '',
+        workOrderNo: x.bind_order ?? '',
         lineCode: '',
         materialCode: x.cldm,
-        materialName: '',
+        // 老库缺料需求的 cldm 与 wlmz.wlxh 前缀不一致（wlmz 有 ':' 前缀），先按原值显示，
+        // 能对上就补名称，对不上不编
+        materialName: nameMap.get(x.cldm) ?? nameMap.get(':' + x.cldm) ?? '',
+        spec: x.spec ?? '',
+        grade: x.grade ?? '',
+        requiredAt: x.need_date ?? '',
+        demandLineCount: Number(x.lines ?? 0),
         requiredQty: required,
         availableQty: available,
         shortageQty: shortage,
         status: ackSet.has(x.cldm) ? 'acked' : shortage > 0 ? 'open' : 'closed',
       };
     }).filter((x) => x.shortageQty > 0 || ackSet.has(x.id));
+
+    // 「已批未买」标记没跟上：同一物料能堆出 87 行跨年需求（010010001 最早 2024-12），
+    // 直接汇总会得到 240 万这种不可执行的天量。默认只看窗口期内的需求（今天 -30 天起，
+    // 含未来），要看全量给 includeHistory=1。
+    const includeHistory = str(query?.includeHistory) === '1';
+    const windowDays = Math.max(1, num(query?.window, 30));
+    const cutoff = new Date(Date.now() - windowDays * 86400000).toISOString().slice(0, 10);
+    const inWindow = (x: { requiredAt: string }) =>
+      includeHistory || x.requiredAt === '' || x.requiredAt >= cutoff;
+    const windowed = items.filter(inWindow);
+
     const start = (page - 1) * pageSize;
-    const openCount = items.filter((x) => x.status === 'open').length;
+    const openCount = windowed.filter((x) => x.status === 'open').length;
     return {
-      items: items.slice(start, start + pageSize), total: items.length, page, pageSize,
+      items: windowed.slice(start, start + pageSize), total: windowed.length, page, pageSize,
       summary: {
-        total: items.length, openCount,
-        ackedCount: items.filter((x) => x.status === 'acked').length,
-        closedCount: items.filter((x) => x.status === 'closed').length,
-        totalShortageQty: round2(items.reduce((s, x) => s + x.shortageQty, 0)),
+        total: windowed.length, openCount,
+        ackedCount: windowed.filter((x) => x.status === 'acked').length,
+        closedCount: windowed.filter((x) => x.status === 'closed').length,
+        totalShortageQty: round2(windowed.reduce((s, x) => s + x.shortageQty, 0)),
+        allTimeTotal: items.length,
+        cutoff,
       },
-      note: '可用量 = 入库(clrkdnr) - 出库(clckdnr)，与需求物料码同体系；结存表 wlxh 是型材号不参与',
+      note: includeHistory
+        ? '含历史需求（含已批未买的陈旧行）；可用量 = 入库(clrkdnr) - 出库(clckdnr)'
+        : `只看需求日期 ≥ ${cutoff} 的物料（含无日期）；同一物料的历史累加需求可用 includeHistory=1 查看；可用量 = 入库(clrkdnr) - 出库(clckdnr)`,
     };
   });
 
