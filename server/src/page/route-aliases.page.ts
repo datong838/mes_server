@@ -41,6 +41,7 @@ export interface AliasRouteDef {
 export const ROUTE_ALIAS_PAGES: AliasRouteDef[] = [
   { path: 'orders', method: 'GET', kind: 'query' },
   { path: 'purchase/orders', method: 'GET', kind: 'query' },
+  { path: 'purchase/orders/{}/lines', method: 'GET', kind: 'query' },
   { path: 'materials', method: 'GET', kind: 'query' },
   { path: 'finance', method: 'GET', kind: 'query' },
   { path: 'opening-balance', method: 'GET', kind: 'query' },
@@ -79,6 +80,11 @@ function need(v: string | undefined, name: string): string {
   const s = str(v);
   if (!s) throw pageFail('MISSING_FIELD', `缺少参数 ${name}`, 400);
   return s;
+}
+
+/** 路径参数：/purchase/orders/{cgdh}/lines 里 {} 段落在 params['0'] */
+function paramsOf(input: unknown): Record<string, string> {
+  return (input as { params?: Record<string, string> })?.params ?? {};
 }
 
 const round2 = (x: number): number => Math.round(x * 100) / 100;
@@ -124,27 +130,143 @@ export function createRouteAliasHandlers(pool: Pool): Map<string, HandlerFn> {
     return { items, total: r.total, page, pageSize };
   });
 
-  // ── 采购单列表 ────────────────────────────────────────────
-  routes.set('GET purchase/orders', async (input) => {
+  // ── 采购单列表（评审口径）─────────────────────────────────
+  // 三个口径事实（2026-12-04 实测，页面据此说话）：
+  //   ① cljhcgdml.cgzje 3,391/4,069 张是 0（83%）；有值的 678 张合计 1,399.99 万，可信。
+  //   ② 明细行「数量×单价」不能跨行加总：cgxj 单位不统一（p50=1、p99=20,740、max=1,150,000），
+  //      直接 sum 会得出 44.28 亿，比单头合计大 3,164 倍，是假数。
+  //   ③ 所以本接口只给「单头金额合计」，行金额仅在明细里按行显示，不做全局汇总。
+  const purchaseOrders = async (input: unknown) => {
     const { query } = asPageInput(input);
     const page = Math.max(1, num(query?.page, 1));
     const pageSize = Math.min(200, num(query?.pageSize, 20));
-    const r = await readLegacyPage<Record<string, unknown>>(pool, {
-      table: 'cljhcgdml',
-      keyword: { fields: ['cgdh', 'zdr'], value: str(query?.keyword) },
-      orderBy: { field: 'cgdh', dir: 'desc' },
-      page, pageSize,
-    });
+    const keyword = str(query?.keyword)?.trim() ?? '';
+    // 评审筛选：zero-head=单头金额缺失 / zero-price=有行无单价 / not-received=有行未收货
+    const view = ['zero-head', 'zero-price', 'not-received'].includes(String(query?.view ?? ''))
+      ? String(query?.view)
+      : 'all';
+    const tenantId = currentTenantId();
+    const kw = keyword ? `%${keyword}%` : null;
+
+    const base = `
+      with head as (
+        select btrim(coalesce(doc->>'cgdh','')) no,
+               coalesce(doc->>'zdrq','') ordered_on,
+               coalesce(doc->>'zdr','') created_by,
+               coalesce(doc->>'cgzt','') status_raw,
+               coalesce(nullif(doc->>'cgzje','')::numeric,0) head_amount
+          from records_data where tenant_id=$1 and kind='legacy.full.cljhcgdml'
+      ), agg as (
+        select btrim(coalesce(doc->>'cgdh','')) no,
+               count(*)::int line_cnt,
+               count(*) filter (where coalesce(nullif(doc->>'cgxj','')::numeric,0)=0)::int zero_price,
+               count(*) filter (where coalesce(nullif(doc->>'shsl','')::numeric,0)=0)::int not_received,
+               max(left(coalesce(doc->>'cgqx',''),10)) last_due
+          from records_data where tenant_id=$1 and kind='legacy.full.cljhcgdnr'
+         group by 1
+      ), j as (
+        select h.*, coalesce(a.line_cnt,0) line_cnt, coalesce(a.zero_price,0) zero_price,
+               coalesce(a.not_received,0) not_received, coalesce(a.last_due,'') last_due
+          from head h left join agg a on a.no = h.no
+      )`;
+
+    const where = `where ($2::text is null or j.no ilike $2::text or j.created_by ilike $2::text)
+        and ( $3::text = 'all'
+           or ($3::text = 'zero-head'    and j.head_amount = 0)
+           or ($3::text = 'zero-price'   and j.zero_price > 0)
+           or ($3::text = 'not-received' and j.not_received > 0) )`;
+
+    const rows = await pool.query<Record<string, string>>(
+      `${base} select * from j ${where} order by j.no desc limit $4 offset $5`,
+      [tenantId, kw, view, pageSize, (page - 1) * pageSize]);
+    const totalR = await pool.query<{ c: string }>(
+      `${base} select count(*)::text c from j ${where}`, [tenantId, kw, view]);
+    const sumR = await pool.query<{ orders: string; zero_head: string; head_total: string; head_filled: string;
+      zero_price: string; not_received: string; line_cnt: string }>(
+      `select count(*)::text orders,
+              count(*) filter (where coalesce(nullif(doc->>'cgzje','')::numeric,0)=0)::text zero_head,
+              count(*) filter (where coalesce(nullif(doc->>'cgzje','')::numeric,0)>0)::text head_filled,
+              coalesce(sum(nullif(doc->>'cgzje','')::numeric),0)::text head_total
+         from records_data where tenant_id=$1 and kind='legacy.full.cljhcgdml'`, [tenantId]);
+    const lineSumR = await pool.query<{ zero_price: string; not_received: string; lines: string }>(
+      `select count(*)::text lines,
+              count(*) filter (where coalesce(nullif(doc->>'cgxj','')::numeric,0)=0)::text zero_price,
+              count(*) filter (where coalesce(nullif(doc->>'shsl','')::numeric,0)=0)::text not_received
+         from records_data where tenant_id=$1 and kind='legacy.full.cljhcgdnr'`, [tenantId]);
+    const sm = sumR.rows[0];
+    const lm = lineSumR.rows[0];
+
     return {
-      items: r.items.map((o) => ({
-        id: String(o.cgdh ?? ''),
-        orderNo: String(o.cgdh ?? ''),
-        statusRaw: String(o.cgzt ?? ''),
-        orderedOn: String(o.zdrq ?? ''),
-        amount: round2(n(o.cgzje)),
-        createdBy: String(o.zdr ?? ''),
+      items: rows.rows.map((o) => ({
+        id: o.no,
+        orderNo: o.no,
+        statusRaw: o.status_raw,
+        orderedOn: (o.ordered_on ?? '').slice(0, 10),
+        headAmount: round2(Number(o.head_amount ?? 0)),
+        lineCount: Number(o.line_cnt ?? 0),
+        zeroPriceLines: Number(o.zero_price ?? 0),
+        notReceivedLines: Number(o.not_received ?? 0),
+        lastDueDate: o.last_due ?? '',
+        createdBy: o.created_by,
       })),
-      total: r.total, page, pageSize,
+      total: Number(totalR.rows[0]?.c ?? 0), page, pageSize,
+      summary: {
+        orders: Number(sm?.orders ?? 0),
+        zeroHeadOrders: Number(sm?.zero_head ?? 0),
+        headFilledOrders: Number(sm?.head_filled ?? 0),
+        headAmountTotal: round2(Number(sm?.head_total ?? 0)),
+        lineCount: Number(lm?.lines ?? 0),
+        zeroPriceLines: Number(lm?.zero_price ?? 0),
+        notReceivedLines: Number(lm?.not_received ?? 0),
+      },
+      filters: { view, keyword: keyword || null },
+      note: '单头 cgzje 83% 为 0；金额只认单头（有值的 678 张合计 1,399.99 万）。'
+        + '明细行 cgxj 单位不统一（中位 1、最大 115 万），行金额不能跨行加总，故不给行金额合计。',
+    };
+  };
+  routes.set('GET purchase/orders', purchaseOrders);
+
+  routes.set('GET purchase/orders/{}/lines', async (input) => {
+    const cgdh = (paramsOf(input)['0'] ?? '').trim();
+    if (!cgdh) throw pageFail('MISSING_ORDER_NO', '采购单号必填', 400);
+    const tenantId = currentTenantId();
+    const head = await pool.query<{ doc: Record<string, unknown> }>(
+      `select doc from records_data where tenant_id=$1 and kind='legacy.full.cljhcgdml'
+          and btrim(doc->>'cgdh')=$2 limit 1`, [tenantId, cgdh]);
+    if (!head.rowCount) throw pageFail('NOT_FOUND', `采购单 ${cgdh} 不存在`, 404);
+    const lines = await pool.query<{ doc: Record<string, unknown> }>(
+      `select doc from records_data where tenant_id=$1 and kind='legacy.full.cljhcgdnr'
+          and btrim(doc->>'cgdh')=$2 order by coalesce(doc->>'cx','0')::int`, [tenantId, cgdh]);
+    const items = lines.rows.map((r) => {
+      const d = r.doc;
+      const qty = n(d.cgsl);
+      const price = n(d.cgxj);
+      const received = n(d.shsl);
+      return {
+        lineNo: String(d.cx ?? ''),
+        materialCode: String(d.cldm ?? ''),
+        spec: String(d.wlgg ?? ''),
+        quantity: round2(qty),
+        unitPrice: round2(price),
+        amount: round2(qty * price),
+        demandDate: String(d.cgqx ?? '').slice(0, 10),
+        receivedQty: round2(received),
+        receiveRate: qty > 0 ? round2((received / qty) * 100) : 0,
+        statusRaw: String(d.cgzt ?? ''),
+        remark: String(d.bz ?? ''),
+      };
+    });
+    const h = head.rows[0].doc;
+    return {
+      orderNo: cgdh,
+      orderedOn: String(h.zdrq ?? '').slice(0, 10),
+      createdBy: String(h.zdr ?? ''),
+      statusRaw: String(h.cgzt ?? ''),
+      headAmount: round2(n(h.cgzje)),
+      lineAmount: round2(items.reduce((s, x) => s + x.amount, 0)),
+      items,
+      total: items.length,
+      note: 'headAmount 是老库单头 cgzje（常为 0），lineAmount 是行「数量×单价」汇总。',
     };
   });
 
