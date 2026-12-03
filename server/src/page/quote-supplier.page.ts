@@ -727,42 +727,151 @@ export function createQuoteSupplierHandlers(pool: Pool): Map<string, HandlerFn> 
   });
 
   // ── 客户信用（pubkhxx.xyed）────────────────────────────
+  /**
+   * 客户结算与授信（customer-credit）
+   *
+   * 位置：接单 / 发货前的信用把关。销售要知道这家客户是现款还是月结、账期几天、
+   * 超期多久停货、能欠多少。
+   *
+   * 2026-12-04 修正一处范围错误 + 补齐三个真字段：
+   *   ① **pubkhxx 不是客户表，是客户/供应商合表**：572 行里 khlb=01 纯客户 40、
+   *      khlb=02 纯供应商 521、khlb=03 兼有 11。按 khlb in ('01','03') 过滤后
+   *      真实客户只有 51 家。原实现把 572 行全当客户返回，等于把 521 家供应商
+   *      也列进"客户信用"。
+   *   ② 原来的 paymentTerm 读 jsfs（对的），但没给 jstcts（账期天数）——
+   *      而账期才是"这家客户能欠多久"的直接答案（51 家里 3 家 60 天、48 家 0 天）。
+   *   ③ 没给 maxstopday（超期停货天数）：51 家全是 60，是唯一的信用管控阈值。
+   *   ④ 原 note 里 `572-withCredit` 是模板没插值，会原样显示 "572-withCredit"。
+   *
+   * 口径提醒：老库**没有应收账本**（只有应付款 temp_yfkqc / yfkqcye，那是我们欠供应商），
+   * 所以这页看不了"客户欠我们多少钱"；只能看结算条件与授信额度。
+   */
   routes.set('GET customer-credit', async (input) => {
     const { query } = asPageInput(input);
     const page = Math.max(1, num(query?.page, 1));
     const pageSize = Math.min(200, num(query?.pageSize, 20));
-    const r = await readLegacyPage<Record<string, unknown>>(pool, {
-      table: 'pubkhxx',
-      keyword: { fields: ['khdm', 'khqc', 'khjc'], value: str(query?.keyword) },
-      orderBy: { field: 'khdm' },
-      page, pageSize,
-    });
+    const keyword = str(query?.keyword)?.trim() ?? '';
+    // all=全部客户 / cash=现款（账期 0 天）/ term=有账期 / mixed=客户兼供应商
+    const view = ['cash', 'term', 'mixed'].includes(String(query?.view ?? ''))
+      ? String(query?.view)
+      : 'all';
+    const tenantId = currentTenantId();
+    const kw = keyword ? `%${keyword}%` : null;
+
     const store = storeOf();
     const reviews = await store.list<Record<string, unknown>>(KIND_CREDIT_REVIEW, { limit: 5000 });
-    const revMap = new Map(reviews.map((x) => [x.key, x.doc]));
-    const items = r.items.map((c) => {
-      const code = String(c.khdm ?? '');
-      const limit = n(c.xyed);
-      const rev = revMap.get(code) as { decision?: string; newLimit?: number } | undefined;
-      return {
-        id: code,
-        customerCode: code,
-        customerName: String(c.khqc ?? c.khjc ?? ''),
-        creditLimit: round2(limit),
-        adjustedLimit: rev?.newLimit !== undefined ? round2(rev.newLimit) : null,
-        effectiveLimit: round2(rev?.newLimit !== undefined ? rev.newLimit : limit),
-        category: String(c.khlb ?? ''),
-        paymentTerm: String(c.jsfs ?? ''),
-        reviewStatus: rev ? String(rev.decision ?? 'pending') : 'not_reviewed',
-      };
-    });
-    const creditCount = await pool.query<{ c: string }>(
-      `select count(*)::text c from records_data where tenant_id=$1 and kind='legacy.full.pubkhxx'
-          and coalesce(nullif(doc->>'xyed','')::numeric,0) > 0`, [currentTenantId()]);
+    const revMap = new Map(reviews.map((x) => [x.key, x.doc as { decision?: string; newLimit?: number; reviewedAt?: string }]));
+
+    const base = `
+      with c as (
+        select btrim(coalesce(doc->>'khdm','')) code,
+               coalesce(doc->>'khjc','') short_name,
+               coalesce(doc->>'khqc','') full_name,
+               coalesce(doc->>'khlb','') category,
+               coalesce(doc->>'dqdm','') region_code,
+               coalesce(doc->>'currencyType','') currency,
+               coalesce(nullif(doc->>'taxRate','')::numeric,0) tax_rate,
+               coalesce(doc->>'jsfs','') payment_code,
+               coalesce(nullif(doc->>'jstcts','')::int,0) settle_days,
+               coalesce(nullif(doc->>'maxstopday','')::int,0) max_stop_days,
+               coalesce(nullif(doc->>'xyed','')::numeric,0) credit_limit,
+               coalesce(doc->>'yyzzhm','') tax_no,
+               coalesce(doc->>'xsy','') salesman,
+               coalesce(doc->>'lastUpdate','') updated_at
+          from records_data
+         where tenant_id=$1 and kind='legacy.full.pubkhxx'
+           and coalesce(doc->>'khlb','') in ('01','03')
+      )`;
+
+    const where = `where ($2::text is null or c.code ilike $2::text
+                      or c.short_name ilike $2::text or c.full_name ilike $2::text)
+        and ( $3::text = 'all'
+           or ($3::text = 'cash'  and c.settle_days = 0)
+           or ($3::text = 'term'  and c.settle_days > 0)
+           or ($3::text = 'mixed' and c.category = '03') )`;
+
+    const rows = await pool.query<Record<string, string>>(
+      `${base} select * from c ${where} order by c.settle_days desc, c.code limit $4 offset $5`,
+      [tenantId, kw, view, pageSize, (page - 1) * pageSize]);
+    const totalR = await pool.query<{ n: string }>(
+      `${base} select count(*)::text n from c ${where}`, [tenantId, kw, view]);
+
+    const sumR = await pool.query<{
+      cust: string; cash: string; term: string; mixed: string;
+      with_credit: string; with_taxno: string; stop_values: string;
+    }>(
+      `select count(*)::text cust,
+              count(*) filter (where coalesce(nullif(doc->>'jstcts','')::int,0)=0)::text cash,
+              count(*) filter (where coalesce(nullif(doc->>'jstcts','')::int,0)>0)::text term,
+              count(*) filter (where doc->>'khlb'='03')::text mixed,
+              count(*) filter (where coalesce(nullif(doc->>'xyed','')::numeric,0)>0)::text with_credit,
+              count(*) filter (where coalesce(doc->>'yyzzhm','')<>'')::text with_taxno,
+              coalesce(string_agg(distinct coalesce(doc->>'maxstopday',''), '/' order by coalesce(doc->>'maxstopday','')), '') stop_values
+         from records_data where tenant_id=$1 and kind='legacy.full.pubkhxx'
+          and coalesce(doc->>'khlb','') in ('01','03')`, [tenantId]);
+    const partnerR = await pool.query<{ total: string; cust: string; sup: string; both: string }>(
+      `select count(*)::text total,
+              count(*) filter (where doc->>'khlb'='01')::text cust,
+              count(*) filter (where doc->>'khlb'='02')::text sup,
+              count(*) filter (where doc->>'khlb'='03')::text both
+         from records_data where tenant_id=$1 and kind='legacy.full.pubkhxx'`, [tenantId]);
+    const sm = sumR.rows[0];
+    const pm = partnerR.rows[0];
+
+    const CATEGORY_LABEL: Record<string, string> = { '01': '客户', '02': '供应商', '03': '客户兼供应商' };
+    // jsfs 码值老库无字典。实测 01 的 45 家客户账期全部为 0 天，03 的 6 家里 3 家有 60 天账期，
+    // 且应付流水里 03 客户出现率远高于 01 —— 据此只能标"现款/账期"，不硬给业务名。
+    const PAYMENT_LABEL: Record<string, string> = { '01': '现款（账期 0 天）', '02': '码值 02（未识别）', '03': '账期结算' };
+
     return {
-      items, total: r.total, page, pageSize,
-      withCredit: Number(creditCount.rows[0]?.c ?? 0),
-      note: 'xyed=0 的客户共 572-withCredit 家（老库未设额度）',
+      items: rows.rows.map((c) => {
+        const rev = revMap.get(c.code);
+        const reviewed = rev?.newLimit !== undefined ? round2(rev.newLimit) : null;
+        return {
+          id: c.code,
+          customerCode: c.code,
+          customerName: c.short_name || c.full_name || c.code,
+          customerFullName: c.full_name,
+          category: c.category,
+          categoryLabel: CATEGORY_LABEL[c.category] ?? c.category,
+          regionCode: c.region_code,
+          currency: c.currency,
+          taxRate: round2(Number(c.tax_rate ?? 0)),
+          paymentCode: c.payment_code,
+          paymentLabel: PAYMENT_LABEL[c.payment_code] ?? `码值 ${c.payment_code}`,
+          settleDays: Number(c.settle_days ?? 0),
+          maxStopDays: Number(c.max_stop_days ?? 0),
+          creditLimit: round2(Number(c.credit_limit ?? 0)),
+          reviewedLimit: reviewed,
+          effectiveLimit: round2(reviewed ?? Number(c.credit_limit ?? 0)),
+          reviewStatus: rev ? (rev.decision ?? 'pending') : 'not_reviewed',
+          reviewedAt: rev?.reviewedAt ? String(rev.reviewedAt).slice(0, 10) : '',
+          hasTaxNo: Boolean(c.tax_no),
+          salesman: c.salesman,
+          updatedAt: (c.updated_at ?? '').slice(0, 10),
+        };
+      }),
+      total: Number(totalR.rows[0]?.n ?? 0), page, pageSize,
+      summary: {
+        customers: Number(sm?.cust ?? 0),
+        cashCustomers: Number(sm?.cash ?? 0),
+        termCustomers: Number(sm?.term ?? 0),
+        mixedCustomers: Number(sm?.mixed ?? 0),
+        withCredit: Number(sm?.with_credit ?? 0),
+        withTaxNo: Number(sm?.with_taxno ?? 0),
+        maxStopDayValues: sm?.stop_values ?? '',
+        partners: {
+          total: Number(pm?.total ?? 0),
+          pureCustomers: Number(pm?.cust ?? 0),
+          pureSuppliers: Number(pm?.sup ?? 0),
+          both: Number(pm?.both ?? 0),
+        },
+      },
+      filters: { view, keyword: keyword || null },
+      note: 'pubkhxx 是客户/供应商合表：572 行里纯供应商 521 行，真实客户只有 '
+        + `${Number((pm?.cust ?? '0')) + Number((pm?.both ?? '0'))} 家（khlb=01 纯客户 + khlb=03 兼有）。`
+        + '信用额度 xyed 全部为 0，等于老库没有授信管理；jsfs 码值老库无字典，按账期天数佐证标注，不硬给业务名。'
+        + '应收账本不存在（只有应付 temp_yfkqc/yfkqce），本页不给"客户欠款"。',
     };
   });
 
