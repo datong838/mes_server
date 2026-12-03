@@ -84,6 +84,9 @@ import { REVIEW_SHOP_PAGES, createReviewShopHandlers } from './page/review-shop.
 import { FINAL_CLOSING_PAGES, createFinalClosingHandlers } from './page/final-closing.page.js';
 import { SUBCONTRACT_VIEW_PAGES, createSubcontractViewHandlers } from './page/subcontract-view.page.js';
 import { PLANNING_PAGES, createPlanningHandlers } from './page/planning.page.js';
+import { ENGINEERING_PAGES, createEngineeringHandlers } from './page/engineering.page.js';
+import { ORDER_PLAN_PAGES, createOrderPlanHandlers } from './page/order-plan.page.js';
+import { CALENDAR_PAGES, createCalendarHandlers } from './page/calendar.page.js';
 import type { HandlerFn, HandlerResolver } from './http/server.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url)); // .../src（本文件在 src/ 根）
@@ -359,6 +362,11 @@ async function main(): Promise<void> {
       // 委外（单数路径）14 条 + 排产/计划/银行 7 条
       { defs: SUBCONTRACT_VIEW_PAGES, make: createSubcontractViewHandlers },
       { defs: PLANNING_PAGES, make: createPlanningHandlers },
+      // T4（2026-12-02）：工程任务路线（khddnr × produceRoadMap）
+      { defs: ENGINEERING_PAGES, make: createEngineeringHandlers },
+      // T4 收尾（2026-12-02）：订单交付结果 + 批次排产行 + 生产日历（自建台账）
+      { defs: ORDER_PLAN_PAGES, make: createOrderPlanHandlers },
+      { defs: CALENDAR_PAGES, make: createCalendarHandlers },
     ];
     const pages = new Map<string, Array<{ method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'; kind: 'command' | 'query' }>>();
     for (const m of modules) {

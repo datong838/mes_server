@@ -138,6 +138,9 @@ function idempotencyKeyOf(body: unknown, req: IncomingMessage): string {
 export function businessStatus(code?: string): number {
   if (!code) return 500;
   if (/METHOD_NOT_ALLOWED/.test(code)) return 405;
+  // M4-映射 §8.5：无租户上下文 = 没凭证，语义是 401 而不是 500。
+  // 触发场景很常见：连了库但忘设 AUTH_MODE=on，43 条 repo 型 handler 全 500，误判成实现崩了。
+  if (/NO_REQUEST_CONTEXT|NO_TENANT/.test(code)) return 401;
   if (/UNAUTHENTICATED|UNAUTHORIZED/.test(code)) return 401;
   if (/FORBIDDEN/.test(code)) return 403;
   if (/NOT_FOUND/.test(code)) return 404;

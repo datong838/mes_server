@@ -63,6 +63,9 @@ export const FINANCE_PAGES: FinRouteDef[] = [
   { path: 'page/aluminiumPrice', method: 'GET', kind: 'query' },
   { path: 'page/hedgeClosing', method: 'GET', kind: 'query' },
   { path: 'page/hedgeClosing/submit', method: 'POST', kind: 'command' },
+  // T4（2026-12-02）：财务审批流（reviewFinanceWalkthrough 页）——hkhl 流水的独立审批台账
+  { path: 'page/financeWalkthrough', method: 'GET', kind: 'query' },
+  { path: 'page/financeWalkthrough/{}/decision', method: 'POST', kind: 'command' },
 ];
 
 export const KIND_FIN_TASK_STATUS = 'financeTaskStatus';
@@ -73,6 +76,7 @@ export const KIND_INVOICE = 'invoice';
 export const KIND_INVOICE_VOID = 'invoiceVoid';
 export const KIND_INVOICE_PERIOD_AUDIT = 'invoicePeriodAudit';
 export const KIND_HEDGE_CLOSING = 'hedgeClosing';
+export const KIND_FIN_WALKTHROUGH = 'financeWalkthroughDecision';
 
 function paramsOf(input: unknown): Record<string, string> {
   return (input as { params?: Record<string, string> })?.params ?? {};
@@ -683,6 +687,98 @@ export function createFinanceHandlers(pool: Pool): Map<string, HandlerFn> {
     };
     await store.insert(KIND_HEDGE_CLOSING, closingNo, doc);
     return { ...doc, id: closingNo };
+  });
+
+  // ── 7) 财务审批流（T4）：hkhl 流水 → 审批视图 ─────────────────
+  // 与 financeTaskRoute 的区别：那是任务处理（pending/processing/done/rejected），
+  // 这是审批决定（pending/approved/rejected）。两者是不同业务动作，各记各的
+  // kind（financeTaskStatus / financeWalkthroughDecision），不互相污染。
+  // 诚实口径：老库 auditState 全 '00' 且无字典，审批状态是**新能力**，全记新 kind。
+  const buildWalkthroughItem = (
+    h: { _key: string; je?: string | number; detail?: string; jsr?: string; fsrq?: string },
+    status: string,
+  ) => ({
+    id: h._key,
+    // detail 实测 549/1601（34%）；空时给「（无摘要）」占位，不编造摘要内容
+    title: String(h.detail ?? '') || '（无摘要）',
+    amount: round2(n(h.je)),
+    currency: 'CNY',
+    status,
+    submittedBy: String(h.jsr ?? ''),
+    submittedAt: String(h.fsrq ?? ''),
+  });
+
+  routes.set('GET page/financeWalkthrough', async (input) => {
+    const { query } = asPageInput(input);
+    const page = Math.max(1, num(query?.page, 1));
+    const pageSize = Math.min(200, num(query?.pageSize, 20));
+    const r = await readLegacyPage<{
+      _key: string; je?: string | number; detail?: string; jsr?: string; fsrq?: string;
+    }>(pool, {
+      table: 'hkhl',
+      keyword: { fields: ['detail', 'jsr', 'khdm'], value: str(query?.keyword) },
+      orderBy: { field: 'fsrq', dir: 'desc' },
+      page, pageSize,
+    });
+    const store = storeOf();
+    const decisions = await store.list<Record<string, unknown>>(KIND_FIN_WALKTHROUGH, { limit: 5000 });
+    const decisionMap = new Map(decisions.map((x) => [x.key, x.doc]));
+    const items = r.items.map((h) => {
+      const st = decisionMap.get(h._key);
+      return {
+        ...buildWalkthroughItem(h, st ? String((st as { decision?: string }).decision ?? 'pending') : 'pending'),
+        decidedAt: st ? String((st as { updatedAt?: string }).updatedAt ?? '') : null,
+      };
+    });
+    // 汇总是**全量口径**（不随 keyword/page 收窄）：pending = 总数 − 已批 − 已驳
+    const agg = await pool.query<{ total: string; decided: string; amount: string }>(
+      `select
+         (select count(*) from records_data where tenant_id=$1 and kind='legacy.full.hkhl')::text as total,
+         (select count(*) from records_data where tenant_id=$1 and kind='financeWalkthroughDecision'
+            and doc->>'decision' in ('approved','rejected'))::text as decided,
+         (select coalesce(sum(nullif(doc->>'je','')::numeric),0)
+            from records_data where tenant_id=$1 and kind='legacy.full.hkhl')::text as amount`,
+      [currentTenantId()],
+    );
+    const total = Number(agg.rows[0]?.total ?? 0);
+    const decided = Number(agg.rows[0]?.decided ?? 0);
+    return {
+      items,
+      total: r.total,
+      page,
+      pageSize,
+      summary: {
+        totalAmount: round2(Number(agg.rows[0]?.amount ?? 0)),
+        pendingCount: total - decided,
+        approvedCount: decisions.filter((x) => (x.doc as { decision?: string }).decision === 'approved').length,
+        rejectedCount: decisions.filter((x) => (x.doc as { decision?: string }).decision === 'rejected').length,
+      },
+    };
+  });
+
+  routes.set('POST page/financeWalkthrough/{}/decision', async (input) => {
+    const id = need(paramsOf(input)['0'], 'walkthroughId');
+    const b = bodyOf(input);
+    const decision = need(str(b.decision), 'decision');
+    if (!['approved', 'rejected'].includes(decision)) {
+      throw pageFail('INVALID_DECISION', `decision 只能是 approved/rejected：${decision}`, 400);
+    }
+    const hit = await pool.query<{ doc: Record<string, unknown> }>(
+      `select doc from records_data where tenant_id=$1 and kind='legacy.full.hkhl' and key=$2`,
+      [currentTenantId(), id]);
+    const h = hit.rows[0]?.doc as { _key?: string; je?: string | number; detail?: string; jsr?: string; fsrq?: string } | undefined;
+    if (!h) throw pageFail('NOT_FOUND', `资金流水 ${id} 不存在`, 404);
+    const store = storeOf();
+    if (await store.has(KIND_FIN_WALKTHROUGH, id)) {
+      throw pageFail('ALREADY_DECIDED', `资金流水 ${id} 已有审批决定`, 409);
+    }
+    const doc = {
+      itemId: id, decision, note: str(b.note) ?? '',
+      updatedAt: new Date().toISOString(), updatedBy: currentTenantId(), version: '1',
+      _legacyRef: { kind: 'legacy.full.hkhl', key: id },
+    };
+    await store.insert(KIND_FIN_WALKTHROUGH, id, doc);
+    return { ...buildWalkthroughItem({ ...h, _key: id }, decision), decidedAt: doc.updatedAt };
   });
 
   return routes;

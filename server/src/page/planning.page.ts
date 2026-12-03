@@ -249,6 +249,8 @@ export function createPlanningHandlers(pool: Pool): Map<string, HandlerFn> {
         utilizationRate: null,
         changeoverCount: null,
         recommended: false as boolean,
+        // 推荐理由（运行时在下方按工期口径回填；类型必须声明，否则 tsc 红）
+        recommendReason: null as string | null,
         throughputKgPerDay: perDay,
         assumption: `${name} ${perDay} kg/日 × 未完成 ${openDemand} kg`,
         demandExceedsWindow: raw !== null && raw > 1000,

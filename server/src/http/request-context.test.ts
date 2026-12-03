@@ -131,7 +131,9 @@ describe('request-context · 真 HTTP 集成', () => {
     const res = await fetch(`http://127.0.0.1:${port}/api/cmd/${route!.apiId}`, {
       method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}',
     });
-    expect(res.status).toBe(500);
+    // M4-映射 §8.5 定版：无租户上下文语义是 401（没凭证），不是 500（实现崩了）。
+    // 旧断言 500 把缺陷固化成了"预期行为"，联调时会被误读成服务故障。
+    expect(res.status).toBe(401);
     const json = await res.json() as Record<string, unknown>;
     expect(json['code']).toBe('NO_REQUEST_CONTEXT');
     await local.close();
