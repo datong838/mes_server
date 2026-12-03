@@ -42,6 +42,7 @@ export interface QuoteSupplierRouteDef {
 
 export const QUOTE_SUPPLIER_PAGES: QuoteSupplierRouteDef[] = [
   { path: 'quotation', method: 'GET', kind: 'query' },
+  { path: 'quotation/lines', method: 'GET', kind: 'query' },
   { path: 'quotation/submit', method: 'POST', kind: 'command' },
   { path: 'quotation/tax-comparison', method: 'GET', kind: 'query' },
   { path: 'quote/adoption', method: 'POST', kind: 'command' },
@@ -96,36 +97,196 @@ export function createQuoteSupplierHandlers(pool: Pool): Map<string, HandlerFn> 
   const storeOf = () => createJsonStore({ db: pool, tenantId: currentTenantId(), now: () => new Date() });
 
   // ── 报价单列表（sailprice 74 行）─────────────────────────
+  /**
+   * 报价单台账（quotation）
+   *
+   * 2026-12-04 修正四处错位。原实现把 sailprice 的每一行当成一张"报价单"返回，
+   * 于是 74 行明细被报成 74 张单（真实只有 13 张），且行内字段全错：
+   *   · `name` 填的是 `mz`（膜厚 0.1535）—— 那不是名称；
+   *   · `qty` 填的是 `bjcz`（表面材质 6063）—— **把材质当成了数量**；
+   *   · `unitPrice` 填的是 `materialPrice`（74 行全 0）；
+   *   · `status` 用 auditDate 有没有值去推 AUDITED/DRAFT，没用 `zt` 原值。
+   *
+   * 真实结构：`sailprice` 一行 = 一条报价明细；单头（客户/报价时间/状态/审核）在其上重复。
+   * 所以列表按 `bjdh` 聚合成 13 张单，明细另开一个端点。
+   *
+   * 明细里有两条别处看不到的信息：
+   *   `gyDetails` 工艺路线（铝挤→时效→精切→冲压→抛光→校直→检验→包装→入库），27/74 有值；
+   *   `bz` 议价备注（"2026年2月订单上涨10%" / "普兴顺嫌贵，低于9元不做"），51/74 有值。
+   */
   routes.set('GET quotation', async (input) => {
     const { query } = asPageInput(input);
     const page = Math.max(1, num(query?.page, 1));
     const pageSize = Math.min(200, num(query?.pageSize, 20));
-    const r = await readLegacyPage<Record<string, unknown>>(pool, {
-      table: 'sailprice',
-      filters: [{ field: 'khdm', value: str(query?.customerCode) }],
-      allowedFields: ['khdm', 'bjdh', 'wldm'] as const,
-      keyword: { fields: ['bjdh', 'wldm', 'mz', 'pmno'], value: str(query?.keyword) },
-      orderBy: { field: 'bjsj', dir: 'desc' },
-      page, pageSize,
+    const keyword = str(query?.keyword)?.trim() ?? '';
+    const customerCode = str(query?.customerCode)?.trim() ?? '';
+    const tenantId = currentTenantId();
+    const kw = keyword ? `%${keyword}%` : null;
+    const cust = customerCode || null;
+
+    const base = `
+      with q as (
+        select btrim(coalesce(doc->>'bjdh','')) no,
+               coalesce(doc->>'khdm','') customer_code,
+               left(coalesce(doc->>'bjsj',''),10) quoted_on,
+               coalesce(doc->>'zt','') status_raw,
+               coalesce(doc->>'makePerson','') maker,
+               coalesce(doc->>'auditPerson','') auditor,
+               left(coalesce(doc->>'auditDate',''),10) audited_on,
+               coalesce(doc->>'wldm','') material_code,
+               coalesce(doc->>'pmno','') mold_no,
+               coalesce(doc->>'bjcz','') surface,
+               coalesce(doc->>'iColor','') color,
+               coalesce(nullif(doc->>'mz','')::numeric,0) film,
+               coalesce(nullif(doc->>'iLength','')::numeric,0) length,
+               coalesce(nullif(doc->>'totalFee','')::numeric,0) fee,
+               coalesce(doc->>'taxFlag','') tax_flag,
+               coalesce(doc->>'gyDetails','') route,
+               coalesce(doc->>'bz','') remark,
+               left(coalesce(doc->>'prStartDate',''),10) price_from
+          from records_data where tenant_id=$1 and kind='legacy.full.sailprice'
+      ), agg as (
+        select no,
+               max(customer_code) customer_code, max(quoted_on) quoted_on,
+               max(status_raw) status_raw, max(maker) maker,
+               max(auditor) auditor, max(audited_on) audited_on,
+               max(price_from) price_from,
+               count(*)::int line_cnt,
+               count(distinct material_code)::int product_cnt,
+               round(sum(fee),3) fee_total,
+               count(*) filter (where route <> '')::int route_cnt,
+               count(*) filter (where remark <> '')::int remark_cnt
+          from q group by no
+      )`;
+
+    const where = `where ($2::text is null or a.no ilike $2::text)
+        and ($3::text is null or a.customer_code = $3::text)`;
+
+    const rows = await pool.query<Record<string, string>>(
+      `${base} select a.*, coalesce(b.doc->>'khjc', b.doc->>'khqc', '') customer_name
+         from agg a
+         left join records_data b on b.tenant_id=$1 and b.kind='legacy.full.pubkhxx'
+              and coalesce(b.doc->>'khdm','') = a.customer_code
+        ${where} order by a.no desc limit $4 offset $5`,
+      [tenantId, kw, cust, pageSize, (page - 1) * pageSize]);
+    const totalR = await pool.query<{ n: string }>(
+      `${base} select count(*)::text n from agg a ${where}`, [tenantId, kw, cust]);
+
+    const sumR = await pool.query<{ orders: string; lines: string; custs: string; fee: string;
+      audited: string; with_route: string; with_remark: string; mn: string; mx: string }>(
+      `select count(distinct btrim(coalesce(doc->>'bjdh','')))::text orders,
+              count(*)::text lines,
+              count(distinct coalesce(doc->>'khdm',''))::text custs,
+              round(sum(coalesce(nullif(doc->>'totalFee','')::numeric,0)),3)::text fee,
+              count(*) filter (where coalesce(doc->>'zt','')='03')::text audited,
+              count(*) filter (where coalesce(doc->>'gyDetails','')<>'')::text with_route,
+              count(*) filter (where coalesce(doc->>'bz','')<>'')::text with_remark,
+              min(left(coalesce(doc->>'bjsj',''),10)) mn,
+              max(left(coalesce(doc->>'bjsj',''),10)) mx
+         from records_data where tenant_id=$1 and kind='legacy.full.sailprice'`, [tenantId]);
+    const sm = sumR.rows[0];
+
+    // 注意：records_data 自连接时两表都有 doc 列，必须带别名，否则 "column reference doc is ambiguous"
+    const custs = await pool.query<{ code: string; name: string }>(
+      `select distinct coalesce(d.doc->>'khdm','') code,
+              coalesce(b.doc->>'khjc', b.doc->>'khqc', '') name
+         from records_data d
+         left join records_data b on b.tenant_id=$1 and b.kind='legacy.full.pubkhxx'
+              and coalesce(b.doc->>'khdm','') = coalesce(d.doc->>'khdm','')
+        where d.tenant_id=$1 and d.kind='legacy.full.sailprice' and coalesce(d.doc->>'khdm','') <> ''
+        order by 1`, [tenantId]);
+
+    const STATUS: Record<string, string> = { '01': '草稿', '03': '已审核' };
+
+    return {
+      items: rows.rows.map((a) => ({
+        id: a.no,
+        orderNo: a.no,
+        customerCode: a.customer_code,
+        customerName: a.customer_name ?? '',
+        quotedOn: a.quoted_on,
+        statusRaw: a.status_raw,
+        statusLabel: STATUS[a.status_raw] ?? `码值 ${a.status_raw}`,
+        maker: a.maker,
+        auditor: a.auditor,
+        auditedOn: a.audited_on,
+        priceFrom: a.price_from,
+        lineCount: Number(a.line_cnt ?? 0),
+        productCount: Number(a.product_cnt ?? 0),
+        feeTotal: round2(Number(a.fee_total ?? 0)),
+        lineWithRoute: Number(a.route_cnt ?? 0),
+        lineWithRemark: Number(a.remark_cnt ?? 0),
+      })),
+      total: Number(totalR.rows[0]?.n ?? 0), page, pageSize,
+      summary: {
+        orders: Number(sm?.orders ?? 0),
+        lines: Number(sm?.lines ?? 0),
+        customers: Number(sm?.custs ?? 0),
+        feeTotal: round2(Number(sm?.fee ?? 0)),
+        auditedLines: Number(sm?.audited ?? 0),
+        linesWithRoute: Number(sm?.with_route ?? 0),
+        linesWithRemark: Number(sm?.with_remark ?? 0),
+        dateRange: sm?.mn ? `${sm.mn} ~ ${sm.mx}` : '',
+      },
+      customers: custs.rows.map((c) => ({ code: c.code, name: c.name || c.code })),
+      filters: { keyword: keyword || null, customerCode: customerCode || null },
+      note: 'sailprice 一行 = 一条报价明细；本接口按 bjdh 聚合成单。'
+        + 'totalFee 是加工价（含税/不含税两态混标，税额换算做不了：老库无税率表）。'
+        + '行金额不能跨单加总——明细单价单位不统一，这里只给单内加工价合计。',
+    };
+  });
+
+  /**
+   * 报价单明细（GET quotation/lines?orderNo=xxx）
+   *
+   * 不用 quotation/{} 形式：那条规则会和 quotation/tax-comparison 抢匹配。
+   *
+   * 一条记录 = 一个物料的报价：型材号 / 表面材质 / 颜色 / 长度 / 膜厚 / 加工价 /
+   * 工艺路线（gyDetails）/ 议价备注（bz）。工艺路线与备注是别处看不到的信息。
+   */
+  routes.set('GET quotation/lines', async (input) => {
+    const { query } = asPageInput(input);
+    const bjdh = str(query?.orderNo)?.trim() ?? '';
+    if (!bjdh) throw pageFail('MISSING_ORDER_NO', '报价单号必填（?orderNo=）', 400);
+    const tenantId = currentTenantId();
+    const r = await pool.query<{ doc: Record<string, unknown> }>(
+      `select doc from records_data where tenant_id=$1 and kind='legacy.full.sailprice'
+          and btrim(coalesce(doc->>'bjdh',''))=$2
+        order by coalesce(nullif(doc->>'cx','')::int,0)`, [tenantId, bjdh]);
+    if (!r.rowCount) throw pageFail('NOT_FOUND', `报价单 ${bjdh} 不存在`, 404);
+    const items = r.rows.map((x) => {
+      const d = x.doc;
+      return {
+        lineNo: String(d.cx ?? ''),
+        materialCode: String(d.wldm ?? ''),
+        moldNo: String(d.pmno ?? ''),
+        surface: String(d.bjcz ?? ''),
+        color: String(d.iColor ?? ''),
+        length: round2(n(d.iLength)),
+        film: round2(n(d.mz)),
+        unit: String(d.jldw ?? ''),
+        fee: round2(n(d.totalFee)),
+        taxFlag: String(d.taxFlag ?? ''),
+        route: String(d.gyDetails ?? ''),
+        remark: String(d.bz ?? ''),
+        priceFrom: String(d.prStartDate ?? '').slice(0, 10),
+        priceTo: String(d.prEndDate ?? '').slice(0, 10),
+      };
     });
-    const items = r.items.map((q) => ({
-      id: String(q.bjdh ?? q._key ?? ''),
-      code: String(q.bjdh ?? ''),
-      customer: String(q.khdm ?? ''),
-      currency: 'CNY',
-      statusRaw: String(q.zt ?? ''),
-      status: str(q.auditDate) ? 'AUDITED' : 'DRAFT',
-      totalAmount: round2(n(q.totalFee)),
-      updatedAt: String(q.bjsj ?? ''),
-      lines: [{
-        sku: String(q.wldm ?? ''),
-        name: String(q.mz ?? q.pmno ?? ''),
-        qty: n(q.bjcz, 1),
-        unitPrice: n(q.materialPrice),
-        amount: round2(n(q.totalFee)),
-      }],
-    }));
-    return { items, total: r.total, page, pageSize, note: 'sailprice 每行 = 一条报价明细；单头字段（客户/日期/状态）在其上' };
+    const first = r.rows[0].doc;
+    return {
+      orderNo: bjdh,
+      customerCode: String(first.khdm ?? ''),
+      quotedOn: String(first.bjsj ?? '').slice(0, 10),
+      statusRaw: String(first.zt ?? ''),
+      maker: String(first.makePerson ?? ''),
+      auditor: String(first.auditPerson ?? ''),
+      auditedOn: String(first.auditDate ?? '').slice(0, 10),
+      feeTotal: round2(items.reduce((s2, x) => s2 + x.fee, 0)),
+      items,
+      total: items.length,
+      note: '行金额（加工价）不能跨单加总：不同物料的单价计量单位不一致。',
+    };
   });
 
   // ── 报价提交（新实体，校验物料真实）─────────────────────
