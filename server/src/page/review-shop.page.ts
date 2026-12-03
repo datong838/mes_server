@@ -961,29 +961,44 @@ export function createReviewShopHandlers(pool: Pool): Map<string, HandlerFn> {
     };
   });
 
+  // 未启动需求 = 未批物料需求明细（iState=01，实测 25 行 / 11 个申请单号）。
+  // 页面要的是「哪个型材、多少棒、什么规格」，按单号聚合会把 25 行压成 11 行、
+  // 把型材/棒量信息全丢掉，所以这里返回明细行。
   routes.set('GET page/unstartedDemand', async (input) => {
     const { query } = asPageInput(input);
     const page = Math.max(1, num(query?.page, 1));
     const pageSize = Math.min(200, num(query?.pageSize, 20));
     const tenantId = currentTenantId();
-    const r = await pool.query<{ sqdh: string; cnt: string; qty: string }>(
-      `select btrim(coalesce(doc->>'sqdh','')) sqdh, count(*)::text cnt,
-              coalesce(sum(nullif(doc->>'needQuantity','')::numeric),0)::text qty
-         from records_data where tenant_id=$1 and kind='legacy.full.materialNeedDetails'
+    const r = await pool.query<{ key: string; doc: Record<string, unknown> }>(
+      `select key, doc from records_data
+        where tenant_id=$1 and kind='legacy.full.materialNeedDetails'
           and coalesce(doc->>'iState','')='01'
-        group by 1 order by 3 desc limit $2 offset $3`, [tenantId, pageSize, (page - 1) * pageSize]);
+        order by coalesce(doc->>'needDate','') asc, key asc
+        limit $2 offset $3`, [tenantId, pageSize, (page - 1) * pageSize]);
     const totalR = await pool.query<{ c: string }>(
-      `select count(distinct btrim(coalesce(doc->>'sqdh','')))::text c from records_data
+      `select count(*)::text c from records_data
         where tenant_id=$1 and kind='legacy.full.materialNeedDetails' and coalesce(doc->>'iState','')='01'`,
       [tenantId]);
     return {
-      items: r.rows.map((x) => ({
-        id: x.sqdh, demandNo: x.sqdh,
-        lineCount: Number(x.cnt), totalQty: round2(Number(x.qty)),
-        status: 'not_started',
-      })),
+      items: r.rows.map((x) => {
+        const d = x.doc;
+        return {
+          id: x.key,
+          demandNo: String(d.sqdh ?? ''),
+          materialCode: String(d.cldm ?? ''),
+          spec: String(d.wlgg ?? ''),
+          grade: String(d.ph ?? ''),
+          category: String(d.cllbdm ?? ''),
+          barCount: n(d.rolCount),
+          needQty: round2(n(d.needQuantity)),
+          needDate: String(d.needDate ?? '').slice(0, 10),
+          reason: String(d.needReason ?? d.needBusiReason ?? ''),
+          boundOrderNo: String(d.bindWfddbh ?? ''),
+          status: 'not_started',
+        };
+      }),
       total: Number(totalR.rows[0]?.c ?? 0), page, pageSize,
-      note: '未启动 = 物料需求 iState=01（未批），实测 25 行',
+      note: '未启动 = 物料需求 iState=01（未批）；返回明细行（申请单号+物料+规格+棒数+需求量）',
     };
   });
 
