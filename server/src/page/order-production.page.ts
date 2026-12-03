@@ -462,51 +462,136 @@ export function createOrderProductionHandlers(pool: Pool): Map<string, HandlerFn
   });
 
   // ── 7) 生产需求 + 分配 ────────────────────────────────────
+  /**
+   * 生产需求（按 排模号+产品代码 归集订单行的订货量）
+   *
+   * 2026-12-04 核实的三条口径事实：
+   *   ① **`khddnr.finishsl`（完工数量）19,959 行全是空串、全库 0 行有值**。
+   *      所以原来用 `dhsl > finishsl` 筛「未完工」等于筛「全部订单行」——
+   *      需求总量 692.4 万 kg 就是订单订货总量，不是剩余未完工量。
+   *      完工进度只能看报工（produceFinishDetails），本接口不给完工率。
+   *   ② 780 个需求组、521 个产品，产品名可从 wlmz 100% 补上（wlxh 全命中）。
+   *      原来 `productName` 填的是 pmno（排模号，只有 41 个不同值且 43% 为空），
+   *      把排模号当产品名是错位。
+   *   ③ 派工记录在新实体（KIND_PROD_ALLOCATION），当前 0 条 —— 780 组全部未派工。
+   */
   routes.set('GET production/demands', async (input) => {
     const { query } = asPageInput(input);
     const page = Math.max(1, num(query?.page, 1));
     const pageSize = Math.min(200, num(query?.pageSize, 20));
+    const keyword = str(query?.keyword)?.trim() ?? '';
+    // all=全部 / pending=未派工 / allocated=已派工 / overdue=交期已过
+    const view = ['pending', 'allocated', 'overdue'].includes(String(query?.view ?? ''))
+      ? String(query?.view)
+      : 'all';
     const tenantId = currentTenantId();
-    const kw = str(query?.keyword);
-    // 生产需求 = 订单行里"未完工"的部分（dhsl > finishsl）
-    const r = await pool.query<{ pmno: string; cpdm: string; qty: string; done: string; due: string; cnt: string }>(
-      `select coalesce(doc->>'pmno','') pmno, coalesce(doc->>'cpdm','') cpdm,
-              coalesce(sum(nullif(doc->>'dhsl','')::numeric),0)::text qty,
-              coalesce(sum(nullif(doc->>'finishsl','')::numeric),0)::text done,
-              max(coalesce(doc->>'jhsj','')) due, count(*)::text cnt
-         from records_data where tenant_id=$1 and kind='legacy.full.khddnr'
-          ${kw ? "and (coalesce(doc->>'pmno','') ilike $2 or coalesce(doc->>'cpdm','') ilike $2)" : ''}
-        group by 1,2
-        having coalesce(sum(nullif(doc->>'dhsl','')::numeric),0) > coalesce(sum(nullif(doc->>'finishsl','')::numeric),0)
-        order by 5 asc limit $${kw ? 3 : 2} offset $${kw ? 4 : 3}`,
-      kw ? [tenantId, `%${kw}%`, pageSize, (page - 1) * pageSize] : [tenantId, pageSize, (page - 1) * pageSize]);
-    const cnt = await pool.query<{ c: string }>(
-      `select count(*)::text c from (
-         select 1 from records_data where tenant_id=$1 and kind='legacy.full.khddnr'
-          group by coalesce(doc->>'pmno',''), coalesce(doc->>'cpdm','')
-         having coalesce(sum(nullif(doc->>'dhsl','')::numeric),0) > coalesce(sum(nullif(doc->>'finishsl','')::numeric),0)
-       ) t`, [tenantId]);
+    const kw = keyword ? `%${keyword}%` : null;
+
     const store = storeOf();
-    const allocs = await store.list<Record<string, unknown>>(KIND_PROD_ALLOCATION, { limit: 5000 }).catch(() => [] as Array<{ key: string; doc: unknown }>);
-    const allocSet = new Set(allocs.map((a) => String((a.doc as { demandId?: string }).demandId ?? '')));
-    const items = r.rows.map((x) => {
-      const demandId = `${x.pmno}|${x.cpdm}`;
+    const allocs = await store
+      .list<Record<string, unknown>>(KIND_PROD_ALLOCATION, { limit: 5000 })
+      .catch(() => [] as Array<{ key: string; doc: unknown }>);
+    const allocMap = new Map<string, Array<{ lineCode: string; quantity: number; plannedStart: string; plannedEnd: string }>>();
+    for (const a of allocs) {
+      const d = a.doc as { demandId?: string; lineCode?: string; quantity?: number; plannedStart?: string; plannedEnd?: string };
+      const id = String(d.demandId ?? '');
+      if (!id) continue;
+      const arr = allocMap.get(id) ?? [];
+      arr.push({
+        lineCode: String(d.lineCode ?? ''),
+        quantity: round2(n(d.quantity)),
+        plannedStart: String(d.plannedStart ?? ''),
+        plannedEnd: String(d.plannedEnd ?? ''),
+      });
+      allocMap.set(id, arr);
+    }
+
+    const base = `
+      with d as (
+        select coalesce(doc->>'pmno','') pmno,
+               coalesce(doc->>'cpdm','') cpdm,
+               coalesce(sum(coalesce(nullif(doc->>'dhsl','')::numeric,0)),0) qty,
+               max(left(coalesce(doc->>'jhsj',''),10)) due,
+               count(*)::int line_cnt,
+               coalesce(doc->>'khdm','') customer_code
+          from records_data
+         where tenant_id=$1 and kind='legacy.full.khddnr'
+         group by 1,2,6
+      ), j as (
+        select d.*, coalesce(w.doc->>'wlmc','') product_name
+          from d
+          left join records_data w on w.tenant_id=$1 and w.kind='legacy.full.wlmz'
+               and w.doc->>'wlxh' = d.cpdm
+      )`;
+
+    const today = new Date().toISOString().slice(0, 10);
+    const where = `where j.qty > 0
+        and ($2::text is null or j.cpdm ilike $2::text or j.pmno ilike $2::text
+             or j.product_name ilike $2::text)`;
+
+    const rows = await pool.query<Record<string, string>>(
+      `${base} select * from j ${where} order by j.due asc nulls last, j.cpdm limit $3 offset $4`,
+      [tenantId, kw, 2000, 0]);
+
+    const demandIdOf = (r: Record<string, string>): string => `${r.pmno}|${r.cpdm}`;
+    const enriched = rows.rows.map((r) => {
+      const list = allocMap.get(demandIdOf(r)) ?? [];
+      const allocatedQty = round2(list.reduce((s, a) => s + a.quantity, 0));
+      const qty = round2(Number(r.qty ?? 0));
       return {
-        id: demandId,
-        demandNo: x.pmno || x.cpdm,
-        productCode: x.cpdm,
-        productName: x.pmno,
-        quantity: round2(Number(x.qty) - Number(x.done)),
-        orderedQty: round2(Number(x.qty)),
-        finishedQty: round2(Number(x.done)),
+        id: demandIdOf(r),
+        productCode: r.cpdm,
+        productName: r.product_name || '',
+        moldNo: r.pmno,
+        quantity: qty,
         unit: 'kg',
-        dueDate: x.due,
-        orderLineCount: Number(x.cnt),
-        status: allocSet.has(demandId) ? 'ALLOCATED' : 'PENDING',
+        dueDate: r.due || '',
+        overdueDays:
+          r.due && r.due < today
+            ? Math.floor((new Date(`${today}T00:00:00`).getTime() - new Date(`${r.due}T00:00:00`).getTime()) / 86400000)
+            : 0,
+        orderLineCount: Number(r.line_cnt ?? 0),
+        customerCode: r.customer_code || '',
+        allocatedQty,
+        allocatedRemain: round2(Math.max(0, qty - allocatedQty)),
+        allocationCount: list.length,
+        allocations: list,
+        status: list.length > 0 ? 'ALLOCATED' : 'PENDING',
       };
     });
-    return { items, total: Number(cnt.rows[0]?.c ?? 0), page, pageSize };
+
+    const filtered = enriched.filter((x) => {
+      if (view === 'pending') return x.status === 'PENDING';
+      if (view === 'allocated') return x.status === 'ALLOCATED';
+      if (view === 'overdue') return x.overdueDays > 0;
+      return true;
+    });
+
+    const totalQty = round2(enriched.reduce((s, x) => s + x.quantity, 0));
+    const allocatedQty = round2(enriched.reduce((s, x) => s + x.allocatedQty, 0));
+    const summary = {
+      groups: enriched.length,
+      totalQty,
+      allocatedGroups: enriched.filter((x) => x.status === 'ALLOCATED').length,
+      pendingGroups: enriched.filter((x) => x.status === 'PENDING').length,
+      overdueGroups: enriched.filter((x) => x.overdueDays > 0).length,
+      overdueQty: round2(enriched.filter((x) => x.overdueDays > 0).reduce((s, x) => s + x.quantity, 0)),
+      allocatedQty,
+      unallocatedQty: round2(Math.max(0, totalQty - allocatedQty)),
+    };
+
+    const start = (page - 1) * pageSize;
+    return {
+      items: filtered.slice(start, start + pageSize),
+      total: filtered.length,
+      page, pageSize,
+      summary,
+      filters: { view, keyword: keyword || null },
+      note: '需求量 = 订单行订货量之和（老库 khddnr.finishsl 完工数 19,959 行全为空，无法判断已完工，故不给完工率）。'
+        + '派工写新实体 productionAllocation，不改老库；当前派工记录为本系统新增。',
+    };
   });
+
 
   routes.set('POST production/allocations', async (input) => {
     const b = bodyOf(input);
