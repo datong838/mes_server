@@ -637,7 +637,15 @@ export function createSubcontractViewHandlers(pool: Pool): Map<string, HandlerFn
         materialCode: '',
         materialName: '',
       };
-    }).sort((a, b) => Math.abs(b.differenceRate) - Math.abs(a.differenceRate));
+    })
+      // 排序口径：可比且异常的最该先看；口径异常/不可比的属于数据质量问题，排后面，
+      // 否则 -694133% 这类「发出侧按单支重、回厂侧按总重」的行会把真正的管理差异全部挤到后面
+      .sort((a, b) => {
+        const rank = (x: { basis: string; abnormal: boolean }) =>
+          x.basis !== 'weight' ? 2 : x.abnormal ? 0 : 1;
+        const d = rank(a) - rank(b);
+        return d !== 0 ? d : Math.abs(b.differenceRate) - Math.abs(a.differenceRate);
+      });
     const comparableItems = items.filter((x) => x.basis === 'weight');
     const start = (page - 1) * pageSize;
     return {
