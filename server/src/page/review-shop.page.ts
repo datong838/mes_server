@@ -454,7 +454,10 @@ export function createReviewShopHandlers(pool: Pool): Map<string, HandlerFn> {
     };
   });
 
-  // ── 领料草稿（材料出库 31,814）─────────────────────────
+  // ── 领料单台账（新系统草稿 + 老库材料出库按单号聚合）────
+  // 分页口径（2026-12-04 修）：原实现 legacy 段用 `limit pageSize` 再 slice，
+  // 只有 page=1 有行，翻页必空。改为：先算新系统草稿条数占掉前面几行，
+  // 老库段按剩余偏移取，总数 = 两段之和，分页是真分页。
   routes.set('GET shop-material-pick-drafts', async (input) => {
     const { query } = asPageInput(input);
     const page = Math.max(1, num(query?.page, 1));
@@ -462,26 +465,63 @@ export function createReviewShopHandlers(pool: Pool): Map<string, HandlerFn> {
     const tenantId = currentTenantId();
     const store = storeOf();
     const ours = await store.list<Record<string, unknown>>(KIND_SHOP_PICK, { limit: 2000 });
-    const items: Array<Record<string, unknown>> = ours.map((r) => ({
-      id: r.key, ...(r.doc as Record<string, unknown>),
+    const oursItems: Array<Record<string, unknown>> = ours.map((r) => ({
+      id: r.key, kind: 'ours', ...(r.doc as Record<string, unknown>), lines: undefined,
     }));
-    // 老领料单（clckdnr 按单号聚合）作为历史段
-    const legacy = await pool.query<{ ckdh: string; cnt: string; kg: string; last: string }>(
-      `select btrim(coalesce(doc->>'ckdh','')) ckdh, count(*)::text cnt,
-              coalesce(sum(nullif(doc->>'sl','')::numeric),0)::text kg,
-              max(coalesce(doc->>'lysj','')) last
-         from records_data where tenant_id=$1 and kind='legacy.full.clckdnr'
-        group by 1 order by 4 desc limit $2`, [tenantId, pageSize]);
+    const legacyTotalR = await pool.query<{ c: string }>(
+      `select count(distinct btrim(coalesce(doc->>'ckdh','')))::text c
+         from records_data where tenant_id=$1 and kind='legacy.full.clckdnr'`, [tenantId]);
+    const legacyTotal = Number(legacyTotalR.rows[0]?.c ?? 0);
+    // 新系统草稿排在前面，老库段接在后面
+    const legacyOffset = Math.max(0, (page - 1) * pageSize - oursItems.length);
+    const legacyLimit = Math.max(0, pageSize - (page === 1 ? oursItems.length : 0));
+    const legacy = legacyLimit === 0
+      ? { rows: [] as Array<{ ckdh: string; cnt: string; kg: string; last: string; cklx: string; gy: string; pickers: string }> }
+      : await pool.query<{ ckdh: string; cnt: string; kg: string; last: string; cklx: string; gy: string; pickers: string }>(
+          `select btrim(coalesce(doc->>'ckdh','')) ckdh, count(*)::text cnt,
+                  coalesce(sum(nullif(doc->>'sl','')::numeric),0)::text kg,
+                  max(coalesce(doc->>'lysj','')) last,
+                  max(coalesce(doc->>'cklx','')) cklx,
+                  max(coalesce(doc->>'hygxdm','')) gy,
+                  string_agg(distinct coalesce(doc->>'lyrdm',''), ',') pickers
+             from records_data where tenant_id=$1 and kind='legacy.full.clckdnr'
+            group by 1 order by 4 desc nulls last, 1 limit $2 offset $3`,
+          [tenantId, legacyLimit, legacyOffset]);
+    // 领用人是工号（clckdnr.lyrdm 100% 有值），用 pubygxx 映射姓名
+    const pickerCodes = new Set<string>();
+    for (const row of legacy.rows) {
+      for (const c of String(row.pickers ?? '').split(',')) {
+        if (c.trim()) pickerCodes.add(c.trim());
+      }
+    }
+    const nameMap = new Map<string, string>();
+    if (pickerCodes.size > 0) {
+      const emp = await pool.query<{ ygdm: string; ygxm: string }>(
+        `select doc->>'ygdm' ygdm, doc->>'ygxm' ygxm from records_data
+          where tenant_id=$1 and kind='legacy.full.pubygxx' and doc->>'ygdm' = any($2::text[])`,
+        [tenantId, [...pickerCodes]]);
+      for (const e of emp.rows) nameMap.set(String(e.ygdm), String(e.ygxm ?? ''));
+    }
+    const items: Array<Record<string, unknown>> = [...oursItems];
     for (const x of legacy.rows) {
+      const pickers = String(x.pickers ?? '')
+        .split(',')
+        .map((c) => c.trim())
+        .filter(Boolean)
+        .map((c) => nameMap.get(c) || c)
+        .join('、');
       items.push({
         id: `legacy:${x.ckdh}`, kind: 'legacy', draftId: x.ckdh,
-        workOrderNo: '', picker: '', status: 'closed',
+        workOrderNo: '', picker: pickers, status: 'closed',
         lineCount: Number(x.cnt), totalKg: round2(Number(x.kg)),
-        updatedAt: x.last, lines: [],
+        updatedAt: x.last, processName: x.gy, outboundType: x.cklx, lines: [],
       });
     }
-    const start = (page - 1) * pageSize;
-    return { items: items.slice(start, start + pageSize), total: items.length, page, pageSize };
+    return {
+      items: items.slice(0, pageSize),
+      total: oursItems.length + legacyTotal, page, pageSize,
+      note: '新系统领料草稿在前、老库材料出库单（clckdnr 按 ckdh 聚合）在后；老库无工单号，领用人取 lyrdm 映射姓名',
+    };
   });
 
   routes.set('POST shop-material-pick-drafts/submit', async (input) => {

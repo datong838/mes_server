@@ -12,8 +12,9 @@
  *   dispatch-commitments
  *
  * ## 真实数据（实测）
- *   `sailprice` 74 行：bjdh 报价单号 / wldm 物料 / bjcz 单价 / taxFlag 含税 / totalFee 总费用
- *                      / materialPrice / pressFee / colorFee 等分项 / auditDate / zt 状态
+ *   `sailprice` 74 行：bjdh 报价单号 / wldm 物料 / bjcz 表面材质（非价格！）/ taxFlag 含税
+ *                      / totalFee 总费用→加工价 / materialPrice / pressFee / colorFee 等分项
+ *                      / prStartDate 价期起 / auditDate / zt 状态
  *   `cljhcgdnr` 9,209 行：khdm 供应商 / cldm 物料 / cgxj 单价 → 供应商比价的真实来源
  *   `pubclxx` 4,926 行：材料主数据
  *   `sys_power` 214 行：岗位/权限体系（job-system 用）
@@ -168,7 +169,10 @@ export function createQuoteSupplierHandlers(pool: Pool): Map<string, HandlerFn> 
     return doc;
   });
 
-  // ── 含税对比（taxFlag 分组，不算税率）───────────────────
+  // ── 报价加工价的价税口径（taxFlag 分组，不算税率）──────
+  // 口径修正（2026-12-04）：原先取 avg(bjcz) 当"均价"是错的 —— 字段语义字典里
+  // sailprice.bjcz = 表面材质（varchar，实测全为 6063 铝牌号）。真价格是 totalFee（总费用→加工价）。
+  // 老库无税率表，只做标识分组与加工价分布，不做税额换算。
   routes.set('GET quotation/tax-comparison', async (input) => {
     const { query } = asPageInput(input);
     const sku = str(query?.sku) ?? str(query?.wldm);
@@ -176,20 +180,66 @@ export function createQuoteSupplierHandlers(pool: Pool): Map<string, HandlerFn> 
     const where = ["tenant_id=$1", "kind='legacy.full.sailprice'"];
     const args: unknown[] = [tenantId];
     if (sku) { args.push(sku); where.push(`doc->>'wldm'=$${args.length}`); }
-    const r = await pool.query<{ tax: string; cnt: string; avg: string; sum: string }>(
-      `select coalesce(doc->>'taxFlag','(未标)') tax, count(*)::text cnt,
-              avg(coalesce(nullif(doc->>'bjcz','')::numeric,0))::text avg,
-              coalesce(sum(nullif(doc->>'totalFee','')::numeric),0)::text sum
-         from records_data where ${where.join(' and ')} group by 1 order by 1`,
+    const W = where.join(' and ');
+
+    const g = await pool.query<{
+      tax: string; cnt: string; sum_fee: string; avg_fee: string; min_fee: string | null; max_fee: string | null;
+    }>(
+      `select coalesce(doc->>'taxFlag','') tax, count(*)::text cnt,
+              coalesce(sum(nullif(doc->>'totalFee','')::numeric),0)::text sum_fee,
+              coalesce(avg(nullif(doc->>'totalFee','')::numeric),0)::text avg_fee,
+              min(nullif(doc->>'totalFee','')::numeric)::text min_fee,
+              max(nullif(doc->>'totalFee','')::numeric)::text max_fee
+         from records_data where ${W} group by 1 order by 1`,
       args);
+
+    const s = await pool.query<{
+      lines: string; orders: string; customers: string;
+      period_set: string; component_rows: string; draft_rows: string;
+    }>(
+      `select count(*)::text lines,
+              count(distinct doc->>'bjdh')::text orders,
+              count(distinct doc->>'khdm')::text customers,
+              count(*) filter (where coalesce(doc->>'prStartDate','') not in ('', '2000-01-01 0:00:00'))::text period_set,
+              count(*) filter (where coalesce(nullif(doc->>'pressFee','')::numeric,0)
+                                 + coalesce(nullif(doc->>'colorFee','')::numeric,0)
+                                 + coalesce(nullif(doc->>'machinFee','')::numeric,0)
+                                 + coalesce(nullif(doc->>'boxFee','')::numeric,0)
+                                 + coalesce(nullif(doc->>'materialPrice','')::numeric,0) > 0)::text component_rows,
+              count(*) filter (where doc->>'zt' = '01')::text draft_rows
+         from records_data where ${W}`,
+      args);
+
+    // 同一物料多条报价（价期又都没设 → 无法判断哪条生效）
+    const dup = await pool.query<{ wldm: string; cnt: string; flags: string }>(
+      `select coalesce(doc->>'wldm','') wldm, count(*)::text cnt,
+              string_agg(distinct coalesce(doc->>'taxFlag','-'), ',' order by coalesce(doc->>'taxFlag','-')) flags
+         from records_data where ${W} group by 1 having count(*) > 1 order by 2 desc, 1 limit 50`,
+      args);
+
+    const num2 = (v: string | null): number | null => (v === null ? null : round2(Number(v)));
     return {
-      items: r.rows.map((x) => ({
-        taxFlag: x.tax, count: Number(x.cnt),
-        avgUnitPrice: round2(Number(x.avg)),
-        totalFee: round2(Number(x.sum)),
+      items: g.rows.map((x) => ({
+        taxFlag: x.tax,
+        taxLabel: x.tax === '0' ? '不含税' : x.tax === '1' ? '含税' : '未标',
+        lineCount: Number(x.cnt),
+        feeTotal: round2(Number(x.sum_fee)),
+        feeAvg: round2(Number(x.avg_fee)),
+        feeMin: num2(x.min_fee),
+        feeMax: num2(x.max_fee),
       })),
-      total: r.rows.length,
-      note: 'taxFlag 仅 0/1 两态；老库无税率表，不做税额换算',
+      summary: {
+        lineCount: Number(s.rows[0]?.lines ?? 0),
+        orderCount: Number(s.rows[0]?.orders ?? 0),
+        customerCount: Number(s.rows[0]?.customers ?? 0),
+        pricePeriodSetRows: Number(s.rows[0]?.period_set ?? 0),
+        componentFeeRows: Number(s.rows[0]?.component_rows ?? 0),
+        draftRows: Number(s.rows[0]?.draft_rows ?? 0),
+      },
+      duplicateSkus: dup.rows.map((x) => ({ materialCode: x.wldm, quoteCount: Number(x.cnt), taxFlags: x.flags })),
+      filters: { sku: sku ?? null },
+      total: g.rows.length,
+      note: '报价加工价取 totalFee（总费用→加工价）；bjcz 是表面材质不是价格；老库无税率表，只按 taxFlag 分组不做税额换算',
     };
   });
 
