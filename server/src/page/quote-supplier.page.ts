@@ -790,30 +790,142 @@ export function createQuoteSupplierHandlers(pool: Pool): Map<string, HandlerFn> 
   });
 
   // ── 客户工程确认（wlmz 按客户）────────────────────────
+  /**
+   * 客户产品工程档案（customer-engineering）
+   *
+   * 数据源 wlmz（905 条，与 specEntry 同表不同视角：这里看客户/产品/模具/附件，那边看几何尺寸）。
+   *
+   * 2026-12-04 修正（原映射字段全错位）：
+   *   ① 原来把 `khcpmc`（客户产品名称）当 customerName —— 结果"客户名"显示成"封盖式边条"这种产品名。
+   *      真正的客户名要按 khdm 去 pubkhxx 取（khjc 简称 / khqc 全称），实测 905 条客户代码
+   *      在 pubkhxx 里 0 条悬空，可以 100% 补上；wlmz.khmc 自己只有 64.4% 有值。
+   *   ② 原来把 `mjdm`（模具代码，实测 0% 有值）当 bomRevisionId/Code —— 那不是 BOM 版本，且全空。
+   *      真实可用的模具标识是 `khmjbh`（客户模具编号，76.6% 有值）。
+   *   ③ 补上附件存在性：pdfFileName 638 / picFileName 842 / cutFileName 421 / voucherFileName，
+   *      以及 firstSbdm 首选设备 887。文件本身不在库里，只给"有没有"。
+   */
   const custEng = async (input: unknown) => {
     const { query } = asPageInput(input);
     const page = Math.max(1, num(query?.page, 1));
     const pageSize = Math.min(200, num(query?.pageSize, 20));
-    const r = await readLegacyPage<Record<string, unknown>>(pool, {
-      table: 'wlmz',
-      filters: [{ field: 'khdm', value: str(query?.customerCode) }],
-      allowedFields: ['khdm', 'wlxh', 'mjdm'] as const,
-      keyword: { fields: ['wlxh', 'khcpmc', 'mjdm'], value: str(query?.keyword) },
-      orderBy: { field: 'wlxh' },
-      page, pageSize,
-    });
+    const keyword = str(query?.keyword)?.trim() ?? '';
+    const customerCode = str(query?.customerCode) ?? '';
+    // all=全部 / no-mold=缺客户模具编号 / no-pdf=缺产品 PDF / no-device=缺首选设备
+    const view = ['no-mold', 'no-pdf', 'no-device'].includes(String(query?.view ?? ''))
+      ? String(query?.view)
+      : 'all';
+    const tenantId = currentTenantId();
+    const kw = keyword ? `%${keyword}%` : null;
+
+    const base = `
+      with w as (
+        select btrim(coalesce(doc->>'wlxh','')) wlxh,
+               coalesce(doc->>'wlmc','') material_name,
+               coalesce(doc->>'khdm','') khdm,
+               coalesce(doc->>'khmc','') legacy_customer,
+               coalesce(doc->>'khcpmc','') product_name,
+               coalesce(doc->>'khcpbm','') product_code,
+               coalesce(doc->>'khmjbh','') customer_mold_no,
+               coalesce(doc->>'mjsize','') mold_size,
+               coalesce(doc->>'clcz','') material,
+               coalesce(doc->>'iColor','') color,
+               coalesce(nullif(doc->>'mz','')::numeric,0) film_thickness,
+               coalesce(nullif(doc->>'produceLength','')::numeric,0) prod_length,
+               coalesce(nullif(doc->>'fixLength','')::numeric,0) fix_length,
+               coalesce(doc->>'firstSbdm','') first_device,
+               coalesce(doc->>'secondSbdm','') second_device,
+               coalesce(doc->>'iState','') state,
+               coalesce(doc->>'endupdate','') updated_at,
+               coalesce(doc->>'pdfFileName','') pdf_file,
+               coalesce(doc->>'picFileName','') pic_file,
+               coalesce(doc->>'cutFileName','') cut_file,
+               coalesce(doc->>'voucherFileName','') voucher_file
+          from records_data where tenant_id=$1 and kind='legacy.full.wlmz'
+      ), j as (
+        select w.*, coalesce(b.doc->>'khjc', b.doc->>'khqc', w.legacy_customer) customer_name,
+               coalesce(b.doc->>'khqc','') customer_full_name
+          from w
+          left join records_data b on b.tenant_id=$1 and b.kind='legacy.full.pubkhxx'
+               and coalesce(b.doc->>'khdm','') = w.khdm
+      )`;
+
+    const where = `where ($2::text = '' or j.khdm = $2::text)
+        and ($3::text is null or j.wlxh ilike $3::text or j.product_name ilike $3::text
+             or j.product_code ilike $3::text or j.customer_mold_no ilike $3::text)
+        and ( $4::text = 'all'
+           or ($4::text = 'no-mold'   and j.customer_mold_no = '')
+           or ($4::text = 'no-pdf'    and j.pdf_file = '')
+           or ($4::text = 'no-device' and j.first_device = '') )`;
+
+    const rows = await pool.query<Record<string, string>>(
+      `${base} select * from j ${where} order by j.wlxh limit $5 offset $6`,
+      [tenantId, customerCode, kw, view, pageSize, (page - 1) * pageSize]);
+    const totalR = await pool.query<{ c: string }>(
+      `${base} select count(*)::text c from j ${where}`, [tenantId, customerCode, kw, view]);
+    const sumR = await pool.query<{ n: string; cust: string; with_mold: string; with_pdf: string;
+      with_pic: string; with_cut: string; with_device: string }>(
+      `select count(*)::text n,
+              count(distinct coalesce(doc->>'khdm',''))::text cust,
+              count(*) filter (where coalesce(doc->>'khmjbh','')<>'')::text with_mold,
+              count(*) filter (where coalesce(doc->>'pdfFileName','')<>'')::text with_pdf,
+              count(*) filter (where coalesce(doc->>'picFileName','')<>'')::text with_pic,
+              count(*) filter (where coalesce(doc->>'cutFileName','')<>'')::text with_cut,
+              count(*) filter (where coalesce(doc->>'firstSbdm','')<>'')::text with_device
+         from records_data where tenant_id=$1 and kind='legacy.full.wlmz'`, [tenantId]);
+    const sm = sumR.rows[0];
+
+    // 客户下拉：36 个客户，取 pubkhxx 里的名字
+    const custs = await pool.query<{ code: string; name: string }>(
+      `select distinct coalesce(w.doc->>'khdm','') code,
+              coalesce(b.doc->>'khjc', b.doc->>'khqc', '') name
+         from records_data w
+         left join records_data b on b.tenant_id=$1 and b.kind='legacy.full.pubkhxx'
+              and coalesce(b.doc->>'khdm','') = coalesce(w.doc->>'khdm','')
+        where w.tenant_id=$1 and w.kind='legacy.full.wlmz' and coalesce(w.doc->>'khdm','') <> ''
+        order by 1`, [tenantId]);
+
     return {
-      items: r.items.map((w) => ({
-        id: String(w.wlxh ?? ''),
-        customerCode: String(w.khdm ?? ''),
-        customerName: String(w.khcpmc ?? ''),
-        projectCode: String(w.mjdm ?? ''),
-        projectName: String(w.wlmc ?? ''),
-        bomRevisionId: String(w.wlxh ?? ''),
-        bomRevisionCode: String(w.mjdm ?? ''),
-        status: str(w.iState) ? 'confirmed' : 'pending',
+      items: rows.rows.map((w) => ({
+        id: w.wlxh,
+        materialCode: w.wlxh,
+        materialName: w.material_name,
+        customerCode: w.khdm,
+        customerName: w.customer_name ?? '',
+        customerFullName: w.customer_full_name ?? '',
+        productName: w.product_name,
+        productCode: w.product_code,
+        customerMoldNo: w.customer_mold_no,
+        moldSize: w.mold_size,
+        material: w.material,
+        color: w.color,
+        filmThickness: round2(Number(w.film_thickness ?? 0)),
+        produceLength: round2(Number(w.prod_length ?? 0)),
+        fixLength: round2(Number(w.fix_length ?? 0)),
+        firstDevice: w.first_device,
+        secondDevice: w.second_device,
+        state: w.state,
+        updatedAt: (w.updated_at ?? '').slice(0, 10),
+        files: {
+          pdf: Boolean(w.pdf_file),
+          picture: Boolean(w.pic_file),
+          cutting: Boolean(w.cut_file),
+          voucher: Boolean(w.voucher_file),
+        },
       })),
-      total: r.total, page, pageSize,
+      total: Number(totalR.rows[0]?.c ?? 0), page, pageSize,
+      summary: {
+        products: Number(sm?.n ?? 0),
+        customers: Number(sm?.cust ?? 0),
+        withMoldNo: Number(sm?.with_mold ?? 0),
+        withPdf: Number(sm?.with_pdf ?? 0),
+        withPicture: Number(sm?.with_pic ?? 0),
+        withCutting: Number(sm?.with_cut ?? 0),
+        withDevice: Number(sm?.with_device ?? 0),
+      },
+      customers: custs.rows.map((c) => ({ code: c.code, name: c.name || c.code })),
+      filters: { view, keyword: keyword || null, customerCode: customerCode || null },
+      note: '客户名取 pubkhxx（905 条客户代码 0 条悬空）；客户模具编号取 khmjbh（76.6% 有值），'
+        + '不是全空的 mjdm。附件只报有无，文件本体不在库里。',
     };
   };
   routes.set('GET customer-engineering', custEng);

@@ -457,33 +457,122 @@ export function createHrDesignHandlers(pool: Pool): Map<string, HandlerFn> {
   });
 
   // ── 设计版本（wlPmNo 1,430）────────────────────────────
+  /**
+   * 排模号版本清单（designVersions）
+   *
+   * 数据事实（2026-12-04 实测 wlPmNo 1,430 行）：
+   *   ① 1,430 行只覆盖 905 个型材 —— 每个型材都有一条 `pmNO = 'normalPmno'` 的默认记录（905 条），
+   *      真实排模号只有 51 个不同值（0101/0102/A/B…），共 525 条。
+   *      所以「1,430 个版本」是假象，真实是「905 个型材，其中 525 个有具体排模号」。
+   *   ② pmFileName（型材文件）与 pmChangeFileName（设计变更文件）实测全为 0 条，附件一个都没有。
+   *      页面如实标「无附件」，不拿 wlmz 的 pdf/pic 顶替（那是产品档案的附件，不是排模号的）。
+   *   ③ pmStopFlag=1 的有 143 条，是唯一能判断"版本失效"的字段。
+   */
   routes.set('GET page/designVersions', async (input) => {
     const { query } = asPageInput(input);
     const page = Math.max(1, num(query?.page, 1));
     const pageSize = Math.min(200, num(query?.pageSize, 20));
-    const r = await readLegacyPage<Record<string, unknown>>(pool, {
-      table: 'wlPmNo',
-      filters: [{ field: 'wlxh', value: str(query?.productId) }],
-      allowedFields: ['wlxh', 'pmNO'] as const,
-      keyword: { fields: ['pmNO', 'wlxh', 'khcpmc'], value: str(query?.keyword) },
-      orderBy: { field: 'pmNO' },
-      page, pageSize,
-    });
+    const keyword = str(query?.keyword)?.trim() ?? '';
+    // all=全部 / pm-only=只看具体排模号（排除 normalPmno）/ multi=只看多排模型材 / stopped=已停用
+    const view = ['pm-only', 'multi', 'stopped'].includes(String(query?.view ?? ''))
+      ? String(query?.view)
+      : 'all';
+    const tenantId = currentTenantId();
+    const kw = keyword ? `%${keyword}%` : null;
+
+    const base = `
+      with pm as (
+        select btrim(coalesce(doc->>'wlxh','')) wlxh,
+               coalesce(doc->>'pmNO','') pm_no,
+               coalesce(doc->>'khdm','') customer_code,
+               coalesce(doc->>'khcpmc','') customer_product,
+               coalesce(doc->>'khcpbm','') customer_part_no,
+               coalesce(nullif(doc->>'fixLength','')::numeric,0) fix_length,
+               coalesce(nullif(doc->>'productWeight','')::numeric,0) weight,
+               coalesce(doc->>'clcz','') material,
+               coalesce(doc->>'heatTreat','') heat_treat,
+               coalesce(nullif(doc->>'cutFlag','')::int,0) cut_flag,
+               coalesce(nullif(doc->>'pmStopFlag','')::int,0) stop_flag,
+               coalesce(doc->>'pmFileName','') pm_file,
+               coalesce(doc->>'pmChangeFileName','') change_file,
+               coalesce(nullif(doc->>'bestTccd','')::numeric,0) best_len
+          from records_data where tenant_id=$1 and kind='legacy.full.wlPmNo'
+      ), cnt as (
+        select wlxh, count(*) filter (where pm_no <> 'normalPmno') pm_cnt from pm group by 1
+      ), j as (
+        select p.*, coalesce(c.pm_cnt,0) wl_pm_cnt,
+               coalesce(b.doc->>'khjc', b.doc->>'khqc', '') customer_name
+          from pm p
+          left join cnt c on c.wlxh = p.wlxh
+          left join records_data b on b.tenant_id=$1 and b.kind='legacy.full.pubkhxx'
+               and coalesce(b.doc->>'khdm','') = p.customer_code
+      )`;
+
+    const where = `where ($2::text is null or j.wlxh ilike $2::text or j.pm_no ilike $2::text
+                      or j.customer_product ilike $2::text)
+        and ( $3::text = 'all'
+           or ($3::text = 'pm-only' and j.pm_no <> 'normalPmno')
+           or ($3::text = 'multi'   and j.wl_pm_cnt > 1)
+           or ($3::text = 'stopped' and j.stop_flag = 1) )`;
+
+    const rows = await pool.query<Record<string, string>>(
+      `${base} select * from j ${where}
+        order by j.wlxh, case when j.pm_no='normalPmno' then 0 else 1 end, j.pm_no
+        limit $4 offset $5`,
+      [tenantId, kw, view, pageSize, (page - 1) * pageSize]);
+    const totalR = await pool.query<{ c: string }>(
+      `${base} select count(*)::text c from j ${where}`, [tenantId, kw, view]);
+    const sumR = await pool.query<{ rows: string; wl: string; pm_only: string; multi_wl: string;
+      stopped: string; with_file: string }>(
+      `select count(*)::text rows,
+              count(distinct coalesce(doc->>'wlxh',''))::text wl,
+              count(*) filter (where coalesce(doc->>'pmNO','') <> 'normalPmno')::text pm_only,
+              (select count(*)::text from (
+                 select coalesce(doc->>'wlxh','') w, count(*) n from records_data
+                  where tenant_id=$1 and kind='legacy.full.wlPmNo'
+                    and coalesce(doc->>'pmNO','') <> 'normalPmno'
+                  group by 1 having count(*) > 1) t) multi_wl,
+              count(*) filter (where coalesce(doc->>'pmStopFlag','')='1')::text stopped,
+              count(*) filter (where coalesce(doc->>'pmFileName','')<>''
+                                 or coalesce(doc->>'pmChangeFileName','')<>'')::text with_file
+         from records_data where tenant_id=$1 and kind='legacy.full.wlPmNo'`,
+      [tenantId]);
+    const sm = sumR.rows[0];
+
     return {
-      items: r.items.map((p) => ({
-        id: `${String(p.wlxh ?? '')}:${String(p.pmNO ?? '')}`,
-        productId: String(p.wlxh ?? ''),
-        version: String(p.pmNO ?? ''),
-        status: String(p.pmStopFlag ?? '') === '1' ? 'STOPPED' : 'ACTIVE',
-        author: '',
-        createdAt: '',
-        updatedAt: '',
-        cutFlag: p.cutFlag ?? null,
-        bestTccd: p.bestTccd ?? null,
-        fixLength: p.fixLength ?? null,
+      items: rows.rows.map((p) => ({
+        id: `${p.wlxh}:${p.pm_no}`,
+        productId: p.wlxh,
+        productCode: p.wlxh,
+        version: p.pm_no,
+        isDefault: p.pm_no === 'normalPmno',
+        customerCode: p.customer_code,
+        customerName: p.customer_name ?? '',
+        customerProduct: p.customer_product ?? '',
+        customerPartNo: p.customer_part_no ?? '',
+        fixLength: round2(Number(p.fix_length ?? 0)),
+        bestLength: round2(Number(p.best_len ?? 0)),
+        weight: round2(Number(p.weight ?? 0)),
+        material: p.material ?? '',
+        heatTreat: p.heat_treat ?? '',
+        cutFlag: Number(p.cut_flag ?? 0),
+        status: String(p.stop_flag) === '1' ? 'STOPPED' : 'ACTIVE',
+        wlPmCount: Number(p.wl_pm_cnt ?? 0),
+        hasPmFile: Boolean(p.pm_file),
+        hasChangeFile: Boolean(p.change_file),
       })),
-      total: r.total, page, pageSize,
-      note: '版本 = 排模号 pmNO；wlPmNo 无作者/时间字段，author/createdAt 为空',
+      total: Number(totalR.rows[0]?.c ?? 0), page, pageSize,
+      summary: {
+        rows: Number(sm?.rows ?? 0),
+        products: Number(sm?.wl ?? 0),
+        realPmRows: Number(sm?.pm_only ?? 0),
+        multiPmProducts: Number(sm?.multi_wl ?? 0),
+        stoppedRows: Number(sm?.stopped ?? 0),
+        rowsWithFile: Number(sm?.with_file ?? 0),
+      },
+      filters: { view, keyword: keyword || null },
+      note: '1,430 条 = 905 个型材；每个型材有一条 pmNO=normalPmno 的默认记录，'
+        + '其余 525 条才是具体排模号（51 个不同值）。型材文件/设计变更文件实测全为空。',
     };
   });
 
