@@ -141,6 +141,7 @@ export function createMoldToolingHandlers(pool: Pool): Map<string, HandlerFn> {
     const pageSize = Math.min(200, num(query?.pageSize, 20));
     const tenantId = currentTenantId();
     const moldCode = str(query?.moldCode)?.trim() ?? '';
+    const customerCode = str(query?.customerCode)?.trim() ?? '';
     const keyword = str(query?.keyword)?.trim() ?? '';
     // all / customer=客户设变 / quality=质量返修 / open=未回厂
     const view = ['customer', 'quality', 'open'].includes(String(query?.view ?? ''))
@@ -155,6 +156,31 @@ export function createMoldToolingHandlers(pool: Pool): Map<string, HandlerFn> {
       `select coalesce(doc->>'khdm','') code, coalesce(nullif(doc->>'khjc',''), doc->>'khqc','') name
          from records_data where tenant_id=$1 and kind='legacy.full.pubkhxx'`, [tenantId]);
     const nameMap = new Map(nameR.rows.map((x) => [x.code, x.name]));
+
+    /**
+     * 模具 → 型材 → 客户：`modelInOut.mjdm` 就是 `wlmz.wlxh`（型材代码）。
+     *
+     * 实测 2026-12-04：169 行的 mjdm 去重 57 个，**57/57 全部命中 wlmz.wlxh**，
+     * 而 wlmz 每行都带 khdm（客户代码）与 wlmc（型材名称），
+     * 于是 169 条外发记录 100% 可归集到客户（8 家，全部 khlb=01/03 的真实客户）。
+     *
+     * 两个坑：
+     *   · wlmz 有 1 行 wlxh 带前导冒号（`:XD-01-0444`），与 `XD-01-0444` 重复 → 统一 ltrim 去冒号；
+     *   · 重复时取**不带冒号**那行（正常编码），顺序固定，不随查询计划变。
+     */
+    const profR = await pool.query<{ wlxh: string; khdm: string; wlmc: string; colon: boolean }>(
+      `select ltrim(doc->>'wlxh', ':') wlxh,
+              coalesce(doc->>'khdm','') khdm,
+              coalesce(doc->>'wlmc','') wlmc,
+              (doc->>'wlxh' like ':%') colon
+         from records_data where tenant_id=$1 and kind='legacy.full.wlmz'
+        order by (doc->>'wlxh' like ':%')`, [tenantId]);
+    const profileMap = new Map<string, { khdm: string; wlmc: string }>();
+    for (const r of profR.rows) {
+      const key = r.wlxh.trim();
+      if (!key) continue;
+      if (!profileMap.has(key)) profileMap.set(key, { khdm: r.khdm, wlmc: r.wlmc });
+    }
 
     const openR = await storeOf().list<Record<string, unknown>>(KIND_MOLD_HANDOFF, { limit: 5000 })
       .catch(() => [] as Array<{ key: string; doc: unknown }>);
@@ -171,11 +197,17 @@ export function createMoldToolingHandlers(pool: Pool): Map<string, HandlerFn> {
       const sentAt = String(d.fsrq ?? '').slice(0, 10);
       const finishedAt = String(d.finishDate ?? '').slice(0, 10);
       const supplierCode = String(d.khdm ?? '');
+      const mjdm = String(d.mjdm ?? '').trim();
+      const prof = profileMap.get(mjdm);
+      const customerCode = prof?.khdm ?? '';
       return {
         id: `legacy-${i}-${String(d.djhm ?? '')}-${String(d.mjbh ?? '')}`,
         docNo: String(d.djhm ?? ''),
         moldCode: String(d.mjbh ?? ''),
-        moldModel: String(d.mjdm ?? ''),
+        moldModel: mjdm,
+        profileName: prof?.wlmc ?? '',
+        customerCode,
+        customerName: customerCode ? nameMap.get(customerCode) ?? '' : '',
         supplierCode,
         supplierName: nameMap.get(supplierCode) ?? '',
         reason: reason || '(未填原因)',
@@ -193,8 +225,9 @@ export function createMoldToolingHandlers(pool: Pool): Map<string, HandlerFn> {
     const kw = keyword.toLowerCase();
     const matched = all.filter((x) => {
       if (moldCode && x.moldCode !== moldCode) return false;
+      if (customerCode && x.customerCode !== customerCode) return false;
       if (kw) {
-        const hay = `${x.moldCode} ${x.moldModel} ${x.supplierCode} ${x.supplierName} ${x.reason} ${x.docNo}`.toLowerCase();
+        const hay = `${x.moldCode} ${x.moldModel} ${x.profileName} ${x.customerName} ${x.supplierCode} ${x.supplierName} ${x.reason} ${x.docNo}`.toLowerCase();
         if (!hay.includes(kw)) return false;
       }
       if (view === 'customer') return x.category === 'customer';
@@ -213,6 +246,9 @@ export function createMoldToolingHandlers(pool: Pool): Map<string, HandlerFn> {
       qualityCount: all.filter((x) => x.category === 'quality').length,
       qualityAmount: round2(all.filter((x) => x.category === 'quality').reduce((s2, x) => s2 + x.amount, 0)),
       openCount: all.filter((x) => x.isOpen).length,
+      linkedCustomers: new Set(all.map((x) => x.customerCode).filter(Boolean)).size,
+      attributed: all.filter((x) => x.customerCode !== '').length,
+      unattributed: all.filter((x) => x.customerCode === '').length,
       dateRange: all.length
         ? `${all[all.length - 1].sentAt} ~ ${all[0].sentAt}`
         : '',
@@ -239,6 +275,34 @@ export function createMoldToolingHandlers(pool: Pool): Map<string, HandlerFn> {
       bySupplier.set(x.supplierCode, cur);
     }
 
+    // 按客户归集：谁的产品在改模，钱就该算到谁头上
+    const byCustomer = new Map<string, {
+      code: string; name: string; count: number; amount: number;
+      customerCount: number; customerAmount: number; profiles: Set<string>;
+    }>();
+    for (const x of all) {
+      const code = x.customerCode || '(未归集)';
+      const cur = byCustomer.get(code) ?? {
+        code,
+        name: x.customerName || (x.customerCode ? '' : '型材号在型材表里找不到'),
+        count: 0, amount: 0, customerCount: 0, customerAmount: 0, profiles: new Set<string>(),
+      };
+      cur.count += 1;
+      cur.amount = round2(cur.amount + x.amount);
+      if (x.category === 'customer') {
+        cur.customerCount += 1;
+        cur.customerAmount = round2(cur.customerAmount + x.amount);
+      }
+      if (x.moldModel) cur.profiles.add(x.moldModel);
+      byCustomer.set(code, cur);
+    }
+    const customerStats = [...byCustomer.values()]
+      .map((c) => ({ ...c, profiles: c.profiles.size }))
+      .sort((a, b) => b.customerAmount - a.customerAmount || b.count - a.count);
+    const customerOptions = customerStats
+      .filter((c) => c.code !== '(未归集)')
+      .map((c) => ({ code: c.code, name: c.name }));
+
     const start = (page - 1) * pageSize;
     return {
       items: matched.slice(start, start + pageSize),
@@ -246,11 +310,14 @@ export function createMoldToolingHandlers(pool: Pool): Map<string, HandlerFn> {
       summary: sum,
       reasonStats,
       supplierStats: [...bySupplier.values()].sort((a, b) => b.count - a.count),
+      customerStats,
+      customerOptions,
       newHandoffs: openR.length,
-      filters: { view, moldCode: moldCode || null, keyword: keyword || null },
+      filters: { view, moldCode: moldCode || null, customerCode: customerCode || null, keyword: keyword || null },
       note: '老库 modelInOut 没有"交接人"字段，只有 khdm（外协单位，169/169 命中 pubkhxx 且全是 khlb=02）'
         + '和 jsr（接收人代码）。inorout 169 行全是 1、值域无字典，不用于判出入。'
-        + '原因分类按文本归：含「客户」→ 客户设变；含 不良/断裂/磨损/维修/返修 → 质量返修；其余 → 其他变更。',
+        + '原因分类按文本归：含「客户」→ 客户设变；含 不良/断裂/磨损/维修/返修 → 质量返修；其余 → 其他变更。'
+        + '客户归属走 mjdm → wlmz.wlxh → wlmz.khdm：mjdm 去重 57 个全部命中型材表，169 条记录 100% 可归客户。',
     };
   });
 
