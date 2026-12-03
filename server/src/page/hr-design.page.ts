@@ -922,8 +922,16 @@ export function createHrDesignHandlers(pool: Pool): Map<string, HandlerFn> {
         status: shipped > 0 ? 'IN_PROGRESS' : 'PENDING',
       };
     });
-    const start = (page - 1) * pageSize;
-    return { items: items.slice(start, start + pageSize), total: items.length, page, pageSize };
+    // 分页已在 SQL 层做过：这里不能再 slice，否则第 2 页起会被二次截断成空
+    const totalR = await pool.query<{ c: string }>(
+      `select count(*)::text c from (
+         select 1 from records_data where tenant_id=$1 and kind='legacy.full.khddnr'
+          ${kw ? "and coalesce(doc->>'wfddbh','') ilike $2" : ''}
+         group by btrim(coalesce(doc->>'wfddbh',''))
+         having coalesce(sum(nullif(doc->>'dhsl','')::numeric),0) > coalesce(sum(nullif(doc->>'sjfhsl','')::numeric),0)
+       ) t`,
+      kw ? [tenantId, `%${kw}%`] : [tenantId]);
+    return { items, total: Number(totalR.rows[0]?.c ?? 0), page, pageSize };
   };
   routes.set('GET page/salesTaskRoute', salesTask);
   routes.set('GET page/salesTaskRoute/list', salesTask);

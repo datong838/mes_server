@@ -882,20 +882,30 @@ export function createReviewShopHandlers(pool: Pool): Map<string, HandlerFn> {
   routes.set('GET page/workOrderSummary', async (input) => {
     const { query } = asPageInput(input);
     const tenantId = currentTenantId();
+    const page = Math.max(1, num(query?.page, 1));
+    const pageSize = Math.min(200, num(query?.pageSize, 20));
+    const keyword = String(query?.keyword ?? '').trim();
+    // 关键字只过滤作业令号：这批报工明细里除 sourceDjbh 外没有可搜的业务字段
+    const kwSql = keyword ? ` and coalesce(doc->>'sourceDjbh','') ilike $2` : '';
+    const kwArgs = keyword ? [`%${keyword}%`] : [];
+    const limIdx = kwArgs.length + 2;
+    const offIdx = kwArgs.length + 3;
     const r = await pool.query<{ dj: string; cnt: string; kg: string }>(
       `select coalesce(doc->>'sourceDjbh','') dj, count(*)::text cnt,
               coalesce(sum(nullif(doc->>'weight','')::numeric),0)::text kg
          from records_data where tenant_id=$1 and kind='legacy.full.produceFinishDetails'
-          and coalesce(doc->>'sourceDjbh','') <> ''
-        group by 1 order by 3 desc limit 50`, [tenantId]);
+          and coalesce(doc->>'sourceDjbh','') <> ''${kwSql}
+        group by 1 order by 3 desc, 1 asc
+        limit $${limIdx} offset $${offIdx}`,
+      [tenantId, ...kwArgs, pageSize, (page - 1) * pageSize]);
     const totalR = await pool.query<{ c: string }>(
       `select count(distinct coalesce(doc->>'sourceDjbh',''))::text c from records_data
-        where tenant_id=$1 and kind='legacy.full.produceFinishDetails' and coalesce(doc->>'sourceDjbh','')<>''`,
-      [tenantId]);
+        where tenant_id=$1 and kind='legacy.full.produceFinishDetails' and coalesce(doc->>'sourceDjbh','')<>''${kwSql}`,
+      [tenantId, ...kwArgs]);
     return {
       items: r.rows.map((x) => ({ id: x.dj, workOrderNo: x.dj, outputKg: round2(Number(x.kg)), recordCount: Number(x.cnt) })),
       total: Number(totalR.rows[0]?.c ?? 0),
-      page: Math.max(1, num(query?.page, 1)), pageSize: 50,
+      page, pageSize,
     };
   });
 
