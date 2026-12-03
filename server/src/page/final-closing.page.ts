@@ -360,32 +360,42 @@ export function createFinalClosingHandlers(pool: Pool): Map<string, HandlerFn> {
       [tenantId, DATE_MIN, DATE_MAX]);
 
     // asOf 只在 JS 里算 delayDays，不进 SQL —— 传进 args 会让占位符错位（实测 08P01）
+    const supplierFilter = str(query?.supplierCode)?.trim() ?? '';
     const args: unknown[] = [tenantId, DATE_MIN, DATE_MAX];
     let kwSql = '';
     if (kw) {
       args.push(`%${kw}%`);
-      kwSql = ` and (coalesce(doc->>'cgdh','') ilike $${args.length}
-                     or coalesce(doc->>'cldm','') ilike $${args.length}
-                     or coalesce(doc->>'khdm','') ilike $${args.length})`;
+      kwSql = ` and (coalesce(r.doc->>'cgdh','') ilike $${args.length}
+                     or coalesce(r.doc->>'cldm','') ilike $${args.length}
+                     or coalesce(r.doc->>'khdm','') ilike $${args.length}
+                     or coalesce(p.doc->>'clmc','') ilike $${args.length})`;
     }
+    if (supplierFilter) {
+      args.push(supplierFilter);
+      kwSql += ` and coalesce(r.doc->>'khdm','') = $${args.length}`;
+    }
+    // 材料名从 pubclxx.clmc 补（cljhcgdnr 只有规格 wlgg，没有名称；8,282/9,209 能命中）
     const rows = await pool.query<{
       cgdh: string; cx: string; khdm: string; cldm: string; wlgg: string;
-      cgsl: string; shsl: string; cgqx: string; jldw: string; cgxj: string;
+      cgsl: string; shsl: string; cgqx: string; jldw: string; cgxj: string; clmc: string;
     }>(
-      `select coalesce(doc->>'cgdh','') cgdh,
-              coalesce(doc->>'cx','') cx,
-              coalesce(doc->>'khdm','') khdm,
-              coalesce(doc->>'cldm','') cldm,
-              coalesce(doc->>'wlgg','') wlgg,
-              coalesce(doc->>'cgsl','') cgsl,
-              coalesce(doc->>'shsl','') shsl,
-              coalesce(doc->>'cgqx','') cgqx,
-              coalesce(doc->>'jldw','') jldw,
-              coalesce(doc->>'cgxj','') cgxj
-         from records_data
-        where tenant_id=$1 and kind='legacy.full.cljhcgdnr'
-          and left(coalesce(doc->>'cgqx',''),10) between $2 and $3
-          and coalesce(nullif(doc->>'shsl','')::numeric,0) < coalesce(nullif(doc->>'cgsl','')::numeric,0)
+      `select coalesce(r.doc->>'cgdh','') cgdh,
+              coalesce(r.doc->>'cx','') cx,
+              coalesce(r.doc->>'khdm','') khdm,
+              coalesce(r.doc->>'cldm','') cldm,
+              coalesce(r.doc->>'wlgg','') wlgg,
+              coalesce(r.doc->>'cgsl','') cgsl,
+              coalesce(r.doc->>'shsl','') shsl,
+              coalesce(r.doc->>'cgqx','') cgqx,
+              coalesce(r.doc->>'jldw','') jldw,
+              coalesce(r.doc->>'cgxj','') cgxj,
+              coalesce(p.doc->>'clmc','') clmc
+         from records_data r
+         left join records_data p on p.tenant_id=$1 and p.kind='legacy.full.pubclxx'
+              and coalesce(p.doc->>'cldm','') = coalesce(r.doc->>'cldm','')
+        where r.tenant_id=$1 and r.kind='legacy.full.cljhcgdnr'
+          and left(coalesce(r.doc->>'cgqx',''),10) between $2 and $3
+          and coalesce(nullif(r.doc->>'shsl','')::numeric,0) < coalesce(nullif(r.doc->>'cgsl','')::numeric,0)
           ${kwSql}
         order by 8 limit 5000`, args);
 
@@ -409,7 +419,7 @@ export function createFinalClosingHandlers(pool: Pool): Map<string, HandlerFn> {
         nameMissing: !names.has(x.khdm),
         poNo: x.cgdh,
         materialCode: x.cldm,
-        materialName: '',
+        materialName: x.clmc || '',
         spec: x.wlgg,
         qty: round2(n(x.cgsl)),
         receivedQty: round2(n(x.shsl)),
@@ -436,9 +446,30 @@ export function createFinalClosingHandlers(pool: Pool): Map<string, HandlerFn> {
         promised: items.filter((x) => x.status === 'promised').length,
         pending: items.filter((x) => x.status === 'pending').length,
         suppliers: new Set(items.map((x) => x.supplierCode)).size,
+        totalLines: items.length,
+        totalOpenQty: round2(items.reduce((s2, x) => s2 + (x.openQty > 0 ? x.openQty : 0), 0)),
+        /** 逾期分档：0-7 / 8-30 / 31-90 / 90+（天数越大越急） */
+        buckets: {
+          d7: items.filter((x) => x.delayDays > 0 && x.delayDays <= 7).length,
+          d30: items.filter((x) => x.delayDays > 7 && x.delayDays <= 30).length,
+          d90: items.filter((x) => x.delayDays > 30 && x.delayDays <= 90).length,
+          over90: items.filter((x) => x.delayDays > 90).length,
+        },
+        maxDelayDays: items.reduce((m, x) => Math.max(m, x.delayDays), 0),
       },
+      /** 供应商下拉：按未收满行数倒序，前端不用再算 */
+      supplierOptions: [...items.reduce((m, x) => {
+        const cur = m.get(x.supplierCode) ?? { code: x.supplierCode, name: x.supplierName, lines: 0 };
+        cur.lines += 1;
+        m.set(x.supplierCode, cur);
+        return m;
+      }, new Map<string, { code: string; name: string; lines: number }>()).values()]
+        .sort((a, b) => b.lines - a.lines)
+        .slice(0, 200),
       dirtyDates: Number(dirty.rows[0]?.c ?? 0),
-      note: '只列未收满行（shsl<cgsl）；供应商代码取 khdm（gydm 实测全空）；cgqx 脏日期已剔除',
+      filters: { status: wantStatus ?? null, supplierCode: supplierFilter || null, keyword: kw ?? null },
+      note: '只列未收满行（shsl<cgsl）；供应商代码取 khdm（gydm 实测全空，khdm 实测 100% 是 khlb=02/03 的往来单位）；'
+        + 'cgqx 脏日期已剔除；材料名取 pubclxx.clmc（补 8,282/9,209）。',
     };
   });
 
