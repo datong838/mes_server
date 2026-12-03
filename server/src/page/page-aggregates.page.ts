@@ -406,61 +406,86 @@ export function createPageAggregateHandlers(pool: Pool): Map<string, HandlerFn> 
     const { query } = asPageInput(input);
     const page = Math.max(1, num(query?.page, 1));
     const pageSize = Math.min(200, num(query?.pageSize, 20));
+    // domain：入库待办(inbound) / 出库待办(outbound) / 全部(all)。
+    // 2026-12-03 修：原实现不读 domain，且把「各取 pageSize 条再拼起来」用内存切片分页，
+    // 导致第 2 页之后数据错位、总数 13,092 却永远翻不到。改为 SQL 层 union + offset/limit。
+    const rawDomain = str(query?.domain);
+    const domain = rawDomain === 'inbound' || rawDomain === 'outbound' ? rawDomain : 'all';
     const tenantId = currentTenantId();
-    // 入库待办：clrkdml（4,610 单）里 jzzt 非记账完成的；出库待办：clckdml（8,482 单）
-    const inR = await pool.query<{
-      rkdh: string; gysdm: string; je: string; rksj: string; jzzt: string; rkdzt: string; rkly: string;
+
+    const inb = `
+      select 'IN:' || btrim(coalesce(doc->>'rkdh','')) as id,
+             'inbound'::text as task_type,
+             btrim(coalesce(doc->>'rkdh','')) as document_no,
+             coalesce(doc->>'gysdm','') as party_code,
+             ''::text as department_code,
+             round(coalesce(nullif(doc->>'je',''),'0')::numeric, 2) as amount,
+             coalesce(doc->>'rksj','') as occurred_on,
+             coalesce(doc->>'jzzt','') as status_raw,
+             coalesce(doc->>'rkdzt','') as storage_raw,
+             coalesce(doc->>'rkly','') as source_raw,
+             null::int as line_count
+        from records_data
+       where tenant_id = $1 and kind = 'legacy.full.clrkdml'`;
+    const outb = `
+      select 'OUT:' || btrim(coalesce(doc->>'ckdh','')) || '#' || coalesce(doc->>'ckbmdm','') as id,
+             'outbound'::text as task_type,
+             btrim(coalesce(doc->>'ckdh','')) as document_no,
+             ''::text as party_code,
+             coalesce(doc->>'ckbmdm','') as department_code,
+             0::numeric as amount,
+             max(coalesce(doc->>'lysj','')) as occurred_on,
+             coalesce(doc->>'cklx','') as status_raw,
+             ''::text as storage_raw,
+             ''::text as source_raw,
+             count(*)::int as line_count
+        from records_data
+       where tenant_id = $1 and kind = 'legacy.full.clckdnr'
+       group by 1, 2, 3, 5, 8, 9, 10`;
+
+    const union = domain === 'inbound' ? inb : domain === 'outbound' ? outb : `${inb} union all ${outb}`;
+    const rows = await pool.query<{
+      id: string; task_type: string; document_no: string; party_code: string; department_code: string;
+      amount: string; occurred_on: string; status_raw: string; storage_raw: string; source_raw: string;
+      line_count: number | null;
     }>(
-      `select btrim(coalesce(doc->>'rkdh','')) rkdh, coalesce(doc->>'gysdm','') gysdm,
-              coalesce(doc->>'je','0') je, coalesce(doc->>'rksj','') rksj,
-              coalesce(doc->>'jzzt','') jzzt, coalesce(doc->>'rkdzt','') rkdzt, coalesce(doc->>'rkly','') rkly
-         from records_data where tenant_id=$1 and kind='legacy.full.clrkdml'
-        order by doc->>'rksj' desc limit $2`, [tenantId, pageSize]);
-    const outR = await pool.query<{ ckdh: string; ckbmdm: string; cklx: string; ckrq: string; cnt: string }>(
-      `select btrim(coalesce(doc->>'ckdh','')) ckdh, coalesce(doc->>'ckbmdm','') ckbmdm,
-              coalesce(doc->>'cklx','') cklx, max(coalesce(doc->>'lysj','')) ckrq, count(*)::text cnt
-         from records_data where tenant_id=$1 and kind='legacy.full.clckdnr'
-        group by 1,2,3 order by max(doc->>'lysj') desc limit $2`, [tenantId, pageSize]);
-    const items = [
-      ...inR.rows.map((x) => ({
-        id: `IN:${x.rkdh}`,
-        taskType: 'inbound' as const,
-        documentNo: x.rkdh,
-        partyCode: x.gysdm,
-        departmentCode: '',
-        amount: round2(Number(x.je)),
-        occurredOn: x.rksj,
-        // jzzt/rkdzt/rkly 值域无字典 → 原样透出
-        statusRaw: x.jzzt,
-        storageRaw: x.rkdzt,
-        sourceRaw: x.rkly,
-        done: false,
-      })),
-      ...outR.rows.map((x) => ({
-        id: `OUT:${x.ckdh}#${x.ckbmdm}`,
-        taskType: 'outbound' as const,
-        documentNo: x.ckdh,
-        partyCode: '',
-        departmentCode: x.ckbmdm,
-        amount: 0,
-        occurredOn: x.ckrq,
-        statusRaw: x.cklx,          // cklx 有真实字典 01生产领用/02盘亏/03报废/04转卖/05部门领用/06部门调拨
-        storageRaw: '',
-        sourceRaw: '',
-        lineCount: Number(x.cnt),
-        done: false,
-      })),
-    ];
+      `select * from (${union}) t
+        order by t.occurred_on desc nulls last, t.document_no desc
+        offset $2 limit $3`,
+      [tenantId, (page - 1) * pageSize, pageSize],
+    );
+
     const totalR = await pool.query<{ c: string }>(
       `select (
-         (select count(*) from records_data where tenant_id=$1 and kind='legacy.full.clrkdml')
-       + (select count(distinct (coalesce(doc->>'ckdh','') || '#' || coalesce(doc->>'ckbmdm','')))
-            from records_data where tenant_id=$1 and kind='legacy.full.clckdnr')
-       )::text c`, [tenantId]);
-    const start = (page - 1) * pageSize;
+         (case when $2 in ('all','inbound') then
+            (select count(*) from records_data where tenant_id=$1 and kind='legacy.full.clrkdml') else 0 end)
+       + (case when $2 in ('all','outbound') then
+            (select count(distinct (coalesce(doc->>'ckdh','') || '#' || coalesce(doc->>'ckbmdm','')))
+               from records_data where tenant_id=$1 and kind='legacy.full.clckdnr') else 0 end)
+       )::text c`,
+      [tenantId, domain],
+    );
+
     return {
-      items: items.slice(start, start + Math.min(pageSize, items.length)),
-      total: Number(totalR.rows[0]?.c ?? 0), page, pageSize,
+      items: rows.rows.map((x) => ({
+        id: x.id,
+        taskType: x.task_type,
+        documentNo: x.document_no,
+        partyCode: x.party_code,
+        departmentCode: x.department_code,
+        amount: round2(Number(x.amount)),
+        occurredOn: x.occurred_on,
+        // jzzt/rkdzt/rkly 值域无字典 → 原样透出；cklx 有字典但页面按原值展示
+        statusRaw: x.status_raw,
+        storageRaw: x.storage_raw,
+        sourceRaw: x.source_raw,
+        ...(x.line_count === null ? {} : { lineCount: x.line_count }),
+        done: false,
+      })),
+      domain,
+      total: Number(totalR.rows[0]?.c ?? 0),
+      page,
+      pageSize,
       note: '老单无"完成"标志字段（jzzt/rkdzt 值域无字典），done 恒 false；请以单据状态原值判断',
     };
   });
