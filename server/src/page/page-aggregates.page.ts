@@ -45,6 +45,8 @@ export const PAGE_AGGREGATES_PAGES: AggRouteDef[] = [
   { path: 'page/orderTransfer', method: 'GET', kind: 'query' },
   { path: 'page/orderTrace', method: 'GET', kind: 'query' },
   { path: 'page/orderLinkAudit', method: 'GET', kind: 'query' },
+  { path: 'page/inventoryReceipts', method: 'GET', kind: 'query' },
+  { path: 'page/inventoryReceipts/{}/lines', method: 'GET', kind: 'query' },
   { path: 'page/systemOverview', method: 'GET', kind: 'query' },
 ];
 
@@ -52,6 +54,11 @@ function n(v: unknown, def = 0): number {
   if (v === undefined || v === null || v === '') return def;
   const x = Number(v);
   return Number.isFinite(x) ? x : def;
+}
+
+/** 路径参数：/page/xxx/{id}/lines 里 {} 段落在 params['0'] */
+function paramsOf(input: unknown): Record<string, string> {
+  return (input as { params?: Record<string, string> })?.params ?? {};
 }
 
 const round2 = (x: number): number => Math.round(x * 100) / 100;
@@ -729,6 +736,157 @@ export function createPageAggregateHandlers(pool: Pool): Map<string, HandlerFn> 
   });
 
   // ── 10) 系统数据概览（首页顶部数字条）────────────────────────
+  /**
+   * 材料入库台账（库存链的入库端）
+   *
+   * 为什么需要它：库存链另一半（出库）已由「现场领料与材料出库」承接（clckdnr 31,814 行走
+   * clckdml 8,482 张单），入库这一半（clrkdml 4,610 / clrkdnr 9,808）此前没有任何页面。
+   * 而规范化表的 inventory_txn 是空壳：8,483 条全 txn_kind='receipt'、status='draft'，
+   * business_date 全是迁移日 2026-12-03，明细表只有 1 行 —— 拿它做台账等于做假表。
+   *
+   * 数据质量（2026-12-04 实测，明显好于采购侧）：
+   *   · 4,610 单 / 9,808 行 / 金额 1.9842 亿 / 192 个供应商 / 4 张退货
+   *   · 行单价为 0 的 **0 行**（采购侧是 38.6%）
+   *   · 单头 je 与行 je、行「数量×单价」三者分别 1.9840 / 1.9844 / 1.9848 亿，差异 <0.04%，
+   *     说明金额口径一致，可以直接用单头金额。
+   *   · 日期是真实的 2024-09-02 ~ 2026-11-26，不是迁移日。
+   */
+  routes.set('GET page/inventoryReceipts', async (input) => {
+    const { query } = asPageInput(input);
+    const page = Math.max(1, num(query?.page, 1));
+    const pageSize = Math.min(200, num(query?.pageSize, 20));
+    const keyword = str(query?.keyword)?.trim() ?? '';
+    const view = ['return', 'multiple', 'no-amount'].includes(String(query?.view ?? ''))
+      ? String(query?.view)
+      : 'all';
+    const tenantId = currentTenantId();
+    const kw = keyword ? `%${keyword}%` : null;
+
+    const base = `
+      with head as (
+        select btrim(coalesce(doc->>'rkdh','')) no,
+               left(coalesce(doc->>'rksj',''),10) in_date,
+               coalesce(doc->>'gysdm','') supplier_code,
+               coalesce(doc->>'dfck','') warehouse,
+               coalesce(doc->>'jsr','') handler,
+               coalesce(doc->>'zdr','') created_by,
+               coalesce(doc->>'rkdzt','') status_raw,
+               coalesce(doc->>'djlx','') doc_type,
+               coalesce(doc->>'rkly','') source_raw,
+               coalesce(nullif(doc->>'returnFlag','')::int,0) is_return,
+               coalesce(nullif(doc->>'je','')::numeric,0) amount
+          from records_data where tenant_id=$1 and kind='legacy.full.clrkdml'
+      ), agg as (
+        select btrim(coalesce(doc->>'rkdh','')) no,
+               count(*)::int line_cnt,
+               coalesce(sum(coalesce(nullif(doc->>'sl','')::numeric,0)),0) qty
+          from records_data where tenant_id=$1 and kind='legacy.full.clrkdnr'
+         group by 1
+      ), j as (
+        select h.*, coalesce(a.line_cnt,0) line_cnt, coalesce(a.qty,0) qty,
+               coalesce(b.doc->>'khjc', b.doc->>'khqc', '') supplier_name
+          from head h
+          left join agg a on a.no = h.no
+          left join records_data b on b.tenant_id=$1 and b.kind='legacy.full.pubkhxx'
+               and coalesce(b.doc->>'khdm','') = h.supplier_code
+      )`;
+
+    const where = `where ($2::text is null or j.no ilike $2::text or j.supplier_name ilike $2::text
+                      or j.supplier_code ilike $2::text)
+        and ( $3::text = 'all'
+           or ($3::text = 'return'    and j.is_return = 1)
+           or ($3::text = 'multiple'  and j.line_cnt > 1)
+           or ($3::text = 'no-amount' and j.amount = 0) )`;
+
+    const rows = await pool.query<Record<string, string>>(
+      `${base} select * from j ${where} order by j.in_date desc nulls last, j.no desc limit $4 offset $5`,
+      [tenantId, kw, view, pageSize, (page - 1) * pageSize]);
+    const totalR = await pool.query<{ c: string }>(
+      `${base} select count(*)::text c from j ${where}`, [tenantId, kw, view]);
+    const sumR = await pool.query<{ orders: string; amount: string; suppliers: string; returned: string }>(
+      `select count(*)::text orders,
+              coalesce(sum(coalesce(nullif(doc->>'je','')::numeric,0)),0)::text amount,
+              count(distinct coalesce(doc->>'gysdm',''))::text suppliers,
+              count(*) filter (where coalesce(doc->>'returnFlag','')='1')::text returned
+         from records_data where tenant_id=$1 and kind='legacy.full.clrkdml'`, [tenantId]);
+    const lineSumR = await pool.query<{ lines: string; qty: string }>(
+      `select count(*)::text lines,
+              coalesce(sum(coalesce(nullif(doc->>'sl','')::numeric,0)),0)::text qty
+         from records_data where tenant_id=$1 and kind='legacy.full.clrkdnr'`, [tenantId]);
+    const sm = sumR.rows[0];
+    const lm = lineSumR.rows[0];
+
+    return {
+      items: rows.rows.map((r) => ({
+        id: r.no,
+        receiptNo: r.no,
+        inDate: r.in_date ?? '',
+        supplierCode: r.supplier_code,
+        supplierName: r.supplier_name ?? '',
+        warehouse: r.warehouse,
+        handler: r.handler,
+        createdBy: r.created_by,
+        statusRaw: r.status_raw,
+        docType: r.doc_type,
+        sourceRaw: r.source_raw,
+        isReturn: String(r.is_return) === '1',
+        lineCount: Number(r.line_cnt ?? 0),
+        qty: round2(Number(r.qty ?? 0)),
+        amount: round2(Number(r.amount ?? 0)),
+      })),
+      total: Number(totalR.rows[0]?.c ?? 0), page, pageSize,
+      summary: {
+        orders: Number(sm?.orders ?? 0),
+        lines: Number(lm?.lines ?? 0),
+        amountTotal: round2(Number(sm?.amount ?? 0)),
+        qtyTotal: round2(Number(lm?.qty ?? 0)),
+        suppliers: Number(sm?.suppliers ?? 0),
+        returnedOrders: Number(sm?.returned ?? 0),
+      },
+      filters: { view, keyword: keyword || null },
+      note: '入库单 clrkdml 4,610 / 明细 clrkdnr 9,808；行单价为 0 的 0 行；'
+        + '单头金额与行汇总差异 <0.04%，金额直接用单头。出库那一半见「现场领料与材料出库」。',
+    };
+  });
+
+  routes.set('GET page/inventoryReceipts/{}/lines', async (input) => {
+    const rkdh = (paramsOf(input)['0'] ?? '').trim();
+    if (!rkdh) throw pageFail('MISSING_RECEIPT_NO', '入库单号必填', 400);
+    const tenantId = currentTenantId();
+    const head = await pool.query<{ doc: Record<string, unknown> }>(
+      `select doc from records_data where tenant_id=$1 and kind='legacy.full.clrkdml'
+          and btrim(doc->>'rkdh')=$2 limit 1`, [tenantId, rkdh]);
+    if (!head.rowCount) throw pageFail('NOT_FOUND', `入库单 ${rkdh} 不存在`, 404);
+    const lines = await pool.query<{ doc: Record<string, unknown> }>(
+      `select doc from records_data where tenant_id=$1 and kind='legacy.full.clrkdnr'
+          and btrim(doc->>'rkdh')=$2`, [tenantId, rkdh]);
+    const items = lines.rows.map((r) => {
+      const d = r.doc;
+      const qty = n(d.sl);
+      const price = n(d.dj);
+      return {
+        materialCode: String(d.cldm ?? ''),
+        quantity: round2(qty),
+        unitPrice: round2(price),
+        amount: round2(Number(d.je ?? 0)),
+        pieceWeight: round2(n(d.csj)),
+      };
+    });
+    const h = head.rows[0].doc;
+    return {
+      receiptNo: rkdh,
+      inDate: String(h.rksj ?? '').slice(0, 10),
+      supplierCode: String(h.gysdm ?? ''),
+      warehouse: String(h.dfck ?? ''),
+      handler: String(h.jsr ?? ''),
+      headAmount: round2(n(h.je)),
+      lineAmount: round2(items.reduce((s, x) => s + x.amount, 0)),
+      items,
+      total: items.length,
+      note: '明细金额取老库行 je；与「数量×单价」在入库侧一致（实测差异 <0.04%）。',
+    };
+  });
+
   routes.set('GET page/systemOverview', async () => {
     const tenantId = currentTenantId();
     // 只数"业务主干"的表，且都有索引/主键；records_data 这种大留档表单独给 kind 数，不做全表 count。

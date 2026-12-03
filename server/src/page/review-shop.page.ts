@@ -30,6 +30,7 @@ import { asPageInput, num, pageFail, str } from './page-support.js';
 import { readLegacyPage } from './legacy-query.js';
 import { currentTenantId } from '../http/request-context.js';
 import { createJsonStore } from '../db/json-store.js';
+import { RECORD_COLUMN_LABELS } from './report-column-labels.js';
 
 export interface ReviewShopRouteDef {
   path: string;
@@ -664,6 +665,17 @@ export function createReviewShopHandlers(pool: Pool): Map<string, HandlerFn> {
   });
 
   // ── 产品流转平衡（期初+入-出=期末）────────────────────
+  /**
+   * 物料收发平衡（不可按物料展开，原因见下）
+   *
+   * 编码断层（2026-12-04 实测，这决定了本页只能给全库与月度，不能给"按物料平衡表"）：
+   *   · 入库 clrkdnr / 出库 clckdnr 用的是 **材料代码 cldm**（3,225 / 3,347 个，原料视角：铝棒、纸箱）
+   *   · 结存 wlGyStore 用的是 **型材型号 wlxh**（585 个，产品视角：边条、内管）
+   *   · pubclxx 只有 cldm、wlmz 只有 wlxh，两表没有桥接键 —— 强行按"物料"join 只能猜。
+   *   所以本页给全库合计 + 按月的收发趋势；把三个口径混成一张"按物料"表就是造假。
+   *
+   * 平衡口径：期初由 期末−入+出 反推（老库无期初快照），单位 kg，三者同口径（实测差额 0）。
+   */
   routes.set('GET page/product-flow-balance', async (input) => {
     const { query } = asPageInput(input);
     const tenantId = currentTenantId();
@@ -680,8 +692,56 @@ export function createReviewShopHandlers(pool: Pool): Map<string, HandlerFn> {
     const inflow = round2(Number(inR.rows[0]?.s ?? 0));
     const outflow = round2(Number(outR.rows[0]?.s ?? 0));
     const closing = round2(Number(closeR.rows[0]?.s ?? 0));
-    // 期初 = 期末 - 入 + 出（用真实结存反推，不假设 0）
     const opening = round2(closing - inflow + outflow);
+
+    // 月度收发：入库按 rksj、出库按 lysj，各自真实日期
+    // 入库日期在单头 clrkdml.rksj 上（明细行没有 rksj），必须 join 单头取月份
+    const inMonth = await pool.query<{ m: string; qty: string; cnt: string }>(
+      `select left(coalesce(m.doc->>'rksj',''),7) m,
+              coalesce(sum(nullif(r.doc->>'sl','')::numeric),0)::text qty,
+              count(distinct coalesce(r.doc->>'rkdh',''))::text cnt
+         from records_data r
+         join records_data m on m.tenant_id=r.tenant_id and m.kind='legacy.full.clrkdml'
+              and btrim(m.doc->>'rkdh') = btrim(r.doc->>'rkdh')
+        where r.tenant_id=$1 and r.kind='legacy.full.clrkdnr'
+          and coalesce(m.doc->>'rksj','') <> '' group by 1`, [tenantId]);
+    const outMonth = await pool.query<{ m: string; qty: string; cnt: string }>(
+      `select left(coalesce(doc->>'lysj',''),7) m,
+              coalesce(sum(nullif(doc->>'sl','')::numeric),0)::text qty,
+              count(distinct coalesce(doc->>'ckdh',''))::text cnt
+         from records_data where tenant_id=$1 and kind='legacy.full.clckdnr'
+          and coalesce(doc->>'lysj','') <> '' group by 1`, [tenantId]);
+
+    const monthMap = new Map<string, { inQty: number; inOrders: number; outQty: number; outOrders: number }>();
+    const touch = (m: string) => {
+      const cur = monthMap.get(m) ?? { inQty: 0, inOrders: 0, outQty: 0, outOrders: 0 };
+      monthMap.set(m, cur);
+      return cur;
+    };
+    for (const r of inMonth.rows) {
+      if (!/^\d{4}-\d{2}$/.test(r.m)) continue;
+      const cur = touch(r.m);
+      cur.inQty = round2(Number(r.qty));
+      cur.inOrders = Number(r.cnt);
+    }
+    for (const r of outMonth.rows) {
+      if (!/^\d{4}-\d{2}$/.test(r.m)) continue;
+      const cur = touch(r.m);
+      cur.outQty = round2(Number(r.qty));
+      cur.outOrders = Number(r.cnt);
+    }
+    const months = [...monthMap.entries()]
+      .sort((a, b) => (a[0] < b[0] ? 1 : -1))
+      .map(([month, v]) => ({
+        month,
+        inQty: v.inQty,
+        outQty: v.outQty,
+        inOrders: v.inOrders,
+        outOrders: v.outOrders,
+        netQty: round2(v.inQty - v.outQty),
+      }));
+    const netTotal = round2(inflow - outflow);
+
     const rows = [{
       id: 'TOTAL',
       item: '全部物料',
@@ -693,10 +753,14 @@ export function createReviewShopHandlers(pool: Pool): Map<string, HandlerFn> {
       summary: {
         rowCount: 1, unbalancedCount: 0,
         totalOpening: opening, totalInflow: inflow, totalOutflow: outflow, totalClosing: closing,
+        netChange: netTotal,
         skuCount: Number(closeR.rows[0]?.n ?? 0),
+        monthCount: months.length,
       },
+      months,
       page: Math.max(1, num(query?.page, 1)), pageSize: 20,
-      note: '期初由 期末-入+出 反推（老库无期初快照）；入出库单位为 kg，与结存同口径',
+      note: '期初由 期末-入+出 反推（老库无期初快照）。入库按材料代码、结存按型材型号，两套编码无桥接键，'
+        + '故只给全库与月度，不做"按物料"平衡表。',
     };
   });
 
@@ -1174,6 +1238,17 @@ export function createReviewShopHandlers(pool: Pool): Map<string, HandlerFn> {
     };
   });
 
+  /**
+   * 报表字段清单（reportColumnsDraft）
+   *
+   * 能力边界（2026-12-04 核实）：只有 GET，没有 POST/PUT —— 老库没有"报表列配置"实体，
+   * 也没有对应写通道。所以本页不是"配置列"，而是"看清有哪些列、每列是什么"：
+   * 字段名 + 中文含义（从列语义字典抽）+ 第一行样例值。
+   *
+   * 三张表按 reportId 切换：default=订单 khddml / purchase=采购 cljhcgdml / production=报工 produceFinishDetails。
+   * 字典里个别条目写的是备注而不是含义（如 dhzjs「主表该列降级为汇总视图口径」），
+   * 这类 label 留空，由页面退回显示字段名并单列说明，不硬编一个错的含义。
+   */
   routes.set('GET page/reportColumnsDraft', async (input) => {
     const { query } = asPageInput(input);
     const reportId = str(query?.reportId) ?? 'default';
@@ -1182,14 +1257,31 @@ export function createReviewShopHandlers(pool: Pool): Map<string, HandlerFn> {
     const cur = await store.get<Record<string, unknown>>('reportColumnsDraft', key);
     const TABLES: Record<string, string> = { default: 'khddml', purchase: 'cljhcgdml', production: 'produceFinishDetails' };
     const table = TABLES[reportId] ?? 'khddml';
+    const labels = RECORD_COLUMN_LABELS[table] ?? {};
     const r = await readLegacyPage<Record<string, unknown>>(pool, { table, page: 1, pageSize: 1 });
-    const columns = r.items.length ? Object.keys(r.items[0]).filter((c) => c !== '_key') : [];
+    const sample = r.items[0] ?? {};
+    const columns = Object.keys(sample).filter((c) => c !== '_key');
     return {
       reportId,
-      items: columns.map((c, i) => ({ id: c, column: c, order: i + 1, visible: true })),
+      table,
+      items: columns.map((c, i) => {
+        const sem = labels[c];
+        const raw = sample[c];
+        const sampleText = raw === null || raw === undefined || raw === '' ? '' : String(raw).slice(0, 40);
+        return {
+          id: c,
+          column: c,
+          order: i + 1,
+          visible: true,
+          label: sem?.label || '',
+          desc: sem?.desc || '',
+          sample: sampleText,
+        };
+      }),
       total: columns.length,
       draft: cur ? cur.doc : null,
       source: `legacy.full.${table}`,
+      note: '只读：服务端没有列配置的写通道。label 为空表示字典里该条只写了备注，请看 desc。',
     };
   });
 
