@@ -52,6 +52,7 @@ export const MOLD_TOOLING_PAGES: MoldRouteDef[] = [
   { path: 'mold/identity', method: 'GET', kind: 'query' },
   { path: 'tooling', method: 'GET', kind: 'query' },
   { path: 'tooling/lifecycle', method: 'GET', kind: 'query' },
+  { path: 'tooling/records', method: 'GET', kind: 'query' },
   { path: 'tooling-task-route', method: 'GET', kind: 'query' },
 ];
 
@@ -455,6 +456,154 @@ export function createMoldToolingHandlers(pool: Pool): Map<string, HandlerFn> {
       molds: items.slice(start, start + pageSize),
       total: items.length, page, pageSize,
       note: 'overdueMaintenance 恒 0：老库无保养计划表（mold 模块只记返修），要算逾期需先建保养周期',
+    };
+  });
+
+  /**
+   * 模具处置记录（mjsyjl，6,805 行 / 6,212 付模具）
+   *
+   * 位置：模具管理的"为什么会停用/报废"这一段。`/more/tooling` 看的是模具清单
+   * （编号/名称/使用次数/最后使用），`tooling/lifecycle` 看的是设计寿命；
+   * 这页看的是**处置原因**——哪类问题把模具搞下来的。
+   *
+   * 数据画像（2026-12-04 实测）：
+   *   · 6,805 条记录覆盖 6,212 付模具，绝大多数模具只有 1 条（最多的 9 条），
+   *     所以它不是流水日志，而是"每付模具的处置登记"。
+   *   · `bz`（备注）97.4% 有值：商务原因 1,886 / 裂桥 1,176 / 初始化 439 /
+   *     拉毛 423 / 裂角 255 / 外径大 251 / 超厚 219 / 无模 180 / 改尺寸 92 / 超重 88。
+   *   · `mjzt` 无码值字典，但与 bz 交叉后语义清晰：
+   *     02 = 初始化（612 条里 439 是"初始化"）、03 = 技术处置（裂桥/拉毛/裂角…）、
+   *     08 = 商务处置（1,841 条是"商务原因"）、14 = 启用报废模具。故按此标注并说明是推断。
+   *   · `scbz`（生产班组）91% 为空、`produceWeight` 94% 为 0 —— 这两列如实标缺，不补假数。
+   */
+  routes.set('GET tooling/records', async (input) => {
+    const { query } = asPageInput(input);
+    const page = Math.max(1, num(query?.page, 1));
+    const pageSize = Math.min(200, num(query?.pageSize, 20));
+    const keyword = str(query?.keyword)?.trim() ?? '';
+    const reason = str(query?.reason)?.trim() ?? '';
+    // all=全部 / tech=技术处置 / business=商务处置 / init=初始化 / other=其它
+    const view = ['tech', 'business', 'init', 'other'].includes(String(query?.view ?? ''))
+      ? String(query?.view)
+      : 'all';
+    const tenantId = currentTenantId();
+    const kw = keyword ? `%${keyword}%` : null;
+    const rsn = reason || null;
+
+    // mjzt 码值 → 处置大类（推断依据：与 bz 的交叉分布，老库无字典）
+    const TYPE_LABEL: Record<string, string> = {
+      '01': '码值 01（未识别）',
+      '02': '初始化',
+      '03': '技术处置',
+      '08': '商务处置',
+      '13': '码值 13（未识别）',
+      '14': '启用报废模具',
+    };
+
+    const base = `
+      with r as (
+        select btrim(coalesce(doc->>'mjbh','')) mold_code,
+               left(coalesce(doc->>'zdrq',''),10) posted_on,
+               coalesce(doc->>'bz','') reason,
+               coalesce(doc->>'mjzt','') type_code,
+               coalesce(nullif(doc->>'produceWeight','')::numeric,0) weight,
+               coalesce(nullif(doc->>'factMz','')::numeric,0) fact_mz,
+               coalesce(doc->>'cs1OutR','') param1,
+               coalesce(doc->>'cs2InnerR','') param2,
+               coalesce(doc->>'cs3Thickness','') param3,
+               coalesce(doc->>'scbz','') crew,
+               coalesce(doc->>'scsb','') device,
+               coalesce(doc->>'zdr','') maker,
+               coalesce(doc->>'rbdh','') report_no
+          from records_data where tenant_id=$1 and kind='legacy.full.mjsyjl'
+      )`;
+
+    const where = `where ($2::text is null or r.mold_code ilike $2::text or r.reason ilike $2::text)
+        and ($3::text is null or r.reason = $3::text)
+        and ( $4::text = 'all'
+           or ($4::text = 'tech'     and r.type_code = '03')
+           or ($4::text = 'business' and r.type_code = '08')
+           or ($4::text = 'init'     and r.type_code = '02')
+           or ($4::text = 'other'    and r.type_code not in ('02','03','08')) )`;
+
+    const rows = await pool.query<Record<string, string>>(
+      `${base} select * from r ${where}
+        order by r.posted_on desc nulls last, r.mold_code limit $5 offset $6`,
+      [tenantId, kw, rsn, view, pageSize, (page - 1) * pageSize]);
+    const totalR = await pool.query<{ n: string }>(
+      `${base} select count(*)::text n from r ${where}`, [tenantId, kw, rsn, view]);
+
+    // 原因分布：这是「哪类问题最多」的直接答案，独立于当前页
+    const reasonR = await pool.query<{ reason: string; n: string; molds: string; first: string; last: string }>(
+      `select coalesce(doc->>'bz','(未填)') reason,
+              count(*)::text n,
+              count(distinct coalesce(doc->>'mjbh',''))::text molds,
+              min(left(coalesce(doc->>'zdrq',''),10)) first,
+              max(left(coalesce(doc->>'zdrq',''),10)) last
+         from records_data where tenant_id=$1 and kind='legacy.full.mjsyjl'
+        group by 1 order by count(*) desc limit 30`, [tenantId]);
+
+    const sumR = await pool.query<{
+      n: string; molds: string; with_reason: string; with_crew: string; with_weight: string;
+      mn: string; mx: string; tech: string; business: string; init: string; other: string;
+    }>(
+      `select count(*)::text n,
+              count(distinct coalesce(doc->>'mjbh',''))::text molds,
+              count(*) filter (where coalesce(doc->>'bz','') <> '')::text with_reason,
+              count(*) filter (where coalesce(doc->>'scbz','') <> '')::text with_crew,
+              count(*) filter (where coalesce(nullif(doc->>'produceWeight','')::numeric,0) > 0)::text with_weight,
+              min(left(coalesce(doc->>'zdrq',''),10)) mn,
+              max(left(coalesce(doc->>'zdrq',''),10)) mx,
+              count(*) filter (where doc->>'mjzt'='03')::text tech,
+              count(*) filter (where doc->>'mjzt'='08')::text business,
+              count(*) filter (where doc->>'mjzt'='02')::text init,
+              count(*) filter (where coalesce(doc->>'mjzt','') not in ('02','03','08'))::text other
+         from records_data where tenant_id=$1 and kind='legacy.full.mjsyjl'`, [tenantId]);
+    const sm = sumR.rows[0];
+
+    const yearR = await pool.query<{ y: string; n: string }>(
+      `select left(coalesce(doc->>'zdrq',''),4) y, count(*)::text n
+         from records_data where tenant_id=$1 and kind='legacy.full.mjsyjl'
+          and coalesce(doc->>'zdrq','') <> '' group by 1 order by 1 desc`, [tenantId]);
+
+    return {
+      items: rows.rows.map((r) => ({
+        id: `${r.mold_code}:${r.posted_on}:${r.reason}`,
+        moldCode: r.mold_code,
+        postedOn: r.posted_on,
+        reason: r.reason || '(未填)',
+        typeCode: r.type_code,
+        typeLabel: TYPE_LABEL[r.type_code] ?? `码值 ${r.type_code}`,
+        produceWeight: round2(Number(r.weight ?? 0)),
+        factMz: round2(Number(r.fact_mz ?? 0)),
+        // cs1/cs2/cs3 老库 95% 填的是字面 "0"，不过滤会在表里铺满 "0 / 0 / 0"
+        params: [r.param1, r.param2, r.param3].filter((v) => v && v !== '0' && Number(v) > 0),
+        crew: r.crew,
+        device: r.device,
+        reportNo: r.report_no,
+      })),
+      total: Number(totalR.rows[0]?.n ?? 0), page, pageSize,
+      reasons: reasonR.rows.map((x) => ({
+        reason: x.reason, count: Number(x.n), molds: Number(x.molds),
+        firstSeen: x.first ?? '', lastSeen: x.last ?? '',
+      })),
+      yearStats: yearR.rows.filter((x) => /^\d{4}$/.test(x.y)).map((x) => ({ year: x.y, count: Number(x.n) })),
+      summary: {
+        records: Number(sm?.n ?? 0),
+        molds: Number(sm?.molds ?? 0),
+        withReason: Number(sm?.with_reason ?? 0),
+        withCrew: Number(sm?.with_crew ?? 0),
+        withWeight: Number(sm?.with_weight ?? 0),
+        dateRange: sm?.mn ? `${sm.mn} ~ ${sm.mx}` : '',
+        techRecords: Number(sm?.tech ?? 0),
+        businessRecords: Number(sm?.business ?? 0),
+        initRecords: Number(sm?.init ?? 0),
+        otherRecords: Number(sm?.other ?? 0),
+      },
+      filters: { view, keyword: keyword || null, reason: reason || null },
+      note: 'mjsyjl 是模具处置登记（每付模具约 1 条），不是使用流水。'
+        + 'mjzt 码值老库无字典，按与 bz 的交叉分布标注为 初始化/技术处置/商务处置/启用报废模具，'
+        + '属推断而非字典结论。scbz（生产班组）91% 为空、produceWeight 94% 为 0，如实标缺。',
     };
   });
 
