@@ -1313,31 +1313,124 @@ export function createReviewShopHandlers(pool: Pool): Map<string, HandlerFn> {
     };
   });
 
-  // ── 期间重开申请 ──────────────────────────────────────
+  // ── 会计期间台账（原「期间重开申请」）──────────────────
+  /**
+   * 会计期间台账（periodReopen）
+   *
+   * 2026-12-04 核实，原实现有两处硬错：
+   *   ① 数据源用错了：它拿 `clpdbnr` 按 kjqj 分月，把每月行数当成"已结账期间"，
+   *      并且**硬编码 `closed: true`**。但 `clpdbnr` 是**材料盘点单明细**
+   *      （stock_count_line：批号/材料/核算数量/实际库存/本月购入耗用额），跟结账无关。
+   *   ② 注释写"重开申请写新实体 periodReopenRequest"，但服务端**没有任何写路由**，
+   *      页面上的"申请重开"从来没有落过库。
+   *
+   * 真实的会计期间主数据是 `kjqj` 表：84 个期间 202101–202712，带 ksrq/jsrq/jz。
+   * 而 `jz`（结账标志）**84 个期间全是 0 —— 一次都没结过账**。
+   * 所以「反结账」在这套数据里没有对象；本页改定为「期间台账 + 覆盖缺口」：
+   * 每期对照「盘点明细行数」与「入库单数」，让"哪些月有业务没盘点"直接可见。
+   */
   routes.set('GET page/periodReopen', async (input) => {
     const { query } = asPageInput(input);
     const page = Math.max(1, num(query?.page, 1));
     const pageSize = Math.min(200, num(query?.pageSize, 20));
+    const year = str(query?.year)?.trim() ?? '';
+    // all=全部 / closed=已结账 / with-count=有盘点 / with-receipt=有入库 / empty=无盘点无入库
+    const view = ['closed', 'with-count', 'with-receipt', 'empty'].includes(String(query?.view ?? ''))
+      ? String(query?.view)
+      : 'all';
     const tenantId = currentTenantId();
-    const store = storeOf();
-    const ours = await store.list<Record<string, unknown>>(KIND_PERIOD_REOPEN, { limit: 500 });
-    // 已结账期间（clrkdml.jzzt='01' 的 kjqj 月份）
-    const closed = await pool.query<{ period: string; cnt: string }>(
-      `select left(coalesce(doc->>'kjqj',''),6) period, count(*)::text cnt
+
+    // 盘点明细：clpdbnr 按 kjqj 归集（行数/数量/金额）
+    const counts = await pool.query<{ qj: string; lines: string; qty: string; amt: string; zero_qty: string; zero_price: string }>(
+      `select coalesce(doc->>'kjqj','') qj,
+              count(*)::text lines,
+              coalesce(sum(coalesce(nullif(doc->>'hssl','')::numeric,0)),0)::text qty,
+              coalesce(sum(coalesce(nullif(doc->>'price','')::numeric,0)
+                         * coalesce(nullif(doc->>'hssl','')::numeric,0)),0)::text amt,
+              count(*) filter (where coalesce(nullif(doc->>'hssl','')::numeric,0)=0)::text zero_qty,
+              count(*) filter (where coalesce(nullif(doc->>'price','')::numeric,0)=0)::text zero_price
          from records_data where tenant_id=$1 and kind='legacy.full.clpdbnr'
-          and coalesce(doc->>'kjqj','') <> '' group by 1 order by 1 desc limit 24`,
-      [tenantId]);
-    const items = [
-      ...closed.rows.map((x) => ({
-        id: `PERIOD-${x.period}`, period: x.period, closed: true, rowCount: Number(x.cnt),
-        reopenStatus: ours.some((o) => String((o.doc as { period?: string }).period ?? '') === x.period) ? 'requested' : 'none',
-      })),
-      ...ours.map((o) => ({ id: o.key, period: String((o.doc as { period?: string }).period ?? ''), closed: true, rowCount: 0, reopenStatus: 'requested', reason: (o.doc as { reason?: string }).reason ?? '' })),
-    ];
-    const start = (page - 1) * pageSize;
+          and coalesce(doc->>'kjqj','') <> '' group by 1`, [tenantId]);
+    const countMap = new Map(counts.rows.map((x) => [x.qj, x]));
+
+    // 入库单：clrkdml.rksj 的月份（2024-09 → 202409），与期间编码对齐
+    const receipts = await pool.query<{ qj: string; orders: string; qty: string; amt: string }>(
+      `select replace(left(coalesce(doc->>'rksj',''),7),'-','') qj,
+              count(*)::text orders,
+              coalesce(sum(coalesce(nullif(doc->>'je','')::numeric,0)),0)::text amt,
+              '0' qty
+         from records_data where tenant_id=$1 and kind='legacy.full.clrkdml'
+          and coalesce(doc->>'rksj','') <> '' group by 1`, [tenantId]);
+    const receiptMap = new Map(receipts.rows.map((x) => [x.qj, x]));
+
+    const periodR = await pool.query<{ doc: Record<string, string> }>(
+      `select doc from records_data where tenant_id=$1 and kind='legacy.full.kjqj'
+        ${year ? "and left(coalesce(doc->>'qj',''),4)=$2" : ''}
+        order by doc->>'qj' desc`,
+      year ? [tenantId, year] : [tenantId]);
+
+    const all = periodR.rows.map((r) => {
+      const qj = String(r.doc.qj ?? '');
+      const c = countMap.get(qj);
+      const rc = receiptMap.get(qj);
+      const lines = Number(c?.lines ?? 0);
+      const orders = Number(rc?.orders ?? 0);
+      return {
+        id: qj,
+        period: qj,
+        periodLabel: qj.length === 6 ? `${qj.slice(0, 4)}-${qj.slice(4)}` : qj,
+        year: qj.slice(0, 4),
+        startDate: String(r.doc.ksrq ?? '').slice(0, 10),
+        endDate: String(r.doc.jsrq ?? '').slice(0, 10),
+        closed: String(r.doc.jz ?? '0') === '1',
+        closedRaw: String(r.doc.jz ?? ''),
+        countLines: lines,
+        countQty: round2(Number(c?.qty ?? 0)),
+        countAmount: round2(Number(c?.amt ?? 0)),
+        countZeroQtyLines: Number(c?.zero_qty ?? 0),
+        countZeroPriceLines: Number(c?.zero_price ?? 0),
+        receiptOrders: orders,
+        receiptAmount: round2(Number(rc?.amt ?? 0)),
+        status:
+          lines > 0 && orders > 0 ? 'BOTH'
+            : lines > 0 ? 'COUNT_ONLY'
+              : orders > 0 ? 'RECEIPT_ONLY'
+                : 'EMPTY',
+      };
+    });
+
+    const filtered = all.filter((x) => {
+      if (view === 'closed') return x.closed;
+      if (view === 'with-count') return x.countLines > 0;
+      if (view === 'with-receipt') return x.receiptOrders > 0;
+      if (view === 'empty') return x.countLines === 0 && x.receiptOrders === 0;
+      return true;
+    });
+
+    const summary = {
+      periods: all.length,
+      closedPeriods: all.filter((x) => x.closed).length,
+      countPeriods: all.filter((x) => x.countLines > 0).length,
+      receiptPeriods: all.filter((x) => x.receiptOrders > 0).length,
+      countLines: all.reduce((s2, x) => s2 + x.countLines, 0),
+      receiptOrders: all.reduce((s2, x) => s2 + x.receiptOrders, 0),
+      receiptAmount: round2(all.reduce((s2, x) => s2 + x.receiptAmount, 0)),
+      /** 有入库但完全没盘点 —— 这些月的盘盈盘亏无从核对 */
+      receiptWithoutCount: all.filter((x) => x.receiptOrders > 0 && x.countLines === 0).length,
+      periodRange: all.length ? `${all[all.length - 1].periodLabel} ~ ${all[0].periodLabel}` : '',
+      years: [...new Set(all.map((x) => x.year))].sort().reverse(),
+    };
+
+    const startIdx = (page - 1) * pageSize;
     return {
-      items: items.slice(start, start + pageSize), total: items.length, page, pageSize,
-      note: '已结期间来自 clpdbnr.kjqj（会计期间）；重开申请写新实体 periodReopenRequest',
+      items: filtered.slice(startIdx, startIdx + pageSize),
+      total: filtered.length, page, pageSize,
+      summary,
+      filters: { view, year: year || null },
+      note: '会计期间主数据取自 kjqj（84 个期间，jz 结账标志全部为 0 —— 老库从未结账，'
+        + '所以「反结账」没有对象，服务端也没有结账/反结账写通道）。'
+        + '盘点明细取自 clpdbnr（材料盘点单明细），入库单取自 clrkdml.rksj。'
+        + '两者月份区间完全不相交：盘点只有 202407/202408，入库从 202409 才开始。',
     };
   });
 
