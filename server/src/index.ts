@@ -76,6 +76,7 @@ import { LEDGER_EXTRAS_PAGES, createLedgerExtrasHandlers } from './page/ledger-e
 import { PAGE_AGGREGATES_PAGES, createPageAggregateHandlers } from './page/page-aggregates.page.js';
 import { PURCHASE_FLOW_PAGES, createPurchaseFlowHandlers } from './page/purchase-flow.page.js';
 import { MOLD_TOOLING_PAGES, createMoldToolingHandlers } from './page/mold-tooling.page.js';
+import { SHIPPING_PAGES, createShippingHandlers } from './page/shipping.page.js';
 import { ORDER_PRODUCTION_PAGES, createOrderProductionHandlers } from './page/order-production.page.js';
 import { ROUTE_ALIAS_PAGES, createRouteAliasHandlers } from './page/route-aliases.page.js';
 import { HR_DESIGN_PAGES, createHrDesignHandlers } from './page/hr-design.page.js';
@@ -347,6 +348,7 @@ async function main(): Promise<void> {
       // 前置已写死路径的补齐：采购族 12 条 / 模具工装族 14 条
       { defs: PURCHASE_FLOW_PAGES, make: createPurchaseFlowHandlers },
       { defs: MOLD_TOOLING_PAGES, make: createMoldToolingHandlers },
+      { defs: SHIPPING_PAGES, make: createShippingHandlers },
       // 订单/销售/生产三族 17 条
       { defs: ORDER_PRODUCTION_PAGES, make: createOrderProductionHandlers },
       // 路径别名薄包装 23 条（后端已有能力，前端调的是另一个路径）
