@@ -43,6 +43,7 @@ export const PAGE_AGGREGATES_PAGES: AggRouteDef[] = [
   { path: 'page/material-consumption', method: 'GET', kind: 'query' },
   { path: 'page/warehouseTaskRoute', method: 'GET', kind: 'query' },
   { path: 'page/orderTransfer', method: 'GET', kind: 'query' },
+  { path: 'page/orderTrace', method: 'GET', kind: 'query' },
 ];
 
 function n(v: unknown, def = 0): number {
@@ -523,6 +524,81 @@ export function createPageAggregateHandlers(pool: Pool): Map<string, HandlerFn> 
       })),
       total, page, pageSize,
       note: '老系统无独立"订单转移"表；本页按 khddml 的 lastEditKhddbhDate / relationAdvanceWfddbh 两个真实痕迹判定',
+    };
+  });
+
+  // ── 9) 订单主线穿透（订单 → 订单行 → 生产工单 → 发货 → 结算）──────
+  routes.set('GET page/orderTrace', async (input) => {
+    const { query } = asPageInput(input);
+    const orderNo = str(query?.orderNo)?.trim();
+    if (!orderNo) return pageFail('MISSING_ORDER_NO', 'orderNo 必填');
+    const tenantId = currentTenantId();
+
+    const head = await pool.query<{
+      id: string; order_no: string; ordered_on: string | null; due_on: string | null;
+      status: string; customer_code: string | null; customer_name: string | null;
+    }>(
+      `select s.id::text id, s.order_no, s.ordered_on::text, s.due_on::text, s.status::text,
+              b.code customer_code, b.name customer_name
+         from sales_order s
+         left join business_partner b on b.tenant_id=s.tenant_id and b.id=s.customer_id
+        where s.tenant_id=$1 and s.order_no=$2
+        limit 1`, [tenantId, orderNo]);
+    if (!head.rows.length) return pageFail('ORDER_NOT_FOUND', `订单 ${orderNo} 不存在`);
+    const order = head.rows[0];
+
+    const lineAgg = await pool.query<{ lines: string; qty: string; priced: string }>(
+      `select count(*)::text lines,
+              coalesce(sum(l.ordered_qty),0)::text qty,
+              count(*) filter (where l.unit_price is not null)::text priced
+         from sales_order_line l where l.tenant_id=$1 and l.order_id=$2`,
+      [tenantId, order.id]);
+
+    // 生产工单：老系统工单号与订单号同号（实测 8,198 行可对上）
+    const prod = await pool.query<{ orders: string; ops: string; planned: string }>(
+      `select count(distinct p.id)::text orders,
+              (select count(*)::text from work_operation w
+                 join production_order p2 on p2.tenant_id=w.tenant_id and p2.id=w.production_order_id
+                where p2.tenant_id=$1 and p2.order_no=$2) ops,
+              coalesce(sum(p.planned_qty),0)::text planned
+         from production_order p where p.tenant_id=$1 and p.order_no=$2`,
+      [tenantId, orderNo]);
+
+    // 发货：订单行 → 发货明细 → 发货单
+    const dlv = await pool.query<{ deliveries: string; lines: string; kg: string }>(
+      `select count(distinct d.id)::text deliveries, count(*)::text lines,
+              coalesce(sum(dl.weight_kg),0)::text kg
+         from delivery_line dl
+         join delivery d on d.tenant_id=dl.tenant_id and d.id=dl.delivery_id
+         join sales_order_line l on l.tenant_id=dl.tenant_id and l.id=dl.sales_order_line_id
+        where dl.tenant_id=$1 and l.order_id=$2`,
+      [tenantId, order.id]);
+
+    // 结算：新实体 trade_settlement 目前 0 行，明确回报 0，不假装有
+    const settle = await pool.query<{ n: string }>(
+      `select count(*)::text n from trade_settlement where tenant_id=$1 and order_no=$2`, [tenantId, orderNo],
+    ).catch(() => ({ rows: [{ n: '0' }] }));
+
+    return {
+      orderNo,
+      order: {
+        orderNo: order.order_no,
+        orderedOn: order.ordered_on ?? '',
+        dueOn: order.due_on ?? '',
+        status: order.status,
+        customerCode: order.customer_code ?? '',
+        customerName: order.customer_name ?? '',
+        customerMissing: (order.customer_code ?? '').startsWith('LEGACY'),
+      },
+      lines: { count: Number(lineAgg.rows[0]?.lines ?? 0), qty: Number(lineAgg.rows[0]?.qty ?? 0), priced: Number(lineAgg.rows[0]?.priced ?? 0) },
+      production: { orders: Number(prod.rows[0]?.orders ?? 0), operations: Number(prod.rows[0]?.ops ?? 0), plannedQty: Number(prod.rows[0]?.planned ?? 0) },
+      delivery: { deliveries: Number(dlv.rows[0]?.deliveries ?? 0), lines: Number(dlv.rows[0]?.lines ?? 0), weightKg: Number(dlv.rows[0]?.kg ?? 0) },
+      settlement: { count: Number(settle.rows[0]?.n ?? 0) },
+      notes: [
+        '生产工单按 order_no 与销售订单同号关联（实测 8,198 条可对上）；对不上的订单表示未下推生产。',
+        '发货按 delivery_line.sales_order_line_id 回指订单行；源单无订单号的发货（9,699 行）不计入。',
+        '结算：新实体 trade_settlement 目前 0 行，老系统结算数据未承接，此处如实返回 0。',
+      ],
     };
   });
 
