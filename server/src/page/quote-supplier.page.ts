@@ -532,54 +532,145 @@ export function createQuoteSupplierHandlers(pool: Pool): Map<string, HandlerFn> 
   });
 
   // ── 供应商比价（同一物料不同供应商单价）──────────────────
+  /**
+   * 同物料多供应商比价（supplier-comparison）
+   *
+   * 位置：采购决策。同一物料在不同供应商的采购单价差多少、该找谁买。
+   *
+   * 2026-12-04 核实后修正三处：
+   *   ① **必须按单位分组**。`cljhcgdnr.cgxj` 的计量单位不统一（个 3,060 / 件 1,715 /
+   *      只 979 / kg 650 / 支 544 …），不分组就会把「每 kg」和「每个」直接比大小。
+   *   ② 原实现把只有 1 家供应商的物料也算进结果（1,237 条），那些 spread 恒 0、
+   *      没有比价意义。真正有 ≥2 家可比的物料只有 **107 个**。
+   *   ③ `materialName` 恒为空（采购明细只有规格 wlgg），`supplierId` 没有名字。
+   *      名称分别从 `pubclxx.clmc` 与 `pubkhxx.khjc/khqc` 补。
+   *
+   * 口径提醒：`khdm` 在采购明细上装的是**供应商**（实测 9,097 行 khlb=02、74 行 03，
+   * 无一行纯客户）；字典里标"客户代码"是通用写法。
+   */
   routes.set('GET supplier-comparison', async (input) => {
     const { query } = asPageInput(input);
     const page = Math.max(1, num(query?.page, 1));
     const pageSize = Math.min(100, num(query?.pageSize, 20));
+    const keyword = str(query?.keyword);
+    // all=全部有报价的物料 / multi=仅 ≥2 家供应商（默认视图）
+    const view = String(query?.view ?? '') === 'all' ? 'all' : 'multi';
     const tenantId = currentTenantId();
-    const kw = str(query?.keyword);
-    // 按物料聚合：每个物料下各供应商的最低价
-    const r = await pool.query<{ cldm: string; wlgg: string; khdm: string; price: string; cnt: string }>(
-      `select coalesce(doc->>'cldm','') cldm, max(coalesce(doc->>'wlgg','')) wlgg,
-              coalesce(doc->>'khdm','') khdm,
-              min(coalesce(nullif(doc->>'cgxj','')::numeric,0))::text price,
-              count(*)::text cnt
-         from records_data where tenant_id=$1 and kind='legacy.full.cljhcgdnr'
-          and coalesce(doc->>'cldm','') <> '' and coalesce(nullif(doc->>'cgxj','')::numeric,0) > 0
-          ${kw ? "and (coalesce(doc->>'cldm','') ilike $2 or coalesce(doc->>'wlgg','') ilike $2)" : ''}
-        group by 1,3 order by 1`,
-      kw ? [tenantId, `%${kw}%`] : [tenantId]);
-    // 按物料归并
-    const byMat = new Map<string, { wlgg: string; quotes: Array<{ supplierId: string; unitPrice: number; lineCount: number }> }>();
-    for (const row of r.rows) {
-      const cur = byMat.get(row.cldm) ?? { wlgg: row.wlgg, quotes: [] };
-      cur.quotes.push({ supplierId: row.khdm, unitPrice: round2(Number(row.price)), lineCount: Number(row.cnt) });
-      byMat.set(row.cldm, cur);
+    const kw = keyword ? `%${keyword}%` : null;
+
+    const base = `
+      with l as (
+        select coalesce(doc->>'cldm','') cldm,
+               coalesce(doc->>'jldw','') unit,
+               coalesce(doc->>'khdm','') supplier_code,
+               coalesce(nullif(doc->>'cgxj','')::numeric,0) price,
+               coalesce(doc->>'wlgg','') spec
+          from records_data where tenant_id=$1 and kind='legacy.full.cljhcgdnr'
+           and coalesce(doc->>'cldm','') <> ''
+           and coalesce(nullif(doc->>'cgxj','')::numeric,0) > 0
+      ), g as (
+        select cldm, unit, supplier_code,
+               min(price) price, count(*)::int line_cnt, max(spec) spec
+          from l group by 1,2,3
+      ), m as (
+        select cldm, unit,
+               count(*)::int supplier_cnt,
+               min(price) low, max(price) high,
+               max(spec) spec
+          from g group by 1,2
+      )`;
+
+    const where = `where ($2::text is null or m.cldm ilike $2::text or m.spec ilike $2::text
+                        or exists (select 1 from records_data p where p.tenant_id=$1
+                                    and p.kind='legacy.full.pubclxx'
+                                    and p.doc->>'cldm'=m.cldm and p.doc->>'clmc' ilike $2::text))
+        and ( $3::text = 'all' or m.supplier_cnt >= 2 )`;
+
+    const rows = await pool.query<Record<string, string>>(
+      `${base} select m.*, coalesce(p.doc->>'clmc','') material_name
+         from m
+         left join records_data p on p.tenant_id=$1 and p.kind='legacy.full.pubclxx'
+              and coalesce(p.doc->>'cldm','') = m.cldm
+        ${where}
+        order by (m.high - m.low) desc limit $4 offset $5`,
+      [tenantId, kw, view, pageSize, (page - 1) * pageSize]);
+    const totalR = await pool.query<{ n: string }>(
+      `${base} select count(*)::text n from m ${where}`, [tenantId, kw, view]);
+
+    // 每个物料的各供应商报价（只取当前页用到的 cldm+unit）
+    const pairs = rows.rows.map((r) => ({ cldm: r.cldm, unit: r.unit }));
+    const quoteR = pairs.length
+      ? await pool.query<{ cldm: string; unit: string; code: string; price: string; cnt: string }>(
+        `select coalesce(doc->>'cldm','') cldm, coalesce(doc->>'jldw','') unit,
+                coalesce(doc->>'khdm','') code,
+                min(coalesce(nullif(doc->>'cgxj','')::numeric,0))::text price,
+                count(*)::text cnt
+           from records_data where tenant_id=$1 and kind='legacy.full.cljhcgdnr'
+            and coalesce(nullif(doc->>'cgxj','')::numeric,0) > 0
+            and (coalesce(doc->>'cldm',''), coalesce(doc->>'jldw','')) in (
+              ${pairs.map((_, i) => `($${i * 2 + 2}, $${i * 2 + 3})`).join(',')})
+           group by 1,2,3`, [tenantId, ...pairs.flatMap((x) => [x.cldm, x.unit])])
+      : { rows: [] as Array<{ cldm: string; unit: string; code: string; price: string; cnt: string }> };
+
+    const nameR = await pool.query<{ code: string; name: string }>(
+      `select coalesce(doc->>'khdm','') code, coalesce(nullif(doc->>'khjc',''), doc->>'khqc','') name
+         from records_data where tenant_id=$1 and kind='legacy.full.pubkhxx'`, [tenantId]);
+    const nameMap = new Map(nameR.rows.map((x) => [x.code, x.name]));
+
+    const quoteMap = new Map<string, Array<{ supplierId: string; supplierName: string; unitPrice: number; lineCount: number }>>();
+    for (const q of quoteR.rows) {
+      const k = `${q.cldm}|${q.unit}`;
+      const arr = quoteMap.get(k) ?? [];
+      arr.push({
+        supplierId: q.code,
+        supplierName: nameMap.get(q.code) ?? '',
+        unitPrice: round2(Number(q.price)),
+        lineCount: Number(q.cnt),
+      });
+      quoteMap.set(k, arr);
     }
-    const items = [...byMat.entries()].map(([code, v]) => {
-      const prices = v.quotes.map((q) => q.unitPrice);
-      const low = Math.min(...prices);
-      const high = Math.max(...prices);
-      const best = v.quotes.find((q) => q.unitPrice === low);
-      return {
-        materialCode: code,
-        materialName: v.wlgg,
-        quotes: v.quotes.sort((a, b) => a.unitPrice - b.unitPrice),
-        bestSupplierId: best?.supplierId ?? '',
-        lowestPrice: round2(low),
-        highestPrice: round2(high),
-        spread: round2(high - low),
-        spreadRate: low > 0 ? Math.round(((high - low) / low) * 10000) / 100 : 0,
-      };
-    }).sort((a, b) => b.spread - a.spread);
-    const start = (page - 1) * pageSize;
+
+    const sumR = await pool.query<{ mats: string; multi: string; max_spread: string }>(
+      `${base} select count(*)::text mats,
+              count(*) filter (where m.supplier_cnt >= 2)::text multi,
+              coalesce(max(m.high - m.low),0)::text max_spread
+         from m`, [tenantId]);
+    const sm = sumR.rows[0];
+
     return {
-      items: items.slice(start, start + pageSize), total: items.length, page, pageSize,
-      note: '每个物料取各供应商历史最低采购价（cljhcgdnr.cgxj），spread 大 = 值得重新询价',
+      items: rows.rows.map((r) => {
+        const quotes = (quoteMap.get(`${r.cldm}|${r.unit}`) ?? [])
+          .sort((a, b) => a.unitPrice - b.unitPrice);
+        const low = Number(r.low ?? 0);
+        const high = Number(r.high ?? 0);
+        return {
+          materialCode: r.cldm,
+          materialName: r.material_name || '',
+          spec: r.spec || '',
+          unit: r.unit || '',
+          quotes,
+          bestSupplierId: quotes[0]?.supplierId ?? '',
+          bestSupplierName: quotes[0]?.supplierName ?? '',
+          lowestPrice: round2(low),
+          highestPrice: round2(high),
+          spread: round2(high - low),
+          spreadRate: low > 0 ? Math.round(((high - low) / low) * 10000) / 100 : 0,
+          supplierCount: Number(r.supplier_cnt ?? 0),
+        };
+      }),
+      total: Number(totalR.rows[0]?.n ?? 0), page, pageSize,
+      summary: {
+        materialsWithQuotes: Number(sm?.mats ?? 0),
+        multiSupplierMaterials: Number(sm?.multi ?? 0),
+        maxSpread: round2(Number(sm?.max_spread ?? 0)),
+      },
+      filters: { view, keyword: keyword || null },
+      note: '按「物料 + 计量单位」分组比价：单价单位不统一（个/件/只/kg/支/卷…），不分组会把每 kg 和每个直接比大小。'
+        + 'multi 视图只留 ≥2 家供应商的物料（107 个），all 视图含只有 1 家的（比价无意义，spread 恒 0）。'
+        + '供应商名取 pubkhxx（采购明细 khdm 实测全是 khlb=02/03）。',
     };
   });
 
-  // ── 物料选择（pubclxx 4,926）────────────────────────────
   routes.set('GET material-selections', async (input) => {
     const { query } = asPageInput(input);
     const page = Math.max(1, num(query?.page, 1));
