@@ -166,6 +166,30 @@ export function createFinalClosingHandlers(pool: Pool): Map<string, HandlerFn> {
     const shipmentId = str(query?.shipmentId);
     const tenantId = currentTenantId();
 
+    // 人工补录的风险草稿（新 kind）。先查出来：它插在派生段前面，决定派生段本页的偏移。
+    const store = storeOf();
+    const drafts = await listKind<Record<string, unknown>>(pool, KIND_RISK_DRAFT, {
+      filters: [['shipmentId', shipmentId], ['status', str(query?.status)], ['riskLevel', str(query?.riskLevel)]],
+      page: 1, pageSize: 2000,
+    });
+    const draftItems = drafts.rows.map((r) => ({
+      id: r.key,
+      shipmentId: String(r.doc.shipmentId ?? ''),
+      title: String(r.doc.title ?? ''),
+      riskLevel: String(r.doc.riskLevel ?? 'medium') as 'high' | 'medium' | 'low',
+      status: String(r.doc.status ?? 'open'),
+      description: String(r.doc.description ?? ''),
+      owner: String(r.doc.owner ?? ''),
+      dueDate: String(r.doc.dueDate ?? ''),
+      createdAt: String(r.doc.createdAt ?? ''),
+      updatedAt: String(r.doc.updatedAt ?? ''),
+      source: 'draft' as const,
+      delayDays: r.doc.dueDate ? daysBetween(String(r.doc.dueDate), asOf) : 0,
+    }));
+    // 派生段真分页：原实现 limit 3000 后在内存 slice，总数 6,319 时第 151 页之后全空。
+    const legacyOffset = Math.max(0, (page - 1) * pageSize - draftItems.length);
+    const legacyLimit = page === 1 ? Math.max(0, pageSize - draftItems.length) : pageSize;
+
     // 脏日期先计数（静默丢弃会让"逾期 0 条"看起来像好事）
     const dirty = await pool.query<{ c: string }>(
       `select count(*)::text c from records_data
@@ -192,8 +216,10 @@ export function createFinalClosingHandlers(pool: Pool): Map<string, HandlerFn> {
         group by 1
        having coalesce(sum(coalesce(nullif(doc->>'sjfhsl','')::numeric,0)),0)
             < coalesce(sum(coalesce(nullif(doc->>'dhsl','')::numeric,0)),0)
-        order by 2 limit 3000`,
-      shipmentId ? [tenantId, DATE_MIN, DATE_MAX, asOf, shipmentId] : [tenantId, DATE_MIN, DATE_MAX, asOf]);
+        order by 2 limit $5 offset $6`,
+      shipmentId
+        ? [tenantId, DATE_MIN, DATE_MAX, asOf, shipmentId, legacyLimit, legacyOffset]
+        : [tenantId, DATE_MIN, DATE_MAX, asOf, legacyLimit, legacyOffset]);
 
     // 派生总数必须单独 count：上面 limit 3000 只限制了取回条数，
     // 直接把 rows.length 当 total 会在超过 3000 时低报（实测逾期订单 6,940 > 3,000）
@@ -249,39 +275,25 @@ export function createFinalClosingHandlers(pool: Pool): Map<string, HandlerFn> {
         dueDate: x.due,
         createdAt: '',
         updatedAt: '',
+        orderedQty: ordered,
+        shippedQty: shipped,
+        remainQty: round2(ordered - shipped),
+        lineCount: Number(x.lines),
+        productCount: Number(x.products),
         source: 'derived' as const,
         delayDays,
       };
     });
 
-    const store = storeOf();
-    const drafts = await listKind<Record<string, unknown>>(pool, KIND_RISK_DRAFT, {
-      filters: [['shipmentId', shipmentId], ['status', str(query?.status)], ['riskLevel', str(query?.riskLevel)]],
-      page: 1, pageSize: 2000,
-    });
-    const draftItems = drafts.rows.map((r) => ({
-      id: r.key,
-      shipmentId: String(r.doc.shipmentId ?? ''),
-      title: String(r.doc.title ?? ''),
-      riskLevel: String(r.doc.riskLevel ?? 'medium') as 'high' | 'medium' | 'low',
-      status: String(r.doc.status ?? 'open'),
-      description: String(r.doc.description ?? ''),
-      owner: String(r.doc.owner ?? ''),
-      dueDate: String(r.doc.dueDate ?? ''),
-      createdAt: String(r.doc.createdAt ?? ''),
-      updatedAt: String(r.doc.updatedAt ?? ''),
-      source: 'draft' as const,
-      delayDays: r.doc.dueDate ? daysBetween(String(r.doc.dueDate), asOf) : 0,
-    }));
-
-    const all = [...draftItems, ...derived].sort((a, b) => b.delayDays - a.delayDays);
-    const start = (page - 1) * pageSize;
+    // 草稿只出现在第 1 页最前面；派生段已按 due 升序（=delay 降序）由 SQL 分页返回
+    const items = page === 1 ? [...draftItems, ...derived].slice(0, pageSize) : derived;
     return {
-      items: all.slice(start, start + pageSize),
+      items,
       total: derivedTotal + draftItems.length,
       page, pageSize,
       asOf,
-      derivedCapped: derivedTotal > derive.rows.length,
+      // 已改真分页，不再有 3000 条截断；保留字段是为了老调用方不炸
+      derivedCapped: false,
       byLevel: {
         high: Number(levelR.rows[0]?.high ?? 0) + draftItems.filter((x) => x.riskLevel === 'high').length,
         medium: Number(levelR.rows[0]?.medium ?? 0) + draftItems.filter((x) => x.riskLevel === 'medium').length,

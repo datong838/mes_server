@@ -44,6 +44,7 @@ export const PAGE_AGGREGATES_PAGES: AggRouteDef[] = [
   { path: 'page/warehouseTaskRoute', method: 'GET', kind: 'query' },
   { path: 'page/orderTransfer', method: 'GET', kind: 'query' },
   { path: 'page/orderTrace', method: 'GET', kind: 'query' },
+  { path: 'page/orderLinkAudit', method: 'GET', kind: 'query' },
   { path: 'page/systemOverview', method: 'GET', kind: 'query' },
 ];
 
@@ -600,6 +601,130 @@ export function createPageAggregateHandlers(pool: Pool): Map<string, HandlerFn> 
         '发货按 delivery_line.sales_order_line_id 回指订单行；源单无订单号的发货（9,699 行）不计入。',
         '结算：新实体 trade_settlement 目前 0 行，老系统结算数据未承接，此处如实返回 0。',
       ],
+    };
+  });
+
+  /**
+   * 订单链路审计（批量）：把「有订单行」的订单按 未启动 / 在产未发 / 已发货 三段分开。
+   *
+   * 口径要点（2026-12-04 实测踩过）：
+   *   ① 不能用「无生产工单」直接判断点。11,150 张有行订单里 2,664 张没有同号工单却已经发货
+   *      （库存直接发货 / 委外直发这类合法路径：发货走 delivery_line.sales_order_line_id 回指订单行，
+   *       而工单只按 order_no 同号关联）。真断点 = 既无工单又无发货，实测 290 张。
+   *   ② sales_order 31,734 行里只有 11,150 行有订单行，其余是空单；只统计有行的，否则断点率虚高到 74%。
+   *   ③ sales_order.status 迁移后全是 draft（老库 zt 未映射），不拿它做状态判断，只按事实链路分段。
+   */
+  routes.set('GET page/orderLinkAudit', async (input) => {
+    const { query } = asPageInput(input);
+    const page = Math.max(1, num(query?.page, 1));
+    const pageSize = Math.min(200, num(query?.pageSize, 20));
+    const keyword = str(query?.keyword)?.trim() ?? '';
+    const segment = ['not-started', 'in-production', 'shipped'].includes(String(query?.segment ?? ''))
+      ? String(query?.segment)
+      : 'all';
+    const tenantId = currentTenantId();
+
+    const base = `
+      with ol as (
+        select o.id, o.order_no, o.ordered_on::text ordered_on, o.due_on::text due_on,
+               coalesce(o.customer_order_no,'') customer_order_no, o.customer_id,
+               sum(l.ordered_qty)::text qty, count(*)::text line_cnt
+          from sales_order o
+          join sales_order_line l on l.tenant_id=o.tenant_id and l.order_id=o.id
+         where o.tenant_id=$1
+         group by 1,2,3,4,5,6
+      ), prod as (
+        select order_no, count(*)::text n, sum(planned_qty)::text planned
+          from production_order where tenant_id=$1 group by 1
+      ), ship as (
+        select l.order_id, sum(dl.quantity)::text qty,
+               sum(coalesce(dl.weight_kg,0))::text kg,
+               count(distinct dl.delivery_id)::text deliveries
+          from delivery_line dl
+          join sales_order_line l on l.tenant_id=dl.tenant_id and l.id=dl.sales_order_line_id
+         where dl.tenant_id=$1
+         group by 1
+      ), legacy as (
+        -- 交期必须取老库：sales_order.due_on 迁移时被整批写成迁移日（实测 11,148/11,150 同一天），不可用
+        select btrim(coalesce(doc->>'wfddbh','')) no,
+               coalesce(doc->>'khddbh','') legacy_cust_no,
+               coalesce(doc->>'dhsj','') legacy_ordered,
+               coalesce(doc->>'jhsj','') legacy_due
+          from records_data where tenant_id=$1 and kind='legacy.full.khddml'
+      ), audit as (
+        select ol.id order_id, ol.order_no, ol.ordered_on, ol.due_on, ol.customer_order_no,
+               ol.customer_id,
+               coalesce(nullif(lg.legacy_ordered,''), ol.ordered_on) eff_ordered,
+               coalesce(nullif(lg.legacy_due,''), ol.due_on) eff_due,
+               coalesce(nullif(lg.legacy_cust_no,''), ol.customer_order_no) eff_cust_no,
+               ol.qty::numeric qty, ol.line_cnt::int line_cnt,
+               coalesce(p.n,'0')::int prod_orders,
+               coalesce(p.planned,'0')::numeric planned_qty,
+               coalesce(s.deliveries,'0')::int deliveries,
+               coalesce(s.kg,'0')::numeric shipped_kg,
+               case
+                 when s.qty is null and p.n is null then 'not-started'
+                 when s.qty is null then 'in-production'
+                 else 'shipped'
+               end seg
+          from ol
+          left join prod p on p.order_no=ol.order_no
+          left join ship s on s.order_id=ol.id
+          left join legacy lg on lg.no=ol.order_no
+      )`;
+
+    const summaryR = await pool.query<{ seg: string; c: string }>(
+      `${base} select seg, count(*)::text c from audit group by 1`, [tenantId]);
+    const segCount = new Map(summaryR.rows.map((r) => [r.seg, Number(r.c)]));
+    const summary = {
+      total: [...segCount.values()].reduce((a, b) => a + b, 0),
+      notStarted: segCount.get('not-started') ?? 0,
+      inProduction: segCount.get('in-production') ?? 0,
+      shipped: segCount.get('shipped') ?? 0,
+    };
+
+    const kw = keyword ? `%${keyword}%` : null;
+    const rows = await pool.query<Record<string, string>>(
+      `${base}
+       select a.order_no, a.eff_ordered, a.eff_due, a.eff_cust_no, a.seg,
+              a.line_cnt, a.qty, a.planned_qty, a.prod_orders, a.deliveries, a.shipped_kg,
+              coalesce(b.code,'') customer_code, coalesce(b.name,'') customer_name
+         from audit a
+         left join business_partner b on b.tenant_id=$1 and b.id=a.customer_id
+        where ($2::text = 'all' or a.seg = $2::text)
+          and ($3::text is null or a.order_no ilike $3::text or a.eff_cust_no ilike $3::text)
+        order by case a.seg when 'not-started' then 0 when 'in-production' then 1 else 2 end,
+                 a.eff_due asc nulls last, a.order_no
+        limit $4 offset $5`,
+      [tenantId, segment, kw, pageSize, (page - 1) * pageSize],
+    );
+    const totalR = await pool.query<{ c: string }>(
+      `${base} select count(*)::text c from audit a
+        where ($2::text = 'all' or a.seg = $2::text)
+          and ($3::text is null or a.order_no ilike $3::text or a.eff_cust_no ilike $3::text)`,
+      [tenantId, segment, kw]);
+
+    return {
+      items: rows.rows.map((r) => ({
+        orderNo: r.order_no,
+        customerCode: r.customer_code,
+        customerName: r.customer_name,
+        customerOrderNo: r.eff_cust_no ?? '',
+        orderedOn: (r.eff_ordered ?? '').slice(0, 10),
+        dueOn: (r.eff_due ?? '').slice(0, 10),
+        segment: r.seg,
+        lineCount: Number(r.line_cnt ?? 0),
+        orderedQty: round2(Number(r.qty ?? 0)),
+        plannedQty: round2(Number(r.planned_qty ?? 0)),
+        productionOrders: Number(r.prod_orders ?? 0),
+        deliveries: Number(r.deliveries ?? 0),
+        shippedKg: round2(Number(r.shipped_kg ?? 0)),
+      })),
+      summary, total: Number(totalR.rows[0]?.c ?? 0), page, pageSize,
+      filters: { segment, keyword: keyword || null },
+      note: '未启动=既无生产工单也无发货；在产未发=有工单未发货；已发货=有发货明细。'
+        + '“无工单但已发货”是库存/委外直发的合法路径，不算断点；sales_order.status 迁移后全为 draft，不参与判断。'
+        + '日期取老库 khddml（dhsj/jhsj）——规范化表 sales_order 的交期迁移时被整批写成迁移日，不可用。',
     };
   });
 
