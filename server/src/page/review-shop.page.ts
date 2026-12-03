@@ -108,6 +108,16 @@ function need(v: string | undefined, name: string): string {
 
 const round2 = (x: number): number => Math.round(x * 100) / 100;
 
+/**
+ * 老库日期规整：只保留 YYYY-MM-DD；1900 年这种占位值视为未填（返回空串），
+ * 避免页面把 1900-01-01 当成真实交期排在最前。
+ */
+function left_date(v: unknown): string {
+  const s = String(v ?? '').slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return '';
+  return s.slice(0, 4) < '2000' ? '' : s;
+}
+
 export function createReviewShopHandlers(pool: Pool): Map<string, HandlerFn> {
   const routes = new Map<string, HandlerFn>();
   const storeOf = () => createJsonStore({ db: pool, tenantId: currentTenantId(), now: () => new Date() });
@@ -964,34 +974,66 @@ export function createReviewShopHandlers(pool: Pool): Map<string, HandlerFn> {
     };
   });
 
+  // 备产 = 有订货量但完工为 0 的订单。实测 11,097 单里 11,043 单交期已过（历史遗留未完工），
+  // 只有 53 单交期在未来——把逾期单混进「待开工」会让排产看错，所以按 scope 分开：
+  //   upcoming（默认）交期 ≥ 今天    overdue 交期 < 今天    all 全部
   routes.set('GET page/task-preparation', async (input) => {
     const { query } = asPageInput(input);
     const page = Math.max(1, num(query?.page, 1));
     const pageSize = Math.min(200, num(query?.pageSize, 20));
     const tenantId = currentTenantId();
+    const scope = str(query?.scope) === 'overdue' || str(query?.scope) === 'all' ? str(query?.scope) : 'upcoming';
+    const today = new Date().toISOString().slice(0, 10);
+    const scopeSql =
+      scope === 'overdue'
+        ? `and left(due,10) < '${today}' and left(due,4) >= '2000'`
+        : scope === 'upcoming'
+          ? `and (left(due,10) >= '${today}' or due = '')`
+          : '';
     const r = await pool.query<{ wfddbh: string; qty: string; done: string; due: string }>(
-      `select btrim(coalesce(doc->>'wfddbh','')) wfddbh,
-              coalesce(sum(nullif(doc->>'dhsl','')::numeric),0)::text qty,
-              coalesce(sum(nullif(doc->>'finishsl','')::numeric),0)::text done,
-              max(coalesce(doc->>'jhsj','')) due
-         from records_data where tenant_id=$1 and kind='legacy.full.khddnr'
-        group by 1 having coalesce(sum(nullif(doc->>'finishsl','')::numeric),0) = 0
-             and coalesce(sum(nullif(doc->>'dhsl','')::numeric),0) > 0
-        order by 4 asc limit $2 offset $3`, [tenantId, pageSize, (page - 1) * pageSize]);
-    const totalR = await pool.query<{ c: string }>(
-      `select count(*)::text c from (select 1 from records_data where tenant_id=$1 and kind='legacy.full.khddnr'
-         group by btrim(coalesce(doc->>'wfddbh',''))
-        having coalesce(sum(nullif(doc->>'finishsl','')::numeric),0)=0
-           and coalesce(sum(nullif(doc->>'dhsl','')::numeric),0)>0) t`, [tenantId]);
+      `with d as (
+         select btrim(coalesce(doc->>'wfddbh','')) wfddbh,
+                coalesce(sum(nullif(doc->>'dhsl','')::numeric),0)::text qty,
+                coalesce(sum(nullif(doc->>'finishsl','')::numeric),0)::text done,
+                max(coalesce(doc->>'jhsj','')) due
+           from records_data where tenant_id=$1 and kind='legacy.full.khddnr'
+          group by 1
+         having coalesce(sum(nullif(doc->>'finishsl','')::numeric),0) = 0
+            and coalesce(sum(nullif(doc->>'dhsl','')::numeric),0) > 0
+       )
+       select * from d where wfddbh <> '' ${scopeSql}
+        order by case when left(due,4) < '2000' or due = '' then 1 else 0 end,
+                 left(due,10) ${scope === 'overdue' ? 'desc' : 'asc'}
+        limit $2 offset $3`, [tenantId, pageSize, (page - 1) * pageSize]);
+    const counts = await pool.query<{ c: string; upcoming: string; overdue: string; bad_date: string }>(
+      `select count(*)::text c,
+              count(*) filter (where left(due,10) >= $2 or due = '')::text upcoming,
+              count(*) filter (where left(due,10) < $2 and left(due,4) >= '2000')::text overdue,
+              count(*) filter (where left(due,4) < '2000')::text bad_date
+         from (select 1, max(coalesce(doc->>'jhsj','')) due
+                 from records_data where tenant_id=$1 and kind='legacy.full.khddnr'
+                group by btrim(coalesce(doc->>'wfddbh',''))
+               having coalesce(sum(nullif(doc->>'finishsl','')::numeric),0)=0
+                  and coalesce(sum(nullif(doc->>'dhsl','')::numeric),0)>0) t`, [tenantId, today]);
+    const c = counts.rows[0];
     return {
       items: r.rows.filter((x) => x.wfddbh).map((x) => ({
         id: x.wfddbh, orderNo: x.wfddbh,
         plannedQty: round2(Number(x.qty)), finishedQty: 0,
-        dueOn: String(x.due).slice(0, 10),
-        ready: false,
+        // 老库存在 1900-01-01 这种占位交期，按「未填」返回，不当作真实交期
+        dueOn: left_date(x.due),
+        overdue: /^\d{4}-\d{2}-\d{2}/.test(left_date(x.due)) && left_date(x.due) < today,
       })),
-      total: Number(totalR.rows[0]?.c ?? 0), page, pageSize,
-      note: '备产 = 有订货量但完工为 0 的订单（finishsl 全 0）',
+      total: scope === 'overdue' ? Number(c?.overdue ?? 0) : scope === 'upcoming' ? Number(c?.upcoming ?? 0) : Number(c?.c ?? 0),
+      page, pageSize,
+      summary: {
+        all: Number(c?.c ?? 0),
+        upcoming: Number(c?.upcoming ?? 0),
+        overdue: Number(c?.overdue ?? 0),
+        badDate: Number(c?.bad_date ?? 0),
+      },
+      scope, today,
+      note: '备产 = 有订货量但完工为 0（finishsl 全 0）；交期 < 今天的是历史遗留未完工单，已单独归堆',
     };
   });
 
