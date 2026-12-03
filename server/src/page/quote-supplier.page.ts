@@ -697,44 +697,237 @@ export function createQuoteSupplierHandlers(pool: Pool): Map<string, HandlerFn> 
     };
   });
 
-  // ── 物料统计（入库/出库/消耗）───────────────────────────
+  /**
+   * 物料收发统计（入库 / 出库 / 净变动 / 均价）
+   *
+   * 位置：库存链的「物料视角」。入库台账（/stock/receipts）看**单据**，这页看**物料本身**：
+   * 某物料一共进来多少、出去多少、差多少、值多少钱、均价多少。往下才是「谁领的」（领料台账）。
+   *
+   * 老库两张明细（2026-12-04 实测）：
+   *   `clrkdnr` 入库明细 9,808 行 / 4,610 单，字段 sl 数量 · dj 含税单价 · je 含税金额 · csj 除税金额
+   *   `clckdnr` 出库明细 31,814 行 / 8,482 单，字段 sl 数量 · csj 除税金额（**没有 je / dj**）
+   *   两表 `jldw` 全空 → 单位只能取物料主数据 `pubclxx.jldw`（3,584/3,584 命中，全部有单位）
+   *
+   * 四条口径决定：
+   *   1. **数量不跨物料相加**：主数据单位有 44 种（kg/个/支/只/件/套/组/瓶…），
+   *      合计数量没有意义，所以 summary 只给条数与金额，不给总量。
+   *   2. **金额一律用除税 `csj`**：入库行 csj/je 恒为 88.5%（= 1/1.13，13% 税率），
+   *      出库行只有 csj 没有 je —— 只有除税两侧同口径，拿含税比必然差 13%。
+   *   3. **期间只能用单号年月**：入库明细没有业务日期字段（只有 rkdh=2024090001 这种单号），
+   *      出库有 lysj 但入库缺 —— 统一取 left(单号,6)，实测 202409~202611。
+   *   4. **单据数必须全局去重**：一张入库单含多个物料，按物料把「单据数」求和会把 4,610 单放大成 9,489。
+   *
+   * 均价 = 除税金额 / 数量，同物料同单位才可比。
+   * 逐行单价 = 单行 csj / 单行 sl —— 同一物料码下若出现 580 元 与 30 元 两行，
+   * 均价就失去意义。所以本页给「单价离散倍数」（max/min），≥3 倍进异常清单：
+   * 这是**同码不同价**的数据问题（编码复用或录入错），不是"出库加价"。
+   */
   routes.set('GET material-stats', async (input) => {
     const { query } = asPageInput(input);
     const page = Math.max(1, num(query?.page, 1));
-    const pageSize = Math.min(100, num(query?.pageSize, 20));
+    const pageSize = Math.min(200, num(query?.pageSize, 20));
     const tenantId = currentTenantId();
-    const kw = str(query?.keyword);
-    const stock = await pool.query<{ cldm: string; qty: string }>(
-      `select coalesce(doc->>'cldm','') cldm, coalesce(sum(nullif(doc->>'sl','')::numeric),0)::text qty
-         from records_data where tenant_id=$1 and kind='legacy.full.clrkdnr'
-         ${kw ? "and coalesce(doc->>'cldm','') ilike $2" : ''} group by 1`,
-      kw ? [tenantId, `%${kw}%`] : [tenantId]);
-    const outR = await pool.query<{ cldm: string; qty: string }>(
-      `select coalesce(doc->>'cldm','') cldm, coalesce(sum(nullif(doc->>'sl','')::numeric),0)::text qty
-         from records_data where tenant_id=$1 and kind='legacy.full.clckdnr'
-         ${kw ? "and coalesce(doc->>'cldm','') ilike $2" : ''} group by 1`,
-      kw ? [tenantId, `%${kw}%`] : [tenantId]);
-    const names = await pool.query<{ cldm: string; clmc: string; cllb: string }>(
-      `select doc->>'cldm' cldm, coalesce(doc->>'clmc','') clmc, coalesce(doc->>'cllb','') cllb
-         from records_data where tenant_id=$1 and kind='legacy.full.pubclxx'`, [tenantId]);
-    const nameMap = new Map(names.rows.map((x) => [x.cldm, x]));
-    const inMap = new Map(stock.rows.map((x) => [x.cldm, Number(x.qty)]));
-    const outMap = new Map(outR.rows.map((x) => [x.cldm, Number(x.qty)]));
-    const codes = [...new Set([...inMap.keys(), ...outMap.keys()])].filter(Boolean);
-    const items = codes.map((c) => {
-      const meta = nameMap.get(c);
+    const kw = (str(query?.keyword) ?? '').trim().toLowerCase();
+    const category = (str(query?.category) ?? '').trim();
+    // 期间：yyyyMM（6 位）。非法值直接忽略，不猜。
+    const from = /^\d{6}$/.test(str(query?.from) ?? '') ? String(query?.from) : '';
+    const to = /^\d{6}$/.test(str(query?.to) ?? '') ? String(query?.to) : '';
+
+    /** 期间片段：只拼已校验的 6 位年月，不引入额外占位符。 */
+    const period = (docField: string): string => {
+      const parts: string[] = [];
+      if (from) parts.push(`and left(doc->>'${docField}',6) >= '${from}'`);
+      if (to) parts.push(`and left(doc->>'${docField}',6) <= '${to}'`);
+      return parts.join(' ');
+    };
+    /** 单行单价（除税金额 / 数量）；数量为 0 或金额缺省时给 null，交给 min/max 忽略。 */
+    const rowPrice = `nullif(nullif(doc->>'csj','')::numeric / nullif(doc->>'sl','')::numeric, 0)`;
+
+    const agg = await pool.query<{
+      code: string; name: string; spec: string; unit: string; lb: string;
+      in_qty: string; in_amt: string; in_docs: string;
+      out_qty: string; out_amt: string; out_docs: string;
+      in_pmin: string | null; in_pmax: string | null;
+      out_pmin: string | null; out_pmax: string | null;
+      p_from: string; p_to: string;
+    }>(
+      `with i as (
+         select doc->>'cldm' c,
+                sum(nullif(doc->>'sl','')::numeric) qty,
+                sum(nullif(doc->>'csj','')::numeric) amt,
+                count(distinct doc->>'rkdh') docs,
+                min(case when coalesce(nullif(doc->>'sl','')::numeric,0) <> 0 then ${rowPrice} end) pmin,
+                max(case when coalesce(nullif(doc->>'sl','')::numeric,0) <> 0 then ${rowPrice} end) pmax,
+                min(left(doc->>'rkdh',6)) p1, max(left(doc->>'rkdh',6)) p2
+           from records_data
+          where tenant_id=$1 and kind='legacy.full.clrkdnr' ${period('rkdh')}
+          group by 1
+       ), o as (
+         select doc->>'cldm' c,
+                sum(nullif(doc->>'sl','')::numeric) qty,
+                sum(nullif(doc->>'csj','')::numeric) amt,
+                count(distinct doc->>'ckdh') docs,
+                min(case when coalesce(nullif(doc->>'sl','')::numeric,0) <> 0 then ${rowPrice} end) pmin,
+                max(case when coalesce(nullif(doc->>'sl','')::numeric,0) <> 0 then ${rowPrice} end) pmax,
+                min(left(doc->>'ckdh',6)) p1, max(left(doc->>'ckdh',6)) p2
+           from records_data
+          where tenant_id=$1 and kind='legacy.full.clckdnr' ${period('ckdh')}
+          group by 1
+       )
+       select coalesce(i.c, o.c) code,
+              coalesce(p.doc->>'clmc','') name,
+              coalesce(p.doc->>'gg','') spec,
+              coalesce(p.doc->>'jldw','') unit,
+              coalesce(p.doc->>'cllb','') lb,
+              coalesce(i.qty,0)::text in_qty, coalesce(i.amt,0)::text in_amt, coalesce(i.docs,0)::text in_docs,
+              coalesce(o.qty,0)::text out_qty, coalesce(o.amt,0)::text out_amt, coalesce(o.docs,0)::text out_docs,
+              i.pmin::text in_pmin, i.pmax::text in_pmax, o.pmin::text out_pmin, o.pmax::text out_pmax,
+              least(coalesce(i.p1, '999999'), coalesce(o.p1, '999999')) p_from,
+              greatest(coalesce(i.p2, '000000'), coalesce(o.p2, '000000')) p_to
+         from i full join o on i.c = o.c
+         left join records_data p
+                on p.tenant_id=$1 and p.kind='legacy.full.pubclxx'
+               and p.doc->>'cldm' = coalesce(i.c, o.c)
+        where coalesce(i.c, o.c) is not null`, [tenantId]);
+
+    // 单据数全局去重：一张单含多个物料，逐物料求和会把单数放大
+    const docR = await pool.query<{ in_docs: string; out_docs: string }>(
+      `select (select count(distinct doc->>'rkdh') from records_data
+                where tenant_id=$1 and kind='legacy.full.clrkdnr' ${period('rkdh')})::text in_docs,
+              (select count(distinct doc->>'ckdh') from records_data
+                where tenant_id=$1 and kind='legacy.full.clckdnr' ${period('ckdh')})::text out_docs`,
+      [tenantId]);
+
+    const catR = await pool.query<{ code: string; name: string }>(
+      `select doc->>'cllbdm' code, coalesce(doc->>'cllbmc','') name
+         from records_data where tenant_id=$1 and kind='legacy.full.pubcllb'`, [tenantId]);
+    const catName = new Map(catR.rows.map((x) => [x.code, x.name]));
+
+    type Row = {
+      materialId: string; materialName: string; spec: string; unit: string;
+      categoryCode: string; categoryName: string;
+      inQty: number; inAmount: number; inUnitPrice: number;
+      outQty: number; outAmount: number; outUnitPrice: number;
+      netQty: number; netAmount: number;
+      inDocs: number; outDocs: number;
+      inPriceMin: number; inPriceMax: number; outPriceMin: number; outPriceMax: number;
+      priceSpread: number;
+    };
+    const all: Row[] = agg.rows.map((r) => {
+      const inQty = round2(Number(r.in_qty));
+      const inAmount = round2(Number(r.in_amt));
+      const outQty = round2(Number(r.out_qty));
+      const outAmount = round2(Number(r.out_amt));
+      const inPriceMin = round2(Number(r.in_pmin ?? 0));
+      const inPriceMax = round2(Number(r.in_pmax ?? 0));
+      const outPriceMin = round2(Number(r.out_pmin ?? 0));
+      const outPriceMax = round2(Number(r.out_pmax ?? 0));
+      const spreadOf = (lo: number, hi: number): number => (lo > 0 && hi > 0 ? round2(hi / lo) : 1);
       return {
-        materialId: c,
-        materialName: meta?.clmc ?? '',
-        category: meta?.cllb ?? '',
-        totalWeightKg: round2(inMap.get(c) ?? 0),
-        totalOutKg: round2(outMap.get(c) ?? 0),
-        netKg: round2((inMap.get(c) ?? 0) - (outMap.get(c) ?? 0)),
-        orderCount: 0,
+        materialId: r.code,
+        materialName: r.name,
+        spec: r.spec,
+        unit: r.unit,
+        categoryCode: r.lb,
+        categoryName: r.lb ? catName.get(r.lb) ?? '' : '',
+        inQty, inAmount,
+        inUnitPrice: inQty > 0 ? round2(inAmount / inQty) : 0,
+        outQty, outAmount,
+        outUnitPrice: outQty > 0 ? round2(outAmount / outQty) : 0,
+        netQty: round2(inQty - outQty),
+        netAmount: round2(inAmount - outAmount),
+        inDocs: Number(r.in_docs),
+        outDocs: Number(r.out_docs),
+        inPriceMin, inPriceMax, outPriceMin, outPriceMax,
+        priceSpread: Math.max(spreadOf(inPriceMin, inPriceMax), spreadOf(outPriceMin, outPriceMax)),
       };
-    }).sort((a, b) => b.totalWeightKg - a.totalWeightKg);
+    });
+
+    const pFrom = agg.rows.reduce<string>((s2, r) => {
+      const v = r.p_from ?? '';
+      return v && v !== '999999' && (s2 === '' || v < s2) ? v : s2;
+    }, '');
+    const pTo = agg.rows.reduce<string>((s2, r) => {
+      const v = r.p_to ?? '';
+      return v && v !== '000000' && (s2 === '' || v > s2) ? v : s2;
+    }, '');
+
+    const summary = {
+      materials: all.length,
+      inDocs: Number(docR.rows[0]?.in_docs ?? 0),
+      outDocs: Number(docR.rows[0]?.out_docs ?? 0),
+      inAmount: round2(all.reduce((s2, x) => s2 + x.inAmount, 0)),
+      outAmount: round2(all.reduce((s2, x) => s2 + x.outAmount, 0)),
+      netAmount: round2(all.reduce((s2, x) => s2 + x.netAmount, 0)),
+      unitCount: new Set(all.map((x) => x.unit).filter(Boolean)).size,
+      periodFrom: pFrom === '999999' ? '' : pFrom,
+      periodTo: pTo === '000000' ? '' : pTo,
+      noUnit: all.filter((x) => !x.unit).length,
+      noAmount: all.filter((x) => x.inAmount === 0 && x.outAmount === 0).length,
+      spreadCount: all.filter((x) => x.priceSpread >= 3).length,
+    };
+
+    const matched = all.filter((x) => {
+      if (category && x.categoryCode !== category) return false;
+      if (kw) {
+        const hay = `${x.materialId} ${x.materialName} ${x.spec}`.toLowerCase();
+        if (!hay.includes(kw)) return false;
+      }
+      return true;
+    }).sort((a, b) => (b.inAmount + b.outAmount) - (a.inAmount + a.outAmount));
+
+    // 按类别归集（金额才可比，数量跨单位不可加）
+    const byCat = new Map<string, { code: string; name: string; materials: number; inAmount: number; outAmount: number }>();
+    for (const x of all) {
+      const code = x.categoryCode || '(未分类)';
+      const cur = byCat.get(code) ?? {
+        code,
+        name: x.categoryName || (x.categoryCode ? '' : '物料主数据没有类别'),
+        materials: 0, inAmount: 0, outAmount: 0,
+      };
+      cur.materials += 1;
+      cur.inAmount = round2(cur.inAmount + x.inAmount);
+      cur.outAmount = round2(cur.outAmount + x.outAmount);
+      byCat.set(code, cur);
+    }
+    const categoryStats = [...byCat.values()]
+      .map((c) => ({ ...c, netAmount: round2(c.inAmount - c.outAmount) }))
+      .sort((a, b) => b.inAmount - a.inAmount);
+    const categoryOptions = categoryStats
+      .filter((c) => c.code !== '(未分类)')
+      .map((c) => ({ code: c.code, name: c.name || c.code }));
+
+    // 同码不同价：同一物料码的逐行单价倍数 ≥3，均价已不可信
+    const priceSpread = all
+      .filter((x) => x.priceSpread >= 3)
+      .sort((a, b) => b.priceSpread - a.priceSpread)
+      .slice(0, 10)
+      .map((x) => ({
+        materialId: x.materialId, materialName: x.materialName, unit: x.unit,
+        inPriceMin: x.inPriceMin, inPriceMax: x.inPriceMax,
+        outPriceMin: x.outPriceMin, outPriceMax: x.outPriceMax,
+        priceSpread: x.priceSpread,
+      }));
+
     const start = (page - 1) * pageSize;
-    return { items: items.slice(start, start + pageSize), total: items.length, page, pageSize };
+    return {
+      items: matched.slice(start, start + pageSize),
+      total: matched.length, page, pageSize,
+      summary,
+      categoryStats,
+      categoryOptions,
+      priceSpread,
+      filters: {
+        keyword: kw || null, category: category || null,
+        from: from || null, to: to || null,
+      },
+      note: '数量不跨物料相加：计量单位 44 种（kg/个/支/只/件/套…，取自物料主数据，3,584 个物料全部有单位），'
+        + '合计数量没有意义，汇总只给单据数与金额。金额统一用除税 csj：入库行 csj/je 恒为 88.5%（=1/1.13），'
+        + '出库行没有 je 字段 —— 只有除税两侧可比。期间按单号前 6 位（202409~202611），'
+        + '因为入库明细没有业务日期字段、出库的 lysj 在入库侧缺失，取单号年月是唯一两侧同口径的做法。'
+        + '净变动 = 入库 − 出库，是期间净流入，不是库存余额（期初未含）。'
+        + '「单价离散」= 同物料码内逐行单价 max/min，≥3 倍说明同码不同价（编码复用或录入错），均价不可信。',
+    };
   });
 
   // ── 规格录入（wlmz）────────────────────────────────────
