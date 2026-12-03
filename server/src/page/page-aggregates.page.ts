@@ -44,6 +44,7 @@ export const PAGE_AGGREGATES_PAGES: AggRouteDef[] = [
   { path: 'page/warehouseTaskRoute', method: 'GET', kind: 'query' },
   { path: 'page/orderTransfer', method: 'GET', kind: 'query' },
   { path: 'page/orderTrace', method: 'GET', kind: 'query' },
+  { path: 'page/systemOverview', method: 'GET', kind: 'query' },
 ];
 
 function n(v: unknown, def = 0): number {
@@ -599,6 +600,44 @@ export function createPageAggregateHandlers(pool: Pool): Map<string, HandlerFn> 
         '发货按 delivery_line.sales_order_line_id 回指订单行；源单无订单号的发货（9,699 行）不计入。',
         '结算：新实体 trade_settlement 目前 0 行，老系统结算数据未承接，此处如实返回 0。',
       ],
+    };
+  });
+
+  // ── 10) 系统数据概览（首页顶部数字条）────────────────────────
+  routes.set('GET page/systemOverview', async () => {
+    const tenantId = currentTenantId();
+    // 只数"业务主干"的表，且都有索引/主键；records_data 这种大留档表单独给 kind 数，不做全表 count。
+    const r = await pool.query<Record<string, string>>(
+      `select
+         (select count(*) from sales_order)::text        so,
+         (select count(*) from sales_order_line)::text   sol,
+         (select count(*) from production_order)::text   po,
+         (select count(*) from work_operation)::text     wo,
+         (select count(*) from purchase_order)::text     pur,
+         (select count(*) from goods_receipt)::text      gr,
+         (select count(*) from delivery)::text           dlv,
+         (select count(*) from item)::text               item,
+         (select count(distinct customer_id) from sales_order)::text cust,
+         (select count(*) from business_partner where code not like 'LEGACY%')::text partner,
+         (select count(distinct kind) from records_data where tenant_id=$1)::text kinds`,
+      [tenantId],
+    );
+    const x = r.rows[0] ?? {};
+    const n = (v: string | undefined) => Number(v ?? 0);
+    return {
+      cards: [
+        { key: 'so', label: '销售订单', value: n(x.so), link: '#/trace/order' },
+        { key: 'sol', label: '订单行', value: n(x.sol), link: '#/planning/order-outcome' },
+        { key: 'po', label: '生产工单', value: n(x.po), link: '#/x/shop-floor' },
+        { key: 'wo', label: '作业', value: n(x.wo), link: '#/x/work-report' },
+        { key: 'pur', label: '采购单', value: n(x.pur), link: '#/purchase/journeys' },
+        { key: 'gr', label: '入库单', value: n(x.gr), link: '#/purchase/journeys' },
+        { key: 'dlv', label: '发货单', value: n(x.dlv), link: '#/stock/warehouse-journey' },
+        { key: 'item', label: '物料', value: n(x.item), link: '#/stock/inventory' },
+        { key: 'cust', label: '往来客户', value: n(x.cust), link: '#/finance/customer-credit' },
+      ],
+      source: { kinds: n(x.kinds) },
+      note: '数字为当前库实查行数；点卡片进入对应页面。',
     };
   });
 
