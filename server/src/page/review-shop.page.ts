@@ -859,36 +859,145 @@ export function createReviewShopHandlers(pool: Pool): Map<string, HandlerFn> {
     };
   });
 
+  /**
+   * 设备台账与部门分布（page/equipmentAvailability）
+   *
+   * 2026-12-04 核实后修正三处：
+   *   ① 主键用错了：原实现按 `sbbh` 读，但 `pubsbxx.sbbh` 只有 83/100 有值，
+   *      另 17 行的代码只在 `sbdm`（100/100 覆盖）。两个字段在同名设备上值相同，
+   *      所以统一以 `sbdm` 为主键、`sbbh` 兜底。
+   *   ② **设备表里混着 4 家外协厂**：1001 林骏 / 1002 龙翔铝型材 / 1003 凯捷新铝业 /
+   *      JD01 俊德。这四行 `bmdm`（部门）为空，其余 96 行都有部门。所以"100 台设备"
+   *      这个说法是错的，实际是 96 台设备 + 4 家外协厂。
+   *   ③ `syzt`（使用状态）100 行全是 01，老库无码值字典，所以"停用"根本无法从状态判断；
+   *      原实现把"有未完成报修"算成不可用，这是新实体 equipmentRepair 的数据，不是老库的。
+   *
+   * 真正的管理信息在别处：`bmdm` 部门（5 个）、`careDays` 保养周期（18 台有值，
+   * 其中 9999/36500 天实为"不保养"）、`pubsbGy` 设备-工序关系（35 条 / 25 台 / 13 个工序）。
+   */
   routes.set('GET page/equipmentAvailability', async (input) => {
     const { query } = asPageInput(input);
     const page = Math.max(1, num(query?.page, 1));
     const pageSize = Math.min(200, num(query?.pageSize, 20));
+    const keyword = str(query?.keyword)?.trim() ?? '';
+    // all=全部 / equipment=有部门的设备 / vendor=无部门（外协厂）/ care-missing=未设保养周期
+    // / care-abnormal=保养周期异常（>=9999 天）
+    const view = ['equipment', 'vendor', 'care-missing', 'care-abnormal'].includes(String(query?.view ?? ''))
+      ? String(query?.view)
+      : 'all';
     const tenantId = currentTenantId();
-    const r = await pool.query<{ sbbh: string; sbmc: string; syzt: string; gydm: string }>(
-      `select doc->>'sbbh' sbbh, coalesce(doc->>'sbmc','') sbmc,
-              coalesce(doc->>'syzt','') syzt, coalesce(doc->>'gydm','') gydm
+    const kw = keyword ? `%${keyword}%` : null;
+
+    const base = `
+      with d as (
+        select coalesce(nullif(doc->>'sbdm',''), coalesce(doc->>'sbbh','')) code,
+               coalesce(doc->>'sbmc','') name,
+               coalesce(doc->>'sbgg','') spec,
+               coalesce(doc->>'bmdm','') dept_code,
+               coalesce(nullif(doc->>'careDays','')::int,0) care_days,
+               coalesce(doc->>'syzt','') status_raw,
+               coalesce(doc->>'gmsj','') bought_at
+          from records_data where tenant_id=$1 and kind='legacy.full.pubsbxx'
+      ), j as (
+        select d.*, coalesce(b.doc->>'bmmc','') dept_name
+          from d
+          left join records_data b on b.tenant_id=$1 and b.kind='legacy.full.pubbmxx'
+               and coalesce(b.doc->>'bmdm','') = d.dept_code
+      ), g as (
+        select coalesce(doc->>'sbdm','') code,
+               count(*)::int cnt,
+               string_agg(distinct coalesce(doc->>'gydm',''), ',') gys
+          from records_data where tenant_id=$1 and kind='legacy.full.pubsbGy'
+         group by 1
+      )`;
+
+    const where = `where ($2::text is null or j.code ilike $2::text or j.name ilike $2::text)
+        and ( $3::text = 'all'
+           or ($3::text = 'equipment'     and j.dept_code <> '')
+           or ($3::text = 'vendor'        and j.dept_code = '')
+           or ($3::text = 'care-missing'  and j.care_days = 0)
+           or ($3::text = 'care-abnormal' and j.care_days >= 9999) )`;
+
+    const rows = await pool.query<Record<string, string>>(
+      `${base} select j.*, coalesce(g.cnt,0) gy_cnt, coalesce(g.gys,'') gys
+         from j left join g on g.code = j.code ${where}
+        order by j.dept_code, j.code limit $4 offset $5`,
+      [tenantId, kw, view, pageSize, (page - 1) * pageSize]);
+    const totalR = await pool.query<{ n: string }>(
+      `${base} select count(*)::text n from j ${where}`, [tenantId, kw, view]);
+
+    const sumR = await pool.query<{ n: string; dev: string; vendor: string; care_set: string; care_bad: string }>(
+      `select count(*)::text n,
+              count(*) filter (where coalesce(doc->>'bmdm','') <> '')::text dev,
+              count(*) filter (where coalesce(doc->>'bmdm','') = '')::text vendor,
+              count(*) filter (where coalesce(nullif(doc->>'careDays','')::int,0) > 0)::text care_set,
+              count(*) filter (where coalesce(nullif(doc->>'careDays','')::int,0) >= 9999)::text care_bad
+         from records_data where tenant_id=$1 and kind='legacy.full.pubsbxx'`, [tenantId]);
+    const sm = sumR.rows[0];
+
+    const deptR = await pool.query<{ code: string; name: string; n: string }>(
+      `select coalesce(p.doc->>'bmdm','') code, coalesce(b.doc->>'bmmc','') name, count(*)::text n
+         from records_data p
+         left join records_data b on b.tenant_id=$1 and b.kind='legacy.full.pubbmxx'
+              and coalesce(b.doc->>'bmdm','') = coalesce(p.doc->>'bmdm','')
+        where p.tenant_id=$1 and p.kind='legacy.full.pubsbxx' and coalesce(p.doc->>'bmdm','') <> ''
+        group by 1,2 order by count(*) desc`, [tenantId]);
+
+    const gyR = await pool.query<{ n: string; devs: string; gys: string }>(
+      `select count(*)::text n,
+              count(distinct coalesce(doc->>'sbdm',''))::text devs,
+              count(distinct coalesce(doc->>'gydm',''))::text gys
+         from records_data where tenant_id=$1 and kind='legacy.full.pubsbGy'`, [tenantId]);
+
+    const badR = await pool.query<{ code: string; name: string; care: string }>(
+      `select coalesce(doc->>'sbdm','') code, coalesce(doc->>'sbmc','') name,
+              coalesce(doc->>'careDays','') care
          from records_data where tenant_id=$1 and kind='legacy.full.pubsbxx'
-        order by doc->>'sbbh' limit $2 offset $3`,
-      [tenantId, pageSize, (page - 1) * pageSize]);
-    const totalR = await pool.query<{ c: string }>(
-      `select count(*)::text c from records_data where tenant_id=$1 and kind='legacy.full.pubsbxx'`, [tenantId]);
-    // 有未完成报修的设备算"占用"
-    const busy = await pool.query<{ sbbh: string }>(
-      `select doc->>'sbbh' sbbh from records_data where tenant_id=$1 and kind='equipmentRepair'
-          and coalesce(doc->>'status','') <> 'done'`, [tenantId]);
-    const busySet = new Set(busy.rows.map((x) => x.sbbh));
+          and coalesce(nullif(doc->>'careDays','')::int,0) >= 9999
+        order by 1`, [tenantId]);
+
+    const careSet = Number(sm?.care_set ?? 0);
+    const vendors = Number(sm?.vendor ?? 0);
+
     return {
-      items: r.rows.map((x) => ({
-        id: x.sbbh,
-        equipmentCode: x.sbbh,
-        equipmentName: x.sbmc,
-        processCode: x.gydm,
-        statusRaw: x.syzt,
-        available: !busySet.has(x.sbbh),
-        reason: busySet.has(x.sbbh) ? '有未完成报修' : '',
+      items: rows.rows.map((r) => ({
+        id: r.code,
+        equipmentCode: r.code,
+        equipmentName: r.name,
+        spec: r.spec,
+        deptCode: r.dept_code,
+        deptName: r.dept_name,
+        isVendor: r.dept_code === '',
+        careDays: Number(r.care_days ?? 0),
+        careStatus:
+          Number(r.care_days ?? 0) >= 9999 ? 'abnormal'
+            : Number(r.care_days ?? 0) > 0 ? 'set'
+              : 'missing',
+        processCount: Number(r.gy_cnt ?? 0),
+        processes: String(r.gys ?? '') ? String(r.gys).split(',').filter(Boolean) : [],
+        statusRaw: r.status_raw,
+        boughtAt: (r.bought_at ?? '').slice(0, 10),
       })),
-      total: Number(totalR.rows[0]?.c ?? 0), page, pageSize,
-      note: '可用性 = 未停用 且 无未完成报修；syzt 原值透出（无字典）',
+      total: Number(totalR.rows[0]?.n ?? 0), page, pageSize,
+      summary: {
+        rows: Number(sm?.n ?? 0),
+        equipment: Number(sm?.dev ?? 0),
+        vendors,
+        careSet,
+        careMissing: Number(sm?.n ?? 0) - careSet,
+        careAbnormal: Number(sm?.care_bad ?? 0),
+        processLinks: Number(gyR.rows[0]?.n ?? 0),
+        processLinkedDevices: Number(gyR.rows[0]?.devs ?? 0),
+        processCount: Number(gyR.rows[0]?.gys ?? 0),
+      },
+      deptStats: deptR.rows.map((x) => ({ code: x.code, name: x.name || x.code, count: Number(x.n) })),
+      careAbnormalItems: badR.rows.map((x) => ({ code: x.code, name: x.name, careDays: Number(x.care) })),
+      filters: { view, keyword: keyword || null },
+      note: 'pubsbxx 100 行 = 96 台设备 + 4 家外协厂（1001 林骏 / 1002 龙翔铝型材 / '
+        + '1003 凯捷新铝业 / JD01 俊德，这四行无部门）。'
+        + 'syzt 100 行全是 01、老库无码值字典，故不做"停用"判断。'
+        + 'careDays >= 9999 天（27 年 / 100 年）实为"不保养"的写法。'
+        + '设备本身不带工序（gydm 0/100），工序关系在 pubsbGy（35 条 / 25 台 / 13 个工序）。',
     };
   });
 
