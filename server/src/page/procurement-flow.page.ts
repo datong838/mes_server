@@ -340,6 +340,18 @@ export function createProcurementFlowHandlers(pool: Pool): Map<string, HandlerFn
       pageSize,
     });
     const lines = await linesOfOrders(pool, heads.items.map((h) => String(h.cgdh ?? h._key).trim()));
+    // 供应商名与材料名都要查主数据：采购行上的 khdm 是供应商代码（khjc/khqc 覆盖 572/572），
+    // 材料行只有规格 wlgg，名称在 pubclxx.clmc。
+    const tenantId = currentTenantId();
+    const partnerR = await pool.query<{ code: string; name: string }>(
+      `select coalesce(doc->>'khdm','') code,
+              coalesce(nullif(doc->>'khjc',''), doc->>'khqc', '') name
+         from records_data where tenant_id=$1 and kind='legacy.full.pubkhxx'`, [tenantId]);
+    const partnerName = new Map(partnerR.rows.map((x) => [x.code, x.name]));
+    const matR = await pool.query<{ code: string; name: string }>(
+      `select coalesce(doc->>'cldm','') code, coalesce(doc->>'clmc','') name
+         from records_data where tenant_id=$1 and kind='legacy.full.pubclxx'`, [tenantId]);
+    const matName = new Map(matR.rows.map((x) => [x.code, x.name]));
     const items = heads.items.map((h) => {
       const no = String(h.cgdh ?? h._key).trim();
       const ls = lines.get(no) ?? [];
@@ -353,23 +365,43 @@ export function createProcurementFlowHandlers(pool: Pool): Map<string, HandlerFn
       }
       const status = receiveStatus(ls);
       const earliestNeed = ls.map((l) => String(l.cgqx ?? '')).filter(Boolean).sort()[0] ?? '';
+      const supplierCode = String(ls[0]?.khdm ?? '');
+      const firstMaterial = String(ls[0]?.cldm ?? '');
       return {
         id: no,
         quoteId: String(ls[0]?.sqdh ?? ''),
-        supplierName: String(ls[0]?.khdm ?? ''),
-        materialName: ls.length === 1 ? String(ls[0]?.wlgg ?? '') : `${ls.length} 行物料`,
+        supplierCode,
+        // 原来这里直接放代码（页面上"供应商"列显示 XD033 这种）
+        supplierName: partnerName.get(supplierCode) ?? '',
+        materialCode: firstMaterial,
+        // 原来放的是规格 wlgg；名称要查 pubclxx.clmc，规格单列
+        materialName:
+          ls.length === 1
+            ? matName.get(firstMaterial) || String(ls[0]?.wlgg ?? '')
+            : `${ls.length} 行物料`,
+        materialSpec: ls.length === 1 ? String(ls[0]?.wlgg ?? '') : '',
+        lineCount: ls.length,
         quantity: ordered,
         receivedQuantity: received,
         unit: String(ls[0]?.jldw ?? ''),
         amount: Math.round(amount * 100) / 100,
         status: status === 'received' ? 'delivered' : status === 'partial' ? 'partial' : 'ordered',
         expectedArrivalDate: earliestNeed,
-        actualArrivalDate: status === 'received' ? String(h.zdrq ?? '') : null,
+        // 老库入库单 clrkdml 没有采购单号字段，到货日期无法回指到具体采购单。
+        // 原来拿采购单的制单日期 h.zdrq 冒充到货日期（页面上显示"已到货 2026-11-25"），
+        // 那是编数：制单日期是"什么时候下的单"。故一律置空，由页面显示"到货日期不可考"。
+        actualArrivalDate: null,
+        arrivalDateUnavailable: status === 'received',
         updatedAt: String(h.zdrq ?? ''),
         statusRaw: String(h.cgzt ?? ''),
       };
     }).filter((x) => (statusFilter ? x.status === statusFilter : true));
-    return { items, total: heads.total, page, pageSize };
+    return {
+      items, total: heads.total, page, pageSize,
+      note: '供应商名取 pubkhxx（khdm→khjc/khqc），材料名取 pubclxx.clmc（规格另列）。'
+        + '到货日期不提供：入库单 clrkdml 无采购单号字段，无法回指到具体采购单，'
+        + '原来显示的"到货日期"其实是采购单制单日期。',
+    };
   });
 
   // ── 报价单详情（真实 sailprice，74 行）──────────────────────
