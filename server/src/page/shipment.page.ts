@@ -91,11 +91,13 @@ export function createShipmentHandlers(pool: Pool): Map<string, HandlerFn> {
 
   /** 原子更新订单行累计（不读-改-写），返回新的已发/已退量。 */
   const bumpOrderLine = async (
-    orderNo: string, lineNo: number, dQty: number, dReturned: number,
+    orderNo: string, lineNo: number, dQty: number, dReturned: number, db: Pool = pool,
   ): Promise<{ shippedQty: number; returnedQty: number } | undefined> => {
+    // 2026-12-05：支持传入事务内的 client，使「订单行回写」与「单据 CAS」同事务
+    const storeTx = () => createJsonStore({ db, tenantId: currentTenantId(), now: () => new Date() });
     // pg 无干净的数组元素 update 语法，这里用 read-modify-write + 版本 CAS：
     // （并发由 version 保证：两人同时确认同一发货单时，第二个会 409 重试，不会静默丢量）
-    const cur = await storeOf().get<OrderDoc>(KIND_ORDER, orderNo);
+    const cur = await storeTx().get<OrderDoc>(KIND_ORDER, orderNo);
     if (!cur) throw pageFail('ORDER_NOT_FOUND', `订单 ${orderNo} 不存在`, 404);
     const lines = cur.doc.lines.map((l) => {
       if (l.lineNo !== lineNo) return l;
@@ -108,7 +110,7 @@ export function createShipmentHandlers(pool: Pool): Map<string, HandlerFn> {
     const hit = lines.find((l) => l.lineNo === lineNo);
     if (!hit) throw pageFail('ORDER_LINE_NOT_FOUND', `订单 ${orderNo} 无行 ${lineNo}`, 404);
     const nextVersion = String(Number(cur.doc.version) + 1);
-    const ok = await storeOf().patch<OrderDoc>(KIND_ORDER, orderNo, cur.doc.version,
+    const ok = await storeTx().patch<OrderDoc>(KIND_ORDER, orderNo, cur.doc.version,
       (d) => ({ ...d, lines, version: nextVersion }));
     if (!ok) throw pageFail('VERSION_CONFLICT', '订单被并发修改，请重试', 409);
     return { shippedQty: Number(hit.shippedQty ?? 0), returnedQty: Number(hit.returnedQty ?? 0) };
@@ -163,8 +165,14 @@ export function createShipmentHandlers(pool: Pool): Map<string, HandlerFn> {
     const shipmentNo = need(paramsOf(input)['0'], 'shipmentNo');
     const b = bodyOf(input);
     const deductStock = b.deductStock === true;
-    const store = storeOf();
-    const cur = await store.get<ShipDoc>(KIND_SHIPMENT, shipmentNo);
+    // 2026-12-05：订单行回写 + 成品库存扣减 + movement + 单据 CAS 四步互不原子，
+    // 并发两次确认会重复回写订单累计并重复扣库存。整段放进同一事务。
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      const db = client as unknown as Pool;
+      const store = createJsonStore({ db, tenantId: currentTenantId(), now: () => new Date() });
+      const cur = await store.get<ShipDoc>(KIND_SHIPMENT, shipmentNo);
     if (!cur) throw pageFail('NOT_FOUND', `发货单 ${shipmentNo} 不存在`, 404);
     if (cur.doc.status !== 'draft') {
       throw pageFail('INVALID_TRANSITION', `发货单 ${shipmentNo} 当前 ${cur.doc.status}，不能确认`, 409);
@@ -175,7 +183,7 @@ export function createShipmentHandlers(pool: Pool): Map<string, HandlerFn> {
     for (const l of cur.doc.lines) {
       const dQty = l.returned ? 0 : l.qty;
       const dRet = l.returned ? l.qty : 0;
-      const after = await bumpOrderLine(cur.doc.orderNo, l.orderLineNo, dQty, dRet);
+      const after = await bumpOrderLine(cur.doc.orderNo, l.orderLineNo, dQty, dRet, db);
       bumps.push({ line: l.orderLineNo, ...(after as { shippedQty: number; returnedQty: number }) });
     }
 
@@ -186,7 +194,7 @@ export function createShipmentHandlers(pool: Pool): Map<string, HandlerFn> {
         const sign = l.returned ? 1 : -1; // 发货扣减，退货回补
         const bkey = `${l.itemCode}#009#default#-`;
         const tenant = currentTenantId();
-        await pool.query(
+        await client.query(
           `insert into records_data (tenant_id, kind, key, doc, version, created_at, updated_at)
            values ($1,$2,$3, jsonb_build_object('quantity',$4::numeric,'wldm',$5::text,'gydm','009','bmdm','default','pmno',''),1,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)
            on conflict (tenant_id,kind,key) do update
@@ -208,17 +216,30 @@ export function createShipmentHandlers(pool: Pool): Map<string, HandlerFn> {
     const nextVersion = String(Number(cur.doc.version) + 1);
     const updated = await store.patch<ShipDoc>(KIND_SHIPMENT, shipmentNo, cur.doc.version, (d) => ({
       ...d, status: 'confirmed', version: nextVersion, inventoryTxnKeys: txnKeys.length ? txnKeys : d.inventoryTxnKeys,
-      _history: [...d._history, { at: new Date().toISOString(), action: 'confirm', by: currentTenantId(), from: 'draft', to: 'confirmed', note: deductStock ? '含扣库存' : '不扣库存（老系统行为）' }],
+      _history: [...(d._history ?? []), { at: new Date().toISOString(), action: 'confirm', by: currentTenantId(), from: 'draft', to: 'confirmed', note: deductStock ? '含扣库存' : '不扣库存（老系统行为）' }],
     }));
-    if (!updated) throw pageFail('VERSION_CONFLICT', '并发修改，请重试', 409);
-    return { shipmentNo, status: 'confirmed', version: Number(nextVersion), orderBumps: bumps, inventoryMovements: txnKeys.length };
+      if (!updated) throw pageFail('VERSION_CONFLICT', '并发修改，请重试', 409);
+      await client.query('COMMIT');
+      return { shipmentNo, status: 'confirmed', version: Number(nextVersion), orderBumps: bumps, inventoryMovements: txnKeys.length };
+    } catch (e) {
+      await client.query('ROLLBACK').catch(() => {});
+      throw e;
+    } finally {
+      client.release();
+    }
   });
 
   // ── 取消发货：回退订单累计（老系统"先减旧值"的等价实现）─────
   routes.set('POST shipments/{}/cancel', async (input) => {
     const shipmentNo = need(paramsOf(input)['0'], 'shipmentNo');
-    const store = storeOf();
-    const cur = await store.get<ShipDoc>(KIND_SHIPMENT, shipmentNo);
+    // 2026-12-05：同 confirm——订单行反向回写 + 库存回补 + movement 标记都在 CAS 之前，
+    // 并发取消两次会重复回补。整段放进同一事务。
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      const db = client as unknown as Pool;
+      const store = createJsonStore({ db, tenantId: currentTenantId(), now: () => new Date() });
+      const cur = await store.get<ShipDoc>(KIND_SHIPMENT, shipmentNo);
     if (!cur) throw pageFail('NOT_FOUND', `发货单 ${shipmentNo} 不存在`, 404);
     if (cur.doc.status !== 'confirmed') {
       throw pageFail('INVALID_TRANSITION', `发货单 ${shipmentNo} 当前 ${cur.doc.status}，只有 confirmed 可取消`, 409);
@@ -227,7 +248,7 @@ export function createShipmentHandlers(pool: Pool): Map<string, HandlerFn> {
     for (const l of cur.doc.lines) {
       const dQty = l.returned ? 0 : -l.qty;
       const dRet = l.returned ? -l.qty : 0;
-      const after = await bumpOrderLine(cur.doc.orderNo, l.orderLineNo, dQty, dRet);
+      const after = await bumpOrderLine(cur.doc.orderNo, l.orderLineNo, dQty, dRet, db);
       bumps.push({ line: l.orderLineNo, ...(after as { shippedQty: number; returnedQty: number }) });
     }
     // 回补库存（若确认时扣过）
@@ -237,7 +258,7 @@ export function createShipmentHandlers(pool: Pool): Map<string, HandlerFn> {
         const mv = await store.get<MvDoc>(KIND_MOVEMENT, mvKey);
         if (!mv || mv.doc.reversed || mv.doc.delta === 0) continue;
         const tenant = currentTenantId();
-        await pool.query(
+        await client.query(
           `update records_data set doc = jsonb_set(doc,'{quantity}',
                 to_jsonb(coalesce((doc->>'quantity')::numeric,0) - $4::numeric)),
               version = version + 1, updated_at = CURRENT_TIMESTAMP
@@ -250,10 +271,17 @@ export function createShipmentHandlers(pool: Pool): Map<string, HandlerFn> {
     const nextVersion = String(Number(cur.doc.version) + 1);
     const updated = await store.patch<ShipDoc>(KIND_SHIPMENT, shipmentNo, cur.doc.version, (d) => ({
       ...d, status: 'cancelled', version: nextVersion,
-      _history: [...d._history, { at: new Date().toISOString(), action: 'cancel', by: currentTenantId(), from: 'confirmed', to: 'cancelled' }],
+      _history: [...(d._history ?? []), { at: new Date().toISOString(), action: 'cancel', by: currentTenantId(), from: 'confirmed', to: 'cancelled' }],
     }));
-    if (!updated) throw pageFail('VERSION_CONFLICT', '并发修改，请重试', 409);
-    return { shipmentNo, status: 'cancelled', version: Number(nextVersion), orderBumps: bumps };
+      if (!updated) throw pageFail('VERSION_CONFLICT', '并发修改，请重试', 409);
+      await client.query('COMMIT');
+      return { shipmentNo, status: 'cancelled', version: Number(nextVersion), orderBumps: bumps };
+    } catch (e) {
+      await client.query('ROLLBACK').catch(() => {});
+      throw e;
+    } finally {
+      client.release();
+    }
   });
 
   // ── 查发货单 ───────────────────────────────────────────────
