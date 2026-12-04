@@ -210,8 +210,14 @@ export function createStocktakeHandlers(pool: Pool): Map<string, HandlerFn> {
     const b = bodyOf(input);
     const adjustStock = b.adjustStock === true;
     const allowLarge = b.allowLargeVariance === true;
-    const store = storeOf();
-    const cur = await store.get<StocktakeDoc>(KIND_STOCKTAKE, stocktakeNo);
+    // 2026-12-05：过账 = 结存调整 + 差异流水 + 单据 CAS，原无事务且补偿在前；
+    // 并发两次过账会把差异重复调一遍。整段放进同一事务。
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      const db = client as unknown as Pool;
+      const store = createJsonStore({ db, tenantId: currentTenantId(), now: () => new Date() });
+      const cur = await store.get<StocktakeDoc>(KIND_STOCKTAKE, stocktakeNo);
     if (!cur) throw pageFail('NOT_FOUND', `盘点单 ${stocktakeNo} 不存在`, 404);
     if (cur.doc.status === 'posted') throw pageFail('INVALID_TRANSITION', '已过账', 409);
     const unCounted = cur.doc.lines.filter((l) => l.countedQty === null);
@@ -250,7 +256,7 @@ export function createStocktakeHandlers(pool: Pool): Map<string, HandlerFn> {
         if (!buckets.length) continue;
         // 调整到"绝对值最大的那个工序桶"上（差在哪就盘在哪，避免摊到无关工序）
         const target = [...buckets].sort((a, b2) => Math.abs(b2.qty) - Math.abs(a.qty))[0]!;
-        await pool.query(
+        await client.query(
           `update records_data
               set doc = jsonb_set(doc,'{quantity}', to_jsonb(coalesce((doc->>'quantity')::numeric,0) + $3::numeric)),
                   version = version + 1, updated_at = CURRENT_TIMESTAMP
@@ -276,13 +282,26 @@ export function createStocktakeHandlers(pool: Pool): Map<string, HandlerFn> {
     const next = String(Number(cur.doc.version) + 1);
     const up = await store.patch<StocktakeDoc>(KIND_STOCKTAKE, stocktakeNo, cur.doc.version, (d) => ({
       ...d, status: 'posted', version: next, varianceSummary: summary, adjustments,
-      _history: [...d._history, {
+      _history: [...(d._history ?? []), {
         at: new Date().toISOString(), action: 'post', by: currentTenantId(),
         adjustStock, adjustedLines: adjustments.length,
       }],
     }));
-    if (!up) throw pageFail('VERSION_CONFLICT', '并发修改，请重试', 409);
-    return { stocktakeNo, status: 'posted', version: Number(next), summary, adjusted: adjustments.length, adjustStock };
+      if (!up) throw pageFail('VERSION_CONFLICT', '并发修改，请重试', 409);
+      await client.query('COMMIT');
+      return { stocktakeNo, status: 'posted', version: Number(next), summary, adjusted: adjustments.length, adjustStock };
+    } catch (e) {
+      await client.query('ROLLBACK').catch(() => {});
+      // 2026-12-05：movement 的 key 是确定性的（桶#盘点单#行号），并发过账时第二个事务
+      // 会撞唯一键 → RECORD_ALREADY_EXISTS。语义上就是「并发重复提交」，映射成 409，
+      // 不要暴露成 500（前端无法区分「服务崩了」和「你点太快了」）。
+      if ((e as { code?: string }).code === 'RECORD_ALREADY_EXISTS') {
+        throw pageFail('VERSION_CONFLICT', '盘点单已被并发过账，请刷新后重试', 409);
+      }
+      throw e;
+    } finally {
+      client.release();
+    }
   });
 
   routes.set('GET stocktakes/{}', async (input) => {
