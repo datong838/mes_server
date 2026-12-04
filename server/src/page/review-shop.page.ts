@@ -1312,11 +1312,14 @@ export function createReviewShopHandlers(pool: Pool): Map<string, HandlerFn> {
       page, pageSize,
     });
     const text = (v: unknown): string => (v === null || v === undefined ? '' : String(v).trim());
+    // czlx 值域实测：upe 5561 / 增加 4347 / 编辑 4273 / 修改 2718 / 删除 1067 / 新增 919 / add 233 / 更新 6。
+    // 中文的照原样，只把两个英文码翻掉——不把 upe 这种码摆给看日志的人。
+    const ACTION_LABEL: Record<string, string> = { upe: '更新', add: '新增' };
     return {
       items: r.items.map((x) => ({
         id: String(x._key ?? ''),
         operator: text(x.xname),
-        action: text(x.czlx),
+        action: ACTION_LABEL[text(x.czlx).toLowerCase()] ?? text(x.czlx),
         target: text(x.partname),
         // 老系统把「改前 / 改后」放在 cs1~cs3 三个自由列里，拼起来看
         detail: [text(x.cs1), text(x.cs2), text(x.cs3)].filter(Boolean).join(' / '),
