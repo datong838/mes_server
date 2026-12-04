@@ -170,8 +170,14 @@ export function createSubcontractHandlers(pool: Pool): Map<string, HandlerFn> {
 
   routes.set('POST subcontracts/dispatch/{}/confirm', async (input) => {
     const docNo = need(paramsOf(input)['0'], 'docNo');
-    const store = storeOf();
-    const cur = await store.get<SubcontractDoc>(KIND_SUBCONTRACT_DISPATCH, docNo);
+    // 2026-12-05：采购行回写 + 在制结存扣减 + movement + 单据 CAS 四步互不原子，
+    // 并发两次确认会重复扣减。整段放进同一事务。
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      const db = client as unknown as Pool;
+      const store = createJsonStore({ db, tenantId: currentTenantId(), now: () => new Date() });
+      const cur = await store.get<SubcontractDoc>(KIND_SUBCONTRACT_DISPATCH, docNo);
     if (!cur) throw pageFail('NOT_FOUND', `外发单 ${docNo} 不存在`, 404);
     if (cur.doc.status !== 'draft') throw pageFail('INVALID_TRANSITION', `当前 ${cur.doc.status}，不能确认`, 409);
 
@@ -179,7 +185,7 @@ export function createSubcontractHandlers(pool: Pool): Map<string, HandlerFn> {
     const poEffects: Array<Record<string, unknown>> = [];
     for (const l of cur.doc.lines) {
       if (!l.poLineRef) continue;
-      const after = await reversePurchaseQty(pool, l.poLineRef.poNo, l.poLineRef.lineNo, l.qty, false);
+      const after = await reversePurchaseQty(db, l.poLineRef.poNo, l.poLineRef.lineNo, l.qty, false);
       poEffects.push({ lineNo: l.lineNo, poLine: l.poLineRef.lineNo, receivedQty: after.receivedQty });
     }
 
@@ -190,7 +196,7 @@ export function createSubcontractHandlers(pool: Pool): Map<string, HandlerFn> {
       for (const l of cur.doc.lines) {
         const code = l.isMaterial ? (l.materialCode ?? '') : (l.productCode ?? '');
         const bkey = `${code}#${l.operationCode ?? 'WX'}#${cur.doc.departmentCode ?? 'default'}#${l.specNo ?? ''}`;
-        await pool.query(
+        await client.query(
           `insert into records_data (tenant_id, kind, key, doc, version, created_at, updated_at)
            values ($1,'inventoryBalance',$2,
                    jsonb_build_object('quantity',$3::numeric,'wldm',$4::text,'gydm',$5::text,'bmdm',$6::text,'pmno',$7::text),
@@ -213,13 +219,23 @@ export function createSubcontractHandlers(pool: Pool): Map<string, HandlerFn> {
     const next = String(Number(cur.doc.version) + 1);
     const up = await store.patch<SubcontractDoc>(KIND_SUBCONTRACT_DISPATCH, docNo, cur.doc.version, (d) => ({
       ...d, status: 'confirmed', version: next,
-      _history: [...d._history, {
+      _history: [...(d._history ?? []), {
         at: new Date().toISOString(), action: 'confirm', by: currentTenantId(),
         from: 'draft', to: 'confirmed', stockEffect: d.stockEffect,
       }],
     }));
-    if (!up) throw pageFail('VERSION_CONFLICT', '并发修改，请重试', 409);
-    return { docNo, kind: 'dispatch', status: 'confirmed', version: Number(next), poEffects, inventoryMovements: mv };
+      if (!up) throw pageFail('VERSION_CONFLICT', '并发修改，请重试', 409);
+      await client.query('COMMIT');
+      return { docNo, kind: 'dispatch', status: 'confirmed', version: Number(next), poEffects, inventoryMovements: mv };
+    } catch (e) {
+      await client.query('ROLLBACK').catch(() => {});
+      if ((e as { code?: string }).code === 'RECORD_ALREADY_EXISTS') {
+        throw pageFail('VERSION_CONFLICT', '外发单已被并发确认，请刷新后重试', 409);
+      }
+      throw e;
+    } finally {
+      client.release();
+    }
   });
 
   // ── 收回 ──────────────────────────────────────────────────
@@ -255,8 +271,14 @@ export function createSubcontractHandlers(pool: Pool): Map<string, HandlerFn> {
     const docNo = need(paramsOf(input)['0'], 'docNo');
     const b = bodyOf(input);
     const allowOver = b.allowOverReceive === true;
-    const store = storeOf();
-    const cur = await store.get<SubcontractDoc>(KIND_SUBCONTRACT_RECEIPT, docNo);
+    // 2026-12-05：累计校验 + 在制结存回补 + movement + 单据 CAS，原无事务且补偿在前；
+    // 并发两次确认会重复回补。整段放进同一事务（累计校验也在事务内，读到一致快照）。
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      const db = client as unknown as Pool;
+      const store = createJsonStore({ db, tenantId: currentTenantId(), now: () => new Date() });
+      const cur = await store.get<SubcontractDoc>(KIND_SUBCONTRACT_RECEIPT, docNo);
     if (!cur) throw pageFail('NOT_FOUND', `收回单 ${docNo} 不存在`, 404);
     if (cur.doc.status !== 'draft') throw pageFail('INVALID_TRANSITION', `当前 ${cur.doc.status}，不能确认`, 409);
 
@@ -264,14 +286,14 @@ export function createSubcontractHandlers(pool: Pool): Map<string, HandlerFn> {
     if (!allowOver) {
       for (const l of cur.doc.lines) {
         if (!l.productCode) continue;
-        const sent = await pool.query(
+        const sent = await client.query(
           `select coalesce(sum((line->>'qty')::numeric),0) s
              from records_data r, jsonb_array_elements(r.doc->'lines') line
             where r.tenant_id=$1 and r.kind=$2 and r.doc->>'supplierCode'=$3
               and r.doc->>'status'='confirmed'
               and line->>'productCode'=$4`,
           [currentTenantId(), KIND_SUBCONTRACT_DISPATCH, cur.doc.supplierCode, l.productCode]);
-        const recv = await pool.query(
+        const recv = await client.query(
           `select coalesce(sum((line->>'qty')::numeric),0) s
              from records_data r, jsonb_array_elements(r.doc->'lines') line
             where r.tenant_id=$1 and r.kind=$2 and r.doc->>'supplierCode'=$3
@@ -299,7 +321,7 @@ export function createSubcontractHandlers(pool: Pool): Map<string, HandlerFn> {
         // 报废收回不入库存（老 scrapFlag 语义）
         if (l.scrap) continue;
         const bkey = `${code}#${l.operationCode ?? 'WX'}#${cur.doc.departmentCode ?? 'default'}#${l.specNo ?? ''}`;
-        await pool.query(
+        await client.query(
           `insert into records_data (tenant_id, kind, key, doc, version, created_at, updated_at)
            values ($1,'inventoryBalance',$2,
                    jsonb_build_object('quantity',$3::numeric,'wldm',$4::text,'gydm',$5::text,'bmdm',$6::text,'pmno',$7::text),
@@ -322,17 +344,27 @@ export function createSubcontractHandlers(pool: Pool): Map<string, HandlerFn> {
     const next = String(Number(cur.doc.version) + 1);
     const up = await store.patch<SubcontractDoc>(KIND_SUBCONTRACT_RECEIPT, docNo, cur.doc.version, (d) => ({
       ...d, status: 'confirmed', version: next,
-      _history: [...d._history, {
+      _history: [...(d._history ?? []), {
         at: new Date().toISOString(), action: 'confirm', by: currentTenantId(),
         from: 'draft', to: 'confirmed', stockEffect: d.stockEffect,
         scrapLines: d.lines.filter((x) => x.scrap).length,
       }],
     }));
-    if (!up) throw pageFail('VERSION_CONFLICT', '并发修改，请重试', 409);
-    return {
-      docNo, kind: 'receipt', status: 'confirmed', version: Number(next), inventoryMovements: mv,
-      scrapLines: cur.doc.lines.filter((x) => x.scrap).length,
-    };
+      if (!up) throw pageFail('VERSION_CONFLICT', '并发修改，请重试', 409);
+      await client.query('COMMIT');
+      return {
+        docNo, kind: 'receipt', status: 'confirmed', version: Number(next), inventoryMovements: mv,
+        scrapLines: cur.doc.lines.filter((x) => x.scrap).length,
+      };
+    } catch (e) {
+      await client.query('ROLLBACK').catch(() => {});
+      if ((e as { code?: string }).code === 'RECORD_ALREADY_EXISTS') {
+        throw pageFail('VERSION_CONFLICT', '收回单已被并发确认，请刷新后重试', 409);
+      }
+      throw e;
+    } finally {
+      client.release();
+    }
   });
 
   routes.set('GET subcontracts/dispatch/{}', async (input) => {
