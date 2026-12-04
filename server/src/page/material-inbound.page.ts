@@ -181,8 +181,14 @@ export function createMaterialInboundHandlers(pool: Pool): Map<string, HandlerFn
   routes.set('POST materials/inbound/{}/confirm', async (input) => {
     const receiptNo = need(paramsOf(input)['0'], 'receiptNo');
     const b = bodyOf(input);
-    const store = storeOf();
-    const cur = await store.get<InboundDoc>(KIND_MATERIAL_INBOUND, receiptNo);
+    // 2026-12-05：确认入库 = 采购行回写 + 库存并入 + movement 落账 + 单据 CAS，四步无事务且补偿在前；
+    // 并发两次确认会重复并入库存（与出库取消同构）。整段放进同一事务。
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      const db = client as unknown as Pool;
+      const store = createJsonStore({ db, tenantId: currentTenantId(), now: () => new Date() });
+      const cur = await store.get<InboundDoc>(KIND_MATERIAL_INBOUND, receiptNo);
     if (!cur) throw pageFail('NOT_FOUND', `入库单 ${receiptNo} 不存在`, 404);
     if (cur.doc.status !== 'draft') {
       throw pageFail('INVALID_TRANSITION', `入库单 ${receiptNo} 当前 ${cur.doc.status}，不能确认`, 409);
@@ -195,7 +201,7 @@ export function createMaterialInboundHandlers(pool: Pool): Map<string, HandlerFn
     for (const l of cur.doc.lines) {
       if (!l.poLineRef) continue;
       try {
-        const after = await bumpPurchaseReceived(pool, l.poLineRef.poNo, l.poLineRef.lineNo, l.qty, cur.doc.isReturn);
+        const after = await bumpPurchaseReceived(db, l.poLineRef.poNo, l.poLineRef.lineNo, l.qty, cur.doc.isReturn);
         poBumps.push({ receiptLine: l.lineNo, ...after });
       } catch (e) {
         if (allowOver) {
@@ -214,7 +220,7 @@ export function createMaterialInboundHandlers(pool: Pool): Map<string, HandlerFn
         const sign = cur.doc.isReturn ? -1 : 1;
         // 物料库存 bucket 按 (物料, 仓库) —— 不能按"业务动作"分桶，否则采购入库与生产领用各记一本账，永远对不平
         const bkey = `${l.itemCode}#WH#default`;
-        await pool.query(
+        await client.query(
           `insert into records_data (tenant_id, kind, key, doc, version, created_at, updated_at)
            values ($1,'inventoryBalance',$2,
                    jsonb_build_object('quantity',$3::numeric,'wldm',$4::text,'gydm','采购','bmdm','default','pmno','','lotNo',$5::text),
@@ -241,17 +247,24 @@ export function createMaterialInboundHandlers(pool: Pool): Map<string, HandlerFn
       ...d, status: 'confirmed', version: nextVersion, stockEffect,
       inventoryMovementKeys: mvKeys.length ? mvKeys : d.inventoryMovementKeys,
       poBumps,
-      _history: [...d._history, {
+      _history: [...(d._history ?? []), {
         at: new Date().toISOString(), action: 'confirm', by: currentTenantId(),
         from: 'draft', to: 'confirmed',
         note: `${stockEffect ? '并入库存' : '不动库存（老系统行为）'}${cur.doc.isReturn ? '｜退货' : ''}`,
       }],
     }));
-    if (!up) throw pageFail('VERSION_CONFLICT', '并发修改，请重试', 409);
-    return {
-      receiptNo, status: 'confirmed', version: Number(nextVersion),
-      poBumps, inventoryMovements: mvKeys.length, stockEffect,
-    };
+      if (!up) throw pageFail('VERSION_CONFLICT', '并发修改，请重试', 409);
+      await client.query('COMMIT');
+      return {
+        receiptNo, status: 'confirmed', version: Number(nextVersion),
+        poBumps, inventoryMovements: mvKeys.length, stockEffect,
+      };
+    } catch (e) {
+      await client.query('ROLLBACK').catch(() => {});
+      throw e;
+    } finally {
+      client.release();
+    }
   });
 
   routes.set('POST materials/inbound/{}/cancel', async (input) => {
