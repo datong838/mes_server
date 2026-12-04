@@ -256,8 +256,14 @@ export function createMaterialInboundHandlers(pool: Pool): Map<string, HandlerFn
 
   routes.set('POST materials/inbound/{}/cancel', async (input) => {
     const receiptNo = need(paramsOf(input)['0'], 'receiptNo');
-    const store = storeOf();
-    const cur = await store.get<InboundDoc>(KIND_MATERIAL_INBOUND, receiptNo);
+    // 2026-12-05：与出库取消同构的并发缺陷——冲销（采购行反向 + 库存反向 + movement 标记）
+    // 全部发生在单据 CAS 之前且无事务；并发两次会重复冲销。整段放进同一事务。
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      const db = client as unknown as Pool;
+      const store = createJsonStore({ db, tenantId: currentTenantId(), now: () => new Date() });
+      const cur = await store.get<InboundDoc>(KIND_MATERIAL_INBOUND, receiptNo);
     if (!cur) throw pageFail('NOT_FOUND', `入库单 ${receiptNo} 不存在`, 404);
     if (cur.doc.status !== 'confirmed') {
       throw pageFail('INVALID_TRANSITION', `入库单 ${receiptNo} 当前 ${cur.doc.status}，只能取消已确认的单`, 409);
@@ -267,7 +273,7 @@ export function createMaterialInboundHandlers(pool: Pool): Map<string, HandlerFn
     for (const l of cur.doc.lines) {
       if (!l.poLineRef) continue;
       const after = await reversePurchaseQty(
-        pool, l.poLineRef.poNo, l.poLineRef.lineNo, l.qty, cur.doc.isReturn,
+        db, l.poLineRef.poNo, l.poLineRef.lineNo, l.qty, cur.doc.isReturn,
       );
       reverted.push({ receiptLine: l.lineNo, ...after });
     }
@@ -276,7 +282,7 @@ export function createMaterialInboundHandlers(pool: Pool): Map<string, HandlerFn
       for (const mvKey of cur.doc.inventoryMovementKeys) {
         const mv = await store.get<{ balanceKey: string; delta: number; version?: string }>('inventoryMovement', mvKey);
         if (!mv) continue;
-        await pool.query(
+        await client.query(
           `update records_data
               set doc = jsonb_set(doc,'{quantity}', to_jsonb(coalesce((doc->>'quantity')::numeric,0) - $3::numeric)),
                   version = version + 1, updated_at = CURRENT_TIMESTAMP
@@ -290,13 +296,20 @@ export function createMaterialInboundHandlers(pool: Pool): Map<string, HandlerFn
     const nextVersion = String(Number(cur.doc.version) + 1);
     const up = await store.patch<InboundDoc>(KIND_MATERIAL_INBOUND, receiptNo, cur.doc.version, (d) => ({
       ...d, status: 'cancelled', version: nextVersion,
-      _history: [...d._history, {
+      _history: [...(d._history ?? []), {
         at: new Date().toISOString(), action: 'cancel', by: currentTenantId(),
         from: 'confirmed', to: 'cancelled',
       }],
     }));
-    if (!up) throw pageFail('VERSION_CONFLICT', '并发修改，请重试', 409);
-    return { receiptNo, status: 'cancelled', version: Number(nextVersion), poReverts: reverted };
+      if (!up) throw pageFail('VERSION_CONFLICT', '并发修改，请重试', 409);
+      await client.query('COMMIT');
+      return { receiptNo, status: 'cancelled', version: Number(nextVersion), poReverts: reverted };
+    } catch (e) {
+      await client.query('ROLLBACK').catch(() => {});
+      throw e;
+    } finally {
+      client.release();
+    }
   });
 
   routes.set('GET materials/inbound/{}', async (input) => {
