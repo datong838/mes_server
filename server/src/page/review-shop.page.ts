@@ -1296,26 +1296,35 @@ export function createReviewShopHandlers(pool: Pool): Map<string, HandlerFn> {
     const { query } = asPageInput(input);
     const page = Math.max(1, num(query?.page, 1));
     const pageSize = Math.min(200, num(query?.pageSize, 20));
+    // 2026-12-05 修：czrz 的真实列名是 czlx(操作类型)/xname(操作人)/xdatetime(时间)/cs1~cs5(变更前后)，
+    // 原实现按 czr / cztype / memo / czsj 取，四个字段全取不到 —— 页面 19,124 行全是「来源缺失」，
+    // 而且 orderBy 用的 czsj 同样不存在，等于按 key 排序（czrz.csv#1、#10、#100…），不是按时间。
     const r = await readLegacyPage<Record<string, unknown>>(pool, {
       table: 'czrz',
       filters: [{ field: 'partname', value: str(query?.module) }],
-      allowedFields: ['partname', 'czr', 'czsj'] as const,
-      keyword: { fields: ['partname', 'czr', 'memo'], value: str(query?.keyword) },
-      orderBy: { field: 'czsj', dir: 'desc' },
+      allowedFields: ['partname', 'czlx', 'xname', 'xdatetime'] as const,
+      keyword: { fields: ['partname', 'xname', 'czlx', 'cs1', 'cs2'], value: str(query?.keyword) },
+      // 老系统的 xdatetime 是不补零的文本（9:57:11 / 16:06:51），按字符串排会把 9 点排到 16 点前面，
+      // 所以这里用写死的表达式转成 timestamptz 再排；格式不符的行排到最后，不因个别脏数据整页失败。
+      orderBySql:
+        "case when doc->>'xdatetime' ~ '^\\d{4}-\\d{2}-\\d{2} \\d{1,2}:\\d{2}:\\d{2}' " +
+        "then to_timestamp(doc->>'xdatetime', 'YYYY-MM-DD HH24:MI:SS') end desc nulls last, key asc",
       page, pageSize,
     });
+    const text = (v: unknown): string => (v === null || v === undefined ? '' : String(v).trim());
     return {
       items: r.items.map((x) => ({
         id: String(x._key ?? ''),
-        operator: String(x.czr ?? ''),
-        action: String(x.cztype ?? ''),
-        target: String(x.partname ?? ''),
-        detail: String(x.memo ?? ''),
-        ip: '',
-        createdAt: String(x.czsj ?? ''),
+        operator: text(x.xname),
+        action: text(x.czlx),
+        target: text(x.partname),
+        // 老系统把「改前 / 改后」放在 cs1~cs3 三个自由列里，拼起来看
+        detail: [text(x.cs1), text(x.cs2), text(x.cs3)].filter(Boolean).join(' / '),
+        ip: '', // 老系统没有 IP 列，如实留空（页面显示「来源缺失」）
+        createdAt: text(x.xdatetime),
       })),
       total: r.total, page, pageSize,
-      note: 'czrz 19,124 行；partname 值域里没有"客户订单"（老系统对订单无审计）',
+      note: 'czrz 19,124 行；xname=操作人、czlx=操作类型、xdatetime=时间、cs1~cs3=变更前后；老系统无 IP、partname 值域里没有「客户订单」',
     };
   });
 

@@ -37,6 +37,12 @@ export interface LegacyQueryOptions {
   keyword?: { fields: readonly string[]; value?: string };
   /** 排序（默认 key asc，与导入顺序一致） */
   orderBy?: { field: string; dir?: 'asc' | 'desc' };
+  /**
+   * 自定义排序表达式（**必须是调用方写死的常量**，绝不拼用户输入）。
+   * 用于字段是「不补零的文本时间」这类无法按字符串排的场景，例如 czrz.xdatetime
+   * 的 `2026-11-26 9:57:11` 与 `16:06:51` 按字符串比会把 9 点排到 16 点前面。
+   */
+  orderBySql?: string;
   page: number;
   pageSize: number;
   /** 投影列；不给则返回全列 */
@@ -118,7 +124,9 @@ export async function readLegacyPage<T = Record<string, unknown>>(
   );
 
   let orderSql = 'key asc';
-  if (o.orderBy) {
+  if (o.orderBySql) {
+    orderSql = o.orderBySql;
+  } else if (o.orderBy) {
     const field = ident(o.orderBy.field, 'orderBy.field');
     const dir = o.orderBy.dir === 'desc' ? 'desc' : 'asc';
     orderSql = `doc->>'${field}' ${dir} nulls last, key asc`;

@@ -501,12 +501,18 @@ export function createPlanningHandlers(pool: Pool): Map<string, HandlerFn> {
       `select key, doc from records_data
         where tenant_id=$1 and kind='legacy.full.pubBankAccount'
         order by coalesce(doc->>'bankAccNumber','')`, [currentTenantId()]);
-    const items = r.rows.map((x) => ({
+    const items = r.rows.map((x) => {
+      // 2026-12-05：老表只有全称 bankAccFullName（江苏银行张家港锦丰支行）与简称 bankAccSimpName（江苏银行），
+      // 没有单独的支行列。支行 = 全称去掉简称前缀——是**拆**出来的，不是编的；拆不出来就留空如实显示来源缺失。
+      const full = String(x.doc.bankAccFullName ?? '').trim();
+      const simple = String(x.doc.bankAccSimpName ?? '').trim();
+      const branch = simple && full.startsWith(simple) ? full.slice(simple.length).trim() : '';
+      return {
       id: x.key,
-      accountName: String(x.doc.bankAccFullName ?? ''),
+      accountName: full,
       accountNo: String(x.doc.bankAccNumber ?? ''),
-      bankName: String(x.doc.bankAccSimpName ?? ''),
-      branchName: '',
+      bankName: simple,
+      branchName: branch,
       payUse: String(x.doc.note ?? ''),
       // state 值域无字典，只按 1/0 映射（实测 9 个 1、1 个 0）
       status: String(x.doc.state ?? '') === '1' ? 'active' : 'inactive',
@@ -514,7 +520,8 @@ export function createPlanningHandlers(pool: Pool): Map<string, HandlerFn> {
       accountingSetId: String(x.doc.accsetId ?? ''),
       verifiedAt: null,
       createdAt: '',
-    })).filter((x) => (wantStatus ? x.status === wantStatus : true));
+      };
+    }).filter((x) => (wantStatus ? x.status === wantStatus : true));
     const start = (page - 1) * pageSize;
     return {
       items: items.slice(start, start + pageSize),
