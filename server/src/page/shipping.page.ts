@@ -42,6 +42,7 @@ export interface ShippingRouteDef {
 export const SHIPPING_PAGES: readonly ShippingRouteDef[] = [
   { path: 'page/shipping', method: 'GET', kind: 'query' },
   { path: 'page/shipping/lines', method: 'GET', kind: 'query' },
+  { path: 'page/shipping/notices', method: 'GET', kind: 'query' },
 ];
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -253,6 +254,112 @@ export function createShippingHandlers(pool: Pool): Map<string, HandlerFn> {
         + '数量口径：hssl 是支数（0 行小数）、fhsl 是重量 kg（29,586 行带小数），单支重均值 0.395kg。'
         + '1,459 单（20%）整单没有订单号，是手工发货留下的缺口，页面标"未关联订单"而不做推断。'
         + '拣配两侧都要看：50 单完全没有拣配记录（xsfhdFlow），1,157 单有拣配但批号 ph 为空 —— 后者能追到库位、追不到批号。',
+    };
+  });
+
+  /**
+   * 发货通知（fhdml + fhdnr）—— 设计稿的「通知是许可」层
+   *
+   * 这里纠正第五轮的一个判断：`fhd*` 不是"多余的重复单"，而是**通知 + 实发的配对**：
+   *   `fhdnr.fhsl`   = 通知量（kg，5,678,326）
+   *   `fhdnr.sjfhsl` = 实际发运量（kg，5,589,253）
+   *   差             = 待发量（89,074 kg，976 行存在未发差异）
+   * 而 `xsfhd*` 是装车实发单（带车牌/批号/库位）。
+   * 两套单号重叠 7,119 / 20,823 —— 同一批发货在"通知层"和"装车层"各有记录，不是重复计数。
+   *
+   * 单位注意：fhdnr 两侧都是 kg；xsfhdnr 的 fhsl 也是 kg（hssl 是支数）。
+   * 所以「通知 vs 实发」只能在同一层内比（kg 对 kg），跨层对账要先各自汇总成 kg。
+   */
+  routes.set('GET page/shipping/notices', async (input) => {
+    const { query } = asPageInput(input);
+    const page = Math.max(1, num(query?.page, 1));
+    const pageSize = Math.min(200, num(query?.pageSize, 20));
+    const tenantId = currentTenantId();
+    const keyword = (str(query?.keyword) ?? '').trim();
+    const view = ['pending', 'closed'].includes(String(query?.view ?? ''))
+      ? String(query?.view)
+      : 'all';
+
+    const base = `
+      with h as (
+        select doc from records_data where tenant_id=$1 and kind='legacy.full.fhdml'
+      ), n as (
+        select doc->>'fhdh' h,
+               count(*)::text lines,
+               coalesce(sum(nullif(doc->>'fhsl','')::numeric),0)::text notice_qty,
+               coalesce(sum(nullif(doc->>'sjfhsl','')::numeric),0)::text shipped_qty,
+               count(distinct nullif(doc->>'ddbh',''))::text orders
+          from records_data where tenant_id=$1 and kind='legacy.full.fhdnr'
+         group by 1
+      ), k as (
+        select coalesce(doc->>'khdm','') code,
+               coalesce(nullif(doc->>'khjc',''), doc->>'khqc','') name
+          from records_data where tenant_id=$1 and kind='legacy.full.pubkhxx'
+      )
+      select h.doc->>'fhdh' doc_no,
+             left(h.doc->>'fhrq',10) ship_date,
+             coalesce(h.doc->>'khdm','') customer_code,
+             coalesce(k.name,'') customer_name,
+             coalesce(n.lines,'0') lines,
+             coalesce(n.notice_qty,'0') notice_qty,
+             coalesce(n.shipped_qty,'0') shipped_qty,
+             coalesce(n.orders,'0') orders,
+             coalesce(h.doc->>'fhdzt','') status
+        from h
+        left join n on n.h = h.doc->>'fhdh'
+        left join k on k.code = h.doc->>'khdm'
+       where ($2 = '' or h.doc->>'fhdh' ilike $2 or coalesce(k.name,'') ilike $2)
+         and ($3 = 'all'
+              or ($3 = 'pending' and coalesce(n.notice_qty,'0')::numeric > coalesce(n.shipped_qty,'0')::numeric)
+              or ($3 = 'closed' and coalesce(n.notice_qty,'0')::numeric <= coalesce(n.shipped_qty,'0')::numeric))`;
+
+    const params = [tenantId, keyword ? `%${keyword}%` : '', view];
+    const countR = await pool.query<{ c: string }>(`select count(*)::text c from (${base}) t`, params);
+    const listR = await pool.query<Record<string, string>>(
+      `${base} order by ship_date desc, doc_no desc limit $4 offset $5`,
+      [...params, pageSize, (page - 1) * pageSize]);
+
+    const sumR = await pool.query<Record<string, string>>(
+      `select count(*)::text docs,
+              coalesce(sum((t.notice_qty)::numeric),0)::text notice_qty,
+              coalesce(sum((t.shipped_qty)::numeric),0)::text shipped_qty,
+              count(*) filter (where (t.notice_qty)::numeric > (t.shipped_qty)::numeric)::text pending_docs,
+              coalesce(sum(greatest((t.notice_qty)::numeric - (t.shipped_qty)::numeric, 0)),0)::text pending_qty,
+              min(t.ship_date)::text d1, max(t.ship_date)::text d2
+         from (${base}) t`, params);
+
+    const s = sumR.rows[0] ?? {};
+    return {
+      items: listR.rows.map((r) => {
+        const noticeQty = round2(Number(r.notice_qty ?? 0));
+        const shippedQty = round2(Number(r.shipped_qty ?? 0));
+        return {
+          docNo: String(r.doc_no ?? ''),
+          shipDate: String(r.ship_date ?? ''),
+          customerCode: String(r.customer_code ?? ''),
+          customerName: String(r.customer_name ?? ''),
+          lineCount: Number(r.lines ?? 0),
+          orderCount: Number(r.orders ?? 0),
+          noticeQty,
+          shippedQty,
+          pendingQty: round2(Math.max(noticeQty - shippedQty, 0)),
+          status: String(r.status ?? ''),
+        };
+      }),
+      total: Number(countR.rows[0]?.c ?? 0),
+      page, pageSize,
+      summary: {
+        documents: Number(s.docs ?? 0),
+        noticeQty: round2(Number(s.notice_qty ?? 0)),
+        shippedQty: round2(Number(s.shipped_qty ?? 0)),
+        pendingQty: round2(Number(s.pending_qty ?? 0)),
+        pendingDocs: Number(s.pending_docs ?? 0),
+        dateFrom: String(s.d1 ?? ''),
+        dateTo: String(s.d2 ?? ''),
+      },
+      filters: { view, keyword: keyword || null },
+      note: '发货通知层（fhdml/fhdnr）：通知量 fhsl、实际发运量 sjfhsl，两侧同为 kg，差值即待发量。'
+        + '装车实发单是另一套 xsfhd*（带车牌/批号/库位）；两套单号重叠 7,119/20,823，是同一批发货的两个记录层，不是重复单据。',
     };
   });
 
