@@ -26,7 +26,9 @@ if (!DB_NAME.endsWith('_test')) {
   throw new Error(`[rule.scenarioSuite.createDraft.pg-repo.test] 拒绝运行：${DB_NAME} 不是测试库`);
 }
 
-const TENANT_ID = '22222222-2222-4222-8222-222222222222';
+// 2026-12-05：本文件原用共用租户 2222…，与另外 7 个 rule pg-repo 测试同一 kind 全清，
+// vitest 并行时互相删除对方刚插入的行 → 偶发断言失败。改为本文件专属租户实现隔离。
+const TENANT_ID = 'a2079fcc-58fe-4145-8896-20f582268922';
 const NOW = new Date('2025-04-01T00:00:00.000Z');
 const KIND_RULE_DEF = 'ruleDefinition';
 const KIND_IDEM = 'idempotency:rule.scenarioSuite.createDraft';
@@ -79,8 +81,14 @@ function makeDraft(draftId: string, idempotencyKey: string): DraftRecord {
 }
 
 describe('rule.scenarioSuite.createDraft pg-repo（真库）', () => {
-  beforeAll(() => {
+  beforeAll(async () => {
     pool = new Pool({ connectionString: DB_URL, max: 4 });
+    // 本文件专属租户必须先落 auth.tenant，否则 records_data 的外键会拒绝插入
+    await pool.query(
+      `insert into auth.tenant (tenant_id, name) values ($1, $2)
+         on conflict (tenant_id) do nothing`,
+      [TENANT_ID, 'vitest-isolated-tenant'],
+    );
     store = createJsonStore({ db: pool, tenantId: TENANT_ID, now: () => NOW });
     repo = createRuleScenarioSuiteCreateDraftPgRepo({
       pool, tenantId: TENANT_ID, now: () => NOW,
@@ -93,6 +101,8 @@ describe('rule.scenarioSuite.createDraft pg-repo（真库）', () => {
         `delete from records_data where tenant_id = $1 and kind in ($2,$3,$4)`,
         [TENANT_ID, KIND_RULE_DEF, KIND_IDEM, KIND_DRAFT],
       );
+      // 先清本租户数据行，再删租户（外键顺序不能反）
+      await pool.query('delete from auth.tenant where tenant_id = $1', [TENANT_ID]);
       await pool.end();
     }
   });
