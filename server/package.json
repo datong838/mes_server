@@ -9,7 +9,10 @@
     "test": "vitest run",
     "audit:sync": "tsx scripts/audit-sync-repos.ts --gate",
     "check:protocol": "tsx scripts/check-pg-repo-protocol.ts",
-    "entity:kinds": "tsx scripts/gen-entity-kind-map.ts && tsx scripts/gen-entity-kinds.ts"
+    "entity:kinds": "tsx scripts/gen-entity-kind-map.ts && tsx scripts/gen-entity-kinds.ts",
+    "serve:911": "./scripts/serve911.sh",
+    "db:check": "node scripts/preflight-db.mjs",
+    "db:scan": "node scripts/preflight-db.mjs --scan"
   },
   "devDependencies": {
     "@types/node": "^22.9.0",
