@@ -12,8 +12,10 @@ import { withRequestContext } from '../http/request-context.js';
 import { KIND_AUDIT, KIND_ORDER, LEGACY_WRITE_PAGES, createLegacyWriteHandlers } from './legacy-write.page.js';
 
 const DB = process.env.MES_TEST_DATABASE_URL ?? 'postgres://mrpmes@127.0.0.1:5432/mes_shard_01_test';
-const TENANT = '55555555-5555-4555-8555-555555555555';
-const OTHER_TENANT = '66666666-6666-4666-8666-666666666666';
+// 2026-12-05：与 conversations.page.test.ts 共用租户 5555，两者都会整租户清空，
+// 并行跑时互相删数据 → 偶发失败。改成本文件专属租户。
+const TENANT = '54761b7f-0f48-4c5e-8b89-9170dbe6e1fb';
+const OTHER_TENANT = '45943293-d525-4994-8e10-b3515da836c5';
 
 let pool: Pool;
 let handlers: Map<string, (input: unknown) => Promise<unknown>>;

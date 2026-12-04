@@ -233,7 +233,7 @@ export function createMaterialOutboundHandlers(pool: Pool): Map<string, HandlerF
     const up = await store.patch<OutboundDoc>(KIND_MATERIAL_OUTBOUND, key, cur.doc.version, (d) => ({
       ...d, status: 'confirmed', version: nextVersion, stockEffect,
       inventoryMovementKeys: mvKeys.length ? mvKeys : d.inventoryMovementKeys,
-      _history: [...d._history, {
+      _history: [...(d._history ?? []), {
         at: new Date().toISOString(), action: 'confirm', by: currentTenantId(),
         from: 'draft', to: 'confirmed',
         note: `${OUTBOUND_KINDS[d.outboundKind] ?? d.outboundKind}｜${stockEffect ? '扣库存' : '不动库存（老系统行为）'}`,
@@ -248,8 +248,19 @@ export function createMaterialOutboundHandlers(pool: Pool): Map<string, HandlerF
 
   routes.set('POST materials/outbound/{}/cancel', async (input) => {
     const key = need(paramsOf(input)['0'], 'outboundKey');
-    const store = storeOf();
-    const cur = await store.get<OutboundDoc>(KIND_MATERIAL_OUTBOUND, key);
+    // 2026-12-05 并发实测修复：取消 = 「回补库存 + 标记 movement + 单据转 cancelled」三步，
+    // 原实现三步各自独立、且补偿在 CAS 之前。并发取消两次时，输掉 CAS 的那次
+    // **已经回补了库存**（实测余额 100 → 110，多出 5），单据却仍是只有一次 cancelled。
+    // 现在整段放进同一事务：任一步失败全部回滚，不会出现「库存改了、单据没改」。
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      const store = createJsonStore({
+        db: client as unknown as Pool,
+        tenantId: currentTenantId(),
+        now: () => new Date(),
+      });
+      const cur = await store.get<OutboundDoc>(KIND_MATERIAL_OUTBOUND, key);
     if (!cur) throw pageFail('NOT_FOUND', `出库单 ${key} 不存在`, 404);
     if (cur.doc.status !== 'confirmed') {
       throw pageFail('INVALID_TRANSITION', `出库单 ${key} 当前 ${cur.doc.status}，只能取消已确认的单`, 409);
@@ -259,7 +270,7 @@ export function createMaterialOutboundHandlers(pool: Pool): Map<string, HandlerF
       for (const mvKey of cur.doc.inventoryMovementKeys) {
         const mv = await store.get<{ balanceKey: string; delta: number; version?: string }>('inventoryMovement', mvKey);
         if (!mv) continue;
-        await pool.query(
+        await client.query(
           `update records_data
               set doc = jsonb_set(doc,'{quantity}', to_jsonb(coalesce((doc->>'quantity')::numeric,0) - $3::numeric)),
                   version = version + 1, updated_at = CURRENT_TIMESTAMP
@@ -273,12 +284,19 @@ export function createMaterialOutboundHandlers(pool: Pool): Map<string, HandlerF
     const nextVersion = String(Number(cur.doc.version) + 1);
     const up = await store.patch<OutboundDoc>(KIND_MATERIAL_OUTBOUND, key, cur.doc.version, (d) => ({
       ...d, status: 'cancelled', version: nextVersion,
-      _history: [...d._history, {
+      _history: [...(d._history ?? []), {
         at: new Date().toISOString(), action: 'cancel', by: currentTenantId(), from: 'confirmed', to: 'cancelled',
       }],
     }));
     if (!up) throw pageFail('VERSION_CONFLICT', '并发修改，请重试', 409);
-    return { key, status: 'cancelled', version: Number(nextVersion) };
+      await client.query('COMMIT');
+      return { key, status: 'cancelled', version: Number(nextVersion) };
+    } catch (e) {
+      await client.query('ROLLBACK').catch(() => {});
+      throw e;
+    } finally {
+      client.release();
+    }
   });
 
   routes.set('GET materials/outbound/{}', async (input) => {
