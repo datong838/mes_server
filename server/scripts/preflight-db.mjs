@@ -24,6 +24,8 @@ const { Client } = require('pg');
 const REQUIRED_TABLES = ['records_data', 'sales_order'];
 
 const CANDIDATES = ['mes_911_ddl_probe', 'mes_shard_01', 'mes_shard_01_test'];
+/** 演练库数据所在租户；开发租户默认值是 2222…，两者不一致时页面会大面积空表 */
+const DEFAULT_TENANT = '11111111-1111-4111-8111-111111111111';
 const DEFAULT_DSN = 'postgres://mrpmes@127.0.0.1:5432/mes_911_ddl_probe';
 
 function arg(name, fallback = null) {
@@ -32,7 +34,7 @@ function arg(name, fallback = null) {
 }
 const has = (name) => process.argv.includes(name);
 
-async function checkTables(dsn) {
+async function checkTables(dsn, tenantId) {
   const client = new Client({ connectionString: dsn, connectionTimeoutMillis: 4000 });
   await client.connect();
   try {
@@ -41,16 +43,38 @@ async function checkTables(dsn) {
       [REQUIRED_TABLES],
     );
     const { rows: dbRow } = await client.query('select current_database() as db');
-    return { db: dbRow[0]?.db, tables: rows };
+    // 租户校验：表在 ≠ 数据在。开发租户默认 2222… 与演练库数据（1111…）不一致时，
+    // 接口能通、按租户过滤的页面却全空——比 500 更难发现，必须在这里拦。
+    let tenant = null;
+    if (tenantId) {
+      const { rows: t } = await client.query(
+        `select count(*)::text n from records_data where tenant_id = $1`,
+        [tenantId],
+      );
+      tenant = { id: tenantId, rows: Number(t[0]?.n ?? 0) };
+    }
+    return { db: dbRow[0]?.db, tables: rows, tenant };
   } finally {
     await client.end();
   }
 }
 
+const MIN_TENANT_ROWS = 1000;
+
 function verdict(dsn, result) {
   const missing = result.tables.filter((t) => !t.ok).map((t) => t.name);
+  // 租户数据量过少 → 视为不可用（页面会大面积空表）
+  if (missing.length === 0 && result.tenant && result.tenant.rows < MIN_TENANT_ROWS) {
+    console.log(
+      `❌ ${result.db} 表齐了，但租户 ${result.tenant.id} 只有 ${result.tenant.rows} 行 records_data`,
+    );
+    console.log(`   典型原因：DEV_TENANT_ID 用了默认的测试租户 2222…，而数据在 1111… 下。`);
+    console.log(`   处置：export DEV_TENANT_ID=11111111-1111-4111-8111-111111111111`);
+    return false;
+  }
   if (missing.length === 0) {
-    console.log(`✅ ${result.db} 合格（${REQUIRED_TABLES.join(', ')} 都在）`);
+    const t = result.tenant ? `，租户 ${result.tenant.id.slice(0, 8)}… 有 ${result.tenant.rows.toLocaleString()} 行` : '';
+    console.log(`✅ ${result.db} 合格（${REQUIRED_TABLES.join(', ')} 都在${t}）`);
     return true;
   }
   console.log(`❌ ${result.db} 不可用：缺 ${missing.join(', ')}`);
@@ -66,7 +90,7 @@ async function main() {
     for (const db of CANDIDATES) {
       const dsn = `postgres://mrpmes@127.0.0.1:5432/${db}`;
       try {
-        const r = await checkTables(dsn);
+        const r = await checkTables(dsn, process.env.DEV_TENANT_ID ?? DEFAULT_TENANT);
         if (verdict(dsn, r)) ok.push(db);
       } catch (e) {
         console.log(`⚪ ${db} 不可连（${String(e.message).slice(0, 60)}）`);
@@ -82,6 +106,7 @@ async function main() {
   }
 
   const dsn = arg('--dsn') ?? process.env.MES_DATABASE_URL ?? process.env.DATABASE_URL ?? DEFAULT_DSN;
+  const tenantId = arg('--tenant') ?? process.env.DEV_TENANT_ID ?? DEFAULT_TENANT;
   if (!dsn) {
     console.error('✗ 没有 MES_DATABASE_URL / DATABASE_URL，也没传 --dsn');
     process.exit(3);
@@ -90,7 +115,7 @@ async function main() {
     console.log(`（未设置 MES_DATABASE_URL，按约定默认用 ${DEFAULT_DSN}）`);
   }
   try {
-    const r = await checkTables(dsn);
+    const r = await checkTables(dsn, tenantId);
     process.exit(verdict(dsn, r) ? 0 : 1);
   } catch (e) {
     console.error(`✗ 连不上库：${String(e.message).slice(0, 120)}`);

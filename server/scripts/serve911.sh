@@ -29,11 +29,18 @@ DEFAULT_DSN="postgres://mrpmes@127.0.0.1:5432/mes_911_ddl_probe"
 export MES_DATABASE_URL="${MES_DATABASE_URL:-${DEFAULT_DSN}}"
 export AUTH_MODE="${AUTH_MODE:-off}"
 
+# 2026-12-04 第二个坑：AUTH_MODE=off 时后端会注入「开发租户」principal，
+# 默认值是 22222222-...（测试租户），而演练库数据全在 11111111-... 下
+# （实测 records_data：1111=1,391,125 行 / 2222=2 行；sales_order：1111=31,734 / 2222=0）。
+# 不覆盖就会「接口通、按租户过滤的页面全空」——比 500 更难发现。
+export DEV_TENANT_ID="${DEV_TENANT_ID:-11111111-1111-4111-8111-111111111111}"
+
 PORT="${1:-8080}"
 
 echo "== ① 定库 =="
 echo "   DSN : ${MES_DATABASE_URL}"
 echo "   AUTH: ${AUTH_MODE}"
+echo "   租户: ${DEV_TENANT_ID}（DEV_TENANT_ID）"
 
 echo "== ② 验库（缺表就停，不再起个"能连不能用"的服务） =="
 if ! env -u NODE_OPTIONS node "${HERE}/preflight-db.mjs"; then

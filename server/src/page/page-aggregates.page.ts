@@ -540,7 +540,10 @@ export function createPageAggregateHandlers(pool: Pool): Map<string, HandlerFn> 
   routes.set('GET page/orderTrace', async (input) => {
     const { query } = asPageInput(input);
     const orderNo = str(query?.orderNo)?.trim();
-    if (!orderNo) return pageFail('MISSING_ORDER_NO', 'orderNo 必填');
+    // 2026-12-04 修正：原为 `return pageFail(...)`——返回 Error 对象而不是抛，
+    // server 对 page: 路由的返回值一律记 200，于是前端拿到 200 + {code,status,name}，
+    // 当成正常数据取 data.lines.count → TypeError。错误必须 throw，才能被 catch 转成 400。
+    if (!orderNo) throw pageFail('MISSING_ORDER_NO', 'orderNo 必填');
     const tenantId = currentTenantId();
 
     const head = await pool.query<{
@@ -553,7 +556,7 @@ export function createPageAggregateHandlers(pool: Pool): Map<string, HandlerFn> 
          left join business_partner b on b.tenant_id=s.tenant_id and b.id=s.customer_id
         where s.tenant_id=$1 and s.order_no=$2
         limit 1`, [tenantId, orderNo]);
-    if (!head.rows.length) return pageFail('ORDER_NOT_FOUND', `订单 ${orderNo} 不存在`);
+    if (!head.rows.length) throw pageFail('ORDER_NOT_FOUND', `订单 ${orderNo} 不存在`);
     const order = head.rows[0];
 
     const lineAgg = await pool.query<{ lines: string; qty: string; priced: string }>(
