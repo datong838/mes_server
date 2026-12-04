@@ -249,8 +249,14 @@ export function createProductionHandlers(pool: Pool): Map<string, HandlerFn> {
 
   routes.set('POST production/reports/{}/confirm', async (input) => {
     const reportNo = need(paramsOf(input)['0'], 'reportNo');
-    const store = storeOf();
-    const cur = await store.get<ProductionReportDoc>(KIND_PRODUCTION_REPORT, reportNo);
+    // 2026-12-05：确认报工跨 5 类写入（在制结存/movement、模具用量、工时、订单行、报工单 CAS），
+    // 原无事务且补偿全在 CAS 之前；并发两次确认会重复累加在制与订单已完工量。整段放进同一事务。
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      const db = client as unknown as Pool;
+      const store = createJsonStore({ db, tenantId: currentTenantId(), now: () => new Date() });
+      const cur = await store.get<ProductionReportDoc>(KIND_PRODUCTION_REPORT, reportNo);
     if (!cur) throw pageFail('NOT_FOUND', `报工单 ${reportNo} 不存在`, 404);
     if (cur.doc.status !== 'draft') {
       throw pageFail('INVALID_TRANSITION', `报工单 ${reportNo} 当前 ${cur.doc.status}，不能确认`, 409);
@@ -299,7 +305,7 @@ export function createProductionHandlers(pool: Pool): Map<string, HandlerFn> {
       });
       const delta = sign * l.qty;
       if (sign !== 0) {
-        await pool.query(
+        await client.query(
           `insert into records_data (tenant_id, kind, key, doc, version, created_at, updated_at)
            values ($1,'inventoryBalance',$2,
                    jsonb_build_object('quantity',$3::numeric,'wldm',$4::text,'gydm',$5::text,'bmdm',$6::text,'pmno',$7::text),
@@ -326,7 +332,7 @@ export function createProductionHandlers(pool: Pool): Map<string, HandlerFn> {
         const ton = moldOutputWeightTon(l.stickQuantity ?? 0, l.stickLenMm ?? 0, l.stickDiameterMm ?? 0);
         const w = Math.round(ton * 1000 * 1000) / 1000; // 吨 → kg（新系统统一 kg）
         if (w > 0) {
-          const open = await pool.query(
+          const open = await client.query(
             `select key, doc from records_data
               where tenant_id=$1 and kind=$2 and doc->>'moldCode'=$3 and doc->>'state'='08' limit 1`,
             [tenant, KIND_MOLD_USAGE, l.moldCode]);
@@ -402,22 +408,37 @@ export function createProductionHandlers(pool: Pool): Map<string, HandlerFn> {
     const nextVersion = String(Number(cur.doc.version) + 1);
     const updated = await store.patch<ProductionReportDoc>(KIND_PRODUCTION_REPORT, reportNo, cur.doc.version, (d) => ({
       ...d, status: 'confirmed', version: nextVersion, effects,
-      _history: [...d._history, {
+      _history: [...(d._history ?? []), {
         at: new Date().toISOString(), action: 'confirm', by: currentTenantId(),
         from: 'draft', to: 'confirmed', lines: d.lines.length,
       }],
     }));
-    if (!updated) throw pageFail('VERSION_CONFLICT', '并发修改，请重试', 409);
-    return {
-      reportNo, status: 'confirmed', version: Number(nextVersion),
-      effects, orderBumps: orderResults,
-    };
+      if (!updated) throw pageFail('VERSION_CONFLICT', '并发修改，请重试', 409);
+      await client.query('COMMIT');
+      return {
+        reportNo, status: 'confirmed', version: Number(nextVersion),
+        effects, orderBumps: orderResults,
+      };
+    } catch (e) {
+      await client.query('ROLLBACK').catch(() => {});
+      if ((e as { code?: string }).code === 'RECORD_ALREADY_EXISTS') {
+        throw pageFail('VERSION_CONFLICT', '报工单已被并发确认，请刷新后重试', 409);
+      }
+      throw e;
+    } finally {
+      client.release();
+    }
   });
 
   routes.set('POST production/reports/{}/cancel', async (input) => {
     const reportNo = need(paramsOf(input)['0'], 'reportNo');
-    const store = storeOf();
-    const cur = await store.get<ProductionReportDoc>(KIND_PRODUCTION_REPORT, reportNo);
+    // 2026-12-05：同 confirm——冲销跨 5 类写入且都在 CAS 之前，并发会重复冲销。整段放进同一事务。
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      const db = client as unknown as Pool;
+      const store = createJsonStore({ db, tenantId: currentTenantId(), now: () => new Date() });
+      const cur = await store.get<ProductionReportDoc>(KIND_PRODUCTION_REPORT, reportNo);
     if (!cur) throw pageFail('NOT_FOUND', `报工单 ${reportNo} 不存在`, 404);
     if (cur.doc.status !== 'confirmed') {
       throw pageFail('INVALID_TRANSITION', `报工单 ${reportNo} 当前 ${cur.doc.status}，只能取消已确认的`, 409);
@@ -432,7 +453,7 @@ export function createProductionHandlers(pool: Pool): Map<string, HandlerFn> {
         | undefined;
       if (!ef) continue;
       if (ef.sign !== 0) {
-        await pool.query(
+        await client.query(
           `update records_data
               set doc = jsonb_set(doc,'{quantity}', to_jsonb(coalesce((doc->>'quantity')::numeric,0) - $3::numeric)),
                   version = version + 1, updated_at = CURRENT_TIMESTAMP
@@ -494,13 +515,23 @@ export function createProductionHandlers(pool: Pool): Map<string, HandlerFn> {
     const nextVersion = String(Number(cur.doc.version) + 1);
     const updated = await store.patch<ProductionReportDoc>(KIND_PRODUCTION_REPORT, reportNo, cur.doc.version, (d) => ({
       ...d, status: 'cancelled', version: nextVersion,
-      _history: [...d._history, {
+      _history: [...(d._history ?? []), {
         at: new Date().toISOString(), action: 'cancel', by: currentTenantId(),
         from: 'confirmed', to: 'cancelled',
       }],
     }));
-    if (!updated) throw pageFail('VERSION_CONFLICT', '并发修改，请重试', 409);
-    return { reportNo, status: 'cancelled', version: Number(nextVersion), reverted, orderReverts };
+      if (!updated) throw pageFail('VERSION_CONFLICT', '并发修改，请重试', 409);
+      await client.query('COMMIT');
+      return { reportNo, status: 'cancelled', version: Number(nextVersion), reverted, orderReverts };
+    } catch (e) {
+      await client.query('ROLLBACK').catch(() => {});
+      if ((e as { code?: string }).code === 'RECORD_ALREADY_EXISTS') {
+        throw pageFail('VERSION_CONFLICT', '报工单已被并发取消，请刷新后重试', 409);
+      }
+      throw e;
+    } finally {
+      client.release();
+    }
   });
 
   routes.set('GET production/reports/{}', async (input) => {
