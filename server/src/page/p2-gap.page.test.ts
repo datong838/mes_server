@@ -10,7 +10,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { Pool } from 'pg';
 import { withRequestContext } from '../http/request-context.js';
-import { KIND_BILL_FOLLOW_UP, KIND_INSPECTION_RESULT, P2_GAP_PAGES, createP2GapHandlers } from './p2-gap.page.js';
+import { KIND_BILL_FOLLOW_UP, KIND_CORRECTION_FOLLOW_UP, KIND_INSPECTION_RESULT, P2_GAP_PAGES, createP2GapHandlers } from './p2-gap.page.js';
 
 const DB = process.env.MES_TEST_DATABASE_URL
   ?? 'postgres://mrpmes@127.0.0.1:5432/mes_shard_01_test';
@@ -78,6 +78,8 @@ describe('路由声明', () => {
       { path: 'billTracking/followUp', method: 'POST', kind: 'command' },
       { path: 'inspection/pending', method: 'GET', kind: 'query' },
       { path: 'inspection/submitResult', method: 'POST', kind: 'command' },
+      { path: 'page/correction-journey', method: 'GET', kind: 'query' },
+      { path: 'page/correction-journey/{}/follow-up', method: 'POST', kind: 'command' },
     ]);
   });
 });
@@ -317,5 +319,74 @@ describe('inspection/pending + submitResult', () => {
         body: { orderNo: '2024090001', materialCode: '03010062', batchNo: '', result: 'MAYBE' },
       })),
     ).rejects.toMatchObject({ code: 'E_INVALID_RESULT' });
+  });
+});
+
+describe('page/correction-journey', () => {
+  type Row = {
+    id: string; productionOrderNo: string; productName: string; batchNo: string;
+    plannedQty: number; actualQty: number; diffQty: number; diffReason: string;
+    status: string; owner: string; updatedAt: string;
+  };
+
+  async function cjList(query: Record<string, unknown>): Promise<{ items: Row[]; total: number; note: string }> {
+    return await asTenant(() => routes().get('GET page/correction-journey')!({ query })) as {
+      items: Row[]; total: number; note: string;
+    };
+  }
+
+  it('按 prjNo 对齐计划(ypczl)与完工(weight)：差异=计划-实际；无跟进时 OPEN', async () => {
+    await legacy('legacy.full.khddPmDetails', 'P-1', { prjNo: '2026010001', ypczl: '1000', cpdm: 'XD-01', finishedPmDate: '2026-01-20' });
+    await legacy('legacy.full.produceFinishDetails', 'F-1', { prjNo: '2026010001', weight: '600', finishDate: '2026-01-18' });
+    await legacy('legacy.full.produceFinishDetails', 'F-2', { prjNo: '2026010001', weight: '150', finishDate: '2026-01-19' });
+    // 没有完工的项目 → 全额欠产
+    await legacy('legacy.full.khddPmDetails', 'P-2', { prjNo: '2026010002', ypczl: '500', cpdm: 'XD-02', finishedPmDate: '2026-02-01' });
+
+    const res = await cjList({ page: 1, pageSize: 10 });
+    expect(res.total).toBe(2);
+    const byId = new Map(res.items.map((x) => [x.id, x]));
+    const r1 = byId.get('2026010001')!;
+    expect(r1.plannedQty).toBe(1000);
+    expect(r1.actualQty).toBe(750);
+    expect(r1.diffQty).toBe(250);
+    expect(r1.status).toBe('OPEN');
+    // 前端必填校验的三个无源字段必须是占位说明而非空串（否则页面抛 E_INVALID_RECORD）
+    expect(r1.batchNo.length).toBeGreaterThan(0);
+    expect(r1.diffReason.length).toBeGreaterThan(0);
+    expect(r1.owner.length).toBeGreaterThan(0);
+    const r2 = byId.get('2026010002')!;
+    expect(r2.actualQty).toBe(0);
+    expect(r2.diffQty).toBe(500);
+    expect(res.note).toContain('ypczl');
+  });
+
+  it('跟进后状态变 FOLLOWING；不存在的项目 404；note 说明空说明 400', async () => {
+    await legacy('legacy.full.khddPmDetails', 'P-1', { prjNo: '2026010001', ypczl: '100', cpdm: 'XD-01' });
+    const router = routes();
+    const r = await asTenant(() => router.get('POST page/correction-journey/{}/follow-up')!({
+      params: { '1': '2026010001' },
+      body: { note: '已安排补产 300kg' },
+    })) as { ok: boolean; id: string };
+    expect(r.ok).toBe(true);
+
+    const list = await cjList({ page: 1, pageSize: 10, status: 'FOLLOWING' });
+    expect(list.total).toBe(1);
+    expect(list.items[0]!.status).toBe('FOLLOWING');
+
+    await expect(
+      asTenant(() => router.get('POST page/correction-journey/{}/follow-up')!({
+        params: { '1': 'NOPE9999' }, body: { note: 'x' },
+      })),
+    ).rejects.toMatchObject({ code: 'E_NOT_FOUND' });
+    await expect(
+      asTenant(() => router.get('POST page/correction-journey/{}/follow-up')!({
+        params: { '1': '2026010001' }, body: { note: '   ' },
+      })),
+    ).rejects.toMatchObject({ code: 'E_INVALID_NOTE' });
+
+    const rows = await pool.query<{ c: string }>(
+      `select count(*)::text c from records_data where tenant_id=$1 and kind=$2`,
+      [TENANT, KIND_CORRECTION_FOLLOW_UP]);
+    expect(rows.rows[0]!.c).toBe('1');
   });
 });

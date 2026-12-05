@@ -10,6 +10,8 @@
  *   POST billTracking/followUp —— 票据跟进记录
  *   GET  inspection/pending     —— 本单来料待检资料
  *   POST inspection/submitResult —— 提交检验结果
+ *   GET  page/correction-journey  —— 生产记录差异跟进
+ *   POST page/correction-journey/{}/follow-up —— 差异跟进记录
  *
  * 数据源实测（tenant=1111，2026-12-05）：
  *   xsfhdml（销售发货单头）7,359 行
@@ -47,7 +49,12 @@ export const P2_GAP_PAGES: P2RouteDef[] = [
   { path: 'billTracking/followUp', method: 'POST', kind: 'command' },
   { path: 'inspection/pending', method: 'GET', kind: 'query' },
   { path: 'inspection/submitResult', method: 'POST', kind: 'command' },
+  { path: 'page/correction-journey', method: 'GET', kind: 'query' },
+  { path: 'page/correction-journey/{}/follow-up', method: 'POST', kind: 'command' },
 ];
+
+/** 差异跟进记录（老库无跟进概念，本系统新能力） */
+export const KIND_CORRECTION_FOLLOW_UP = 'correctionFollowUp';
 
 /** 检验结果（老库没有检验记录表，检验结论是本系统新能力） */
 export const KIND_INSPECTION_RESULT = 'inspectionResult';
@@ -390,6 +397,142 @@ export function createP2GapHandlers(pool: Pool): Map<string, HandlerFn> {
       ...(idem ? { idempotencyKey: idem } : {}),
     });
     return { success: true, code: 'OK', message: '检验结果已记录', data: { recordId } };
+  });
+
+  // ── 生产记录差异跟进 ────────────────────────────────────────
+  // 主键维度 = **排产项目 prjNo**（YYYYMMNNNN）。为什么不是页面字段里的 productionOrderNo：
+  //   老库 khddPmDetails（订单排模明细）的 jhcgzl 计划重量 0/4,973 全空，真计划量是 ypczl（压排重量，合计 591.7 万）；
+  //   produceFinishDetails 的 wfddbh 工单号也基本无值，pmno 是模具号（40 个，不是单据）。
+  //   prjNo 是唯一能把「计划(khddPmDetails) ↔ 完工(produceFinishDetails)」连起来的键：
+  //   计划侧 4,973/4,973 有值（4,778 唯一），完工侧 9,417/307,199（3.1%）有值、join 命中 8,228 行。
+  routes.set('GET page/correction-journey', async (input) => {
+    const { query } = asPageInput(input);
+    const page = Math.max(1, num(query?.page, 1));
+    const pageSize = Math.min(200, num(query?.pageSize, 20));
+    const keyword = str(query?.keyword) ?? '';
+    const wantStatus = str(query?.status) ?? 'ALL';
+    const tenantId = currentTenantId();
+
+    // 计划侧：按 prjNo 汇总（计划量 ypczl、产品 cpdm、客户 khdm、要求完工日）
+    const plan = await pool.query<{
+      prj: string; planw: string; cpdm: string; khdm: string; due: string; pmno: string;
+    }>(
+      `select coalesce(doc->>'prjNo','') prj,
+              round(sum(nullif(doc->>'ypczl','')::numeric),2)::text planw,
+              min(coalesce(doc->>'cpdm','')) cpdm,
+              min(coalesce(doc->>'khdm','')) khdm,
+              max(left(coalesce(doc->>'finishedPmDate',''),10)) due,
+              min(coalesce(doc->>'pmno','')) pmno
+         from records_data where tenant_id=$1 and kind='legacy.full.khddPmDetails'
+          and btrim(coalesce(doc->>'prjNo','')) <> ''
+        group by 1`, [tenantId]);
+
+    // 完工侧：按 prjNo 汇总（实际量 weight、行数、最早完工日）
+    const done = await pool.query<{ prj: string; actualw: string; n: string; fdate: string }>(
+      `select coalesce(doc->>'prjNo','') prj,
+              round(sum(nullif(doc->>'weight','')::numeric),2)::text actualw,
+              count(*)::text n,
+              min(left(coalesce(doc->>'finishDate',''),10)) fdate
+         from records_data where tenant_id=$1 and kind='legacy.full.produceFinishDetails'
+          and btrim(coalesce(doc->>'prjNo','')) <> ''
+        group by 1`, [tenantId]);
+    const doneMap = new Map(done.rows.map((x) => [x.prj, x]));
+
+    // 客户名与跟进记录
+    const cust = await pool.query<{ code: string; name: string }>(
+      `select coalesce(doc->>'khdm','') code,
+              coalesce(nullif(doc->>'khjc',''), doc->>'khqc','') name
+         from records_data where tenant_id=$1 and kind='legacy.full.pubkhxx'`, [tenantId]);
+    const custMap = new Map(cust.rows.map((x) => [x.code, x.name]));
+    const follows = await storeOf().list<Record<string, unknown>>(KIND_CORRECTION_FOLLOW_UP, { limit: 5000 });
+    const followMap = new Map<string, { at: string; status: string }>();
+    for (const f of follows) {
+      const d = f.doc as { prj?: string; at?: string; status?: string };
+      const k = String(d.prj ?? '');
+      const at = String(d.at ?? '');
+      if (k && at > (followMap.get(k)?.at ?? '')) {
+        followMap.set(k, { at, status: String(d.status ?? 'FOLLOWING') });
+      }
+    }
+
+    type Row = {
+      id: string; productionOrderNo: string; productName: string; batchNo: string;
+      plannedQty: number; actualQty: number; diffQty: number; diffReason: string;
+      status: string; owner: string; updatedAt: string;
+    };
+    const rows: Row[] = plan.rows.map((x) => {
+      const d = doneMap.get(x.prj);
+      const planw = Number(x.planw);
+      const actualw = Number(d?.actualw ?? 0);
+      const diff = Math.round((planw - actualw) * 100) / 100;
+      const follow = followMap.get(x.prj);
+      return {
+        id: x.prj,
+        // 老库无工单号：这里放排产项目号，语义在 note 说明
+        productionOrderNo: x.prj,
+        productName: x.cpdm,
+        // 前端把 batchNo 校验为必填非空串（E_INVALID_RECORD），而老库没有批次列——
+        // 填「无批次(排产项目按批组织)」这个占位说明，比空串能让页面渲染、又不算编数据
+        batchNo: '无批次（prjNo 即排产批）',
+        plannedQty: planw,
+        actualQty: actualw,
+        diffQty: diff,
+        // 差异原因老库没有（完工表 badReason 是废品原因）：同样因前端必填校验填占位说明
+        diffReason: '待跟进核实（老库无差异原因）',
+        status: follow?.status ?? (Math.abs(diff) > 0 ? 'OPEN' : 'CLOSED'),
+        // 负责人老库没有（计划表 makePerson 是制单人）
+        owner: '未指派',
+        updatedAt: d?.fdate ?? x.due,
+      };
+    });
+    // 差异大的排前面（正差=欠产，负差=超产，都是要跟进的差异）
+    rows.sort((a, b) => Math.abs(b.diffQty) - Math.abs(a.diffQty));
+
+    const filtered = rows.filter((it) => {
+      if (wantStatus !== 'ALL' && it.status !== wantStatus) return false;
+      if (keyword) {
+        const hay = `${it.productionOrderNo} ${it.productName}`.toLowerCase();
+        if (!hay.includes(keyword.toLowerCase())) return false;
+      }
+      return true;
+    });
+    const start = (page - 1) * pageSize;
+    return {
+      items: filtered.slice(start, start + pageSize),
+      total: filtered.length,
+      note:
+        '口径：一行 = 一个排产项目 prjNo（YYYYMMNNNN）。计划量 = khddPmDetails 的压排重量 ypczl 汇总'
+        + '（页面字段jhcgzl实测0/4,973全空）；实际量 = produceFinishDetails 按同 prjNo 汇总的完工重量；'
+        + 'diffQty>0 为欠产、<0 为超产，都算差异。'
+        + '老库没有工单号（productionOrderNo 填排产项目号）、没有批次列、没有差异原因、没有负责人——'
+        + '这些列留空或按上法解释。跟进是本系统新能力（写 correctionFollowUp），'
+        + '注意：完工表只有 3.1% 的行带 prjNo（9,417/307,199），带不上 prjNo 的完工行（多为早期数据）'
+        + '不计入本页对照——这是老库数据现状，不是查询遗漏。',
+    };
+  });
+
+  routes.set('POST page/correction-journey/{}/follow-up', async (input) => {
+    const params = (input as { params?: Record<string, string> }).params ?? {};
+    const body = (input as { body?: Record<string, unknown> }).body ?? {};
+    const prj = str(params['1']) ?? '';
+    const note = str(body.note) ?? '';
+    if (!prj) throw pageFail('E_INVALID_ID', '缺少 recordId（排产项目号）', 400);
+    if (!note.trim()) throw pageFail('E_INVALID_NOTE', '跟进说明不能为空', 400);
+    const tenantId = currentTenantId();
+    const exists = await pool.query<{ c: string }>(
+      `select count(*)::text c from records_data
+        where tenant_id=$1 and kind='legacy.full.khddPmDetails' and coalesce(doc->>'prjNo','')=$2`,
+      [tenantId, prj]);
+    if (Number(exists.rows[0]?.c ?? 0) === 0) {
+      throw pageFail('E_NOT_FOUND', `排产项目 ${prj} 不存在`, 404);
+    }
+    const store = storeOf();
+    const key = `${prj}:${Date.now()}`;
+    const at = new Date().toISOString();
+    await store.insert(KIND_CORRECTION_FOLLOW_UP, key, {
+      prj, note: note.trim(), at, status: 'FOLLOWING',
+    });
+    return { ok: true, id: key };
   });
 
   return routes;
