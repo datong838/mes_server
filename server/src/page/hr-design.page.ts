@@ -360,6 +360,13 @@ export function createHrDesignHandlers(pool: Pool): Map<string, HandlerFn> {
       `select key, doc from records_data where ${where.join(' and ')} order by updated_at desc
         limit $3 offset $4`, [tenantId, KIND_LABOR_ENTRY, pageSize, (page - 1) * pageSize]);
     // 老工时（produceWorkers）作为历史段一并给
+    // 2026-12-05 更正：note 里原写「老工时表无员工工号」是**错的**——produceWorkers.workerCode
+    // 459,860/459,860 全有值，且 100% 命中 pubygxx.ygdm。只是 handler 把 employeeId 写死成了 ''。
+    const persons = new Map(
+      (await pool.query<{ doc: Record<string, unknown> }>(
+        `select doc from records_data where tenant_id=$1 and kind='legacy.full.pubygxx'`, [tenantId],
+      )).rows.map((x) => [String(x.doc.ygdm ?? '').trim(), String(x.doc.ygxm ?? '').trim()]),
+    );
     const legacy = await pool.query<{ doc: Record<string, unknown> }>(
       `select doc from records_data where tenant_id=$1 and kind='legacy.full.produceWorkers'
         order by nullif(doc->>'startTime','') desc nulls last limit $2`, [tenantId, Math.min(50, pageSize)]);
@@ -370,7 +377,8 @@ export function createHrDesignHandlers(pool: Pool): Map<string, HandlerFn> {
       ...legacy.rows.map((x, i) => ({
         id: `legacy-${i}`,
         source: 'legacy.full.produceWorkers',
-        employeeId: '',
+        employeeId: String(x.doc.workerCode ?? '').trim(),
+        employeeName: persons.get(String(x.doc.workerCode ?? '').trim()) ?? '',
         workOrderNo: String(x.doc.flowVouId ?? ''),
         processCode: String(x.doc.flowVouCx ?? ''),
         workDate: String(x.doc.startTime ?? '').slice(0, 10),
@@ -381,7 +389,9 @@ export function createHrDesignHandlers(pool: Pool): Map<string, HandlerFn> {
     ];
     return {
       items, total: Number(total.rows[0]?.c ?? 0) + legacy.rows.length, page, pageSize,
-      note: '老工时表 produceWorkers 无员工工号，只有报工单号(flowVouId)与工时；新录入写 laborEntry',
+      note:
+        '老工时表 produceWorkers 有工号 workerCode(459,860/459,860)与报工单号 flowVouId；'
+        + '日期 457,230/459,860 有值（缺 2,630 行）；姓名按工号 join pubygxx.ygxm。新录入写 laborEntry',
     };
   });
 

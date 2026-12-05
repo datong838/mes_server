@@ -113,6 +113,14 @@ async function customerMap(pool: Pool): Promise<Map<string, string>> {
   return new Map(r.rows.map((x) => [String(x.doc.khdm ?? ''), String(x.doc.khqc ?? x.doc.khjc ?? '')]));
 }
 
+/** 工号 → 姓名（pubygxx 1,026 人，ygdm/ygxm 全有值）。用于「申请人」「操作人」这类只有工号的人员列。 */
+async function personMap(pool: Pool): Promise<Map<string, string>> {
+  const r = await pool.query<{ doc: Record<string, unknown> }>(
+    `select doc from records_data where tenant_id=$1 and kind='legacy.full.pubygxx'`,
+    [currentTenantId()]);
+  return new Map(r.rows.map((x) => [String(x.doc.ygdm ?? '').trim(), String(x.doc.ygxm ?? '').trim()]));
+}
+
 export function createOrderProductionHandlers(pool: Pool): Map<string, HandlerFn> {
   const routes = new Map<string, HandlerFn>();
   const storeOf = () => createJsonStore({ db: pool, tenantId: currentTenantId(), now: () => new Date() });
@@ -272,10 +280,15 @@ export function createOrderProductionHandlers(pool: Pool): Map<string, HandlerFn
           and (coalesce(doc->>'lastEditKhddbhDate','') <> '' or coalesce(doc->>'relationAdvanceWfddbh','') <> '')`,
       [tenantId]);
     const cust = await customerMap(pool);
+    // 2026-12-05 更正：申请人原标「老库无」，实际是我把键名写成了 zdr（khddml 里没有这个键，0/11,149）。
+    // 真实键是 zdrdm（制单人代码）11,149/11,149 全有值，join pubygxx.ygdm 取姓名（杨淼 / 王亚楠…）。
+    const persons = await personMap(pool);
     const items = r.rows.map((x) => ({
       id: String(x.doc.wfddbh ?? ''),
       orderNo: String(x.doc.wfddbh ?? ''),
       customerName: cust.get(String(x.doc.khdm ?? '')) ?? '',
+      // 批次：老库订单主表(khddml)与明细(khddnr)都没有批次/炉号字段，只有 pmno（排模号）——
+      // 「批次」到底指炉号还是排模号属业务口径，不擅自拿 pmno 顶替，保持空并由页面标注。
       batchNo: '',
       originalDeliveryDate: String(x.doc.dhsj ?? '').slice(0, 10),
       changedDeliveryDate: String(x.doc.jhsj ?? '').slice(0, 10),
@@ -284,6 +297,8 @@ export function createOrderProductionHandlers(pool: Pool): Map<string, HandlerFn
       lastEditedAt: String(x.doc.lastEditKhddbhDate ?? ''),
       // 2026-12-05：页面「申请时间」读 requestedAt；老库没有改单申请单，只有订单主表的「最后改单日期」
       requestedAt: String(x.doc.lastEditKhddbhDate ?? ''),
+      requestedBy: persons.get(String(x.doc.zdrdm ?? '').trim()) ?? '',
+      requestedByCode: String(x.doc.zdrdm ?? ''),
       customerOrderNo: String(x.doc.khddbh ?? ''),
     }));
     return {
