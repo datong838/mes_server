@@ -242,6 +242,20 @@ export function createReviewShopHandlers(pool: Pool): Map<string, HandlerFn> {
     const store = storeOf();
     const visits = await store.list<Record<string, unknown>>('orderWalkthrough', { limit: 5000 });
     const visited = new Set(visits.map((v) => String((v.doc as { stepCode?: string }).stepCode ?? '')));
+    // 「更新时间」取该阶段最近一次评审记录的时间（页面自己写进去的真实时间），没有记录就空
+    const reviews = await store.list<Record<string, unknown>>('walkthroughReview', { limit: 5000 });
+    const lastReview = new Map<string, { decision: string; at: string }>();
+    for (const rv of reviews) {
+      const doc = rv.doc as { stage?: string; decision?: string; reviewedAt?: string };
+      const stage = String(doc.stage ?? '');
+      const at = String(doc.reviewedAt ?? '');
+      if (!stage || !at) continue;
+      const prev = lastReview.get(stage);
+      if (!prev || at > prev.at) lastReview.set(stage, { decision: String(doc.decision ?? ''), at });
+    }
+    // 页面点「通过/驳回/阻塞」写的是 walkthroughReview，而状态原来只看 orderWalkthrough（按订单的走查），
+    // 结果评审完状态仍是 pending。这里以最近一次评审结论为准，没有评审才退回「有没有订单走过」。
+    const DECISION_STATUS: Record<string, string> = { pass: 'passed', fail: 'failed', block: 'blocked' };
     const orders = await pool.query<{ c: string }>(
       `select count(distinct btrim(coalesce(doc->>'wfddbh','')))::text c from records_data
         where tenant_id=$1 and kind='legacy.full.khddml'`, [tenantId]);
@@ -249,20 +263,24 @@ export function createReviewShopHandlers(pool: Pool): Map<string, HandlerFn> {
     const items: Array<Record<string, unknown>> = [];
     for (const [code, name] of stages) {
       const doneCount = visits.filter((v) => String((v.doc as { stepCode?: string }).stepCode ?? '') === code).length;
+      const lr = lastReview.get(code);
+      const status = (lr && DECISION_STATUS[lr.decision]) || (visited.has(code) ? 'passed' : 'pending');
       items.push({
         id: `WT-${code}`, stage: code, title: name,
-        status: visited.has(code) ? 'passed' : 'pending',
-        owner: '', updatedAt: '',
+        status,
+        owner: '', updatedAt: lr?.at ?? '',
         visitedCount: doneCount, orderCount: totalOrders,
       });
     }
     const start = (page - 1) * pageSize;
     const passed = items.filter((x) => x.status === 'passed').length;
+    const failed = items.filter((x) => x.status === 'failed').length;
+    const blocked = items.filter((x) => x.status === 'blocked').length;
     return {
       items: items.slice(start, start + pageSize), total: items.length, page, pageSize,
       summary: {
-        total: items.length, passed, failed: 0, blocked: 0,
-        pending: items.length - passed,
+        total: items.length, passed, failed, blocked,
+        pending: items.length - passed - failed - blocked,
         passRate: items.length ? Math.round((passed / items.length) * 100) : 0,
         orderCount: totalOrders,
       },

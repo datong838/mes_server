@@ -45,7 +45,7 @@ export function createEngineeringHandlers(pool: Pool): Map<string, HandlerFn> {
     const pageSize = Math.min(200, num(query?.pageSize, 20));
     const r = await readLegacyPage<{
       _key: string; khddbh?: string; cpdm?: string; khcpdm?: string; khcpmc?: string;
-      mz?: string | number; zt?: string; gyPath?: string; pmno?: string; lastUpdateDate?: string;
+      mz?: string | number; zt?: string; gyPath?: string; pmno?: string; lastUpdateDate?: string; jhsj?: string;
     }>(pool, {
       table: 'khddnr',
       filters: [{ field: 'zt', value: str(query?.status) }],
@@ -107,8 +107,10 @@ export function createEngineeringHandlers(pool: Pool): Map<string, HandlerFn> {
         routeName,
         // zt 老库原值（05/04/02/06），无字典不猜义
         status: String(h.zt ?? ''),
-        // lastUpdateDate 实测全空 → 空串（页面显示 '—'）
+        // lastUpdateDate 实测 0/19959 有值（老库根本没启用这列）→ 空串，页面显示 '—' 并标注「老库无」
         updatedAt: String(h.lastUpdateDate ?? ''),
+        // 但计划交期 jhsj 是 19959/19959 有值的真实字段，页面用它替代「更新时间」这一列
+        dueDate: String((h as { jhsj?: string }).jhsj ?? ''),
       };
     });
     return { items, total: r.total, page, pageSize };
