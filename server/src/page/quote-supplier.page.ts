@@ -951,8 +951,10 @@ export function createQuoteSupplierHandlers(pool: Pool): Map<string, HandlerFn> 
         materialName: String(w.wlmc ?? ''),
         width: n(w.produceWidth), height: n(w.produceHeight), length: n(w.produceLength),
         weight: n(w.productWeight),
-        tolerance: String(w.lenErrScope ?? ''),
-        heatTreat: String(w.heatTreat ?? ''),
+        // 2026-12-05：原取 lenErrScope / heatTreat，wlmz 里这两个键不存在 → 两列全空。
+        // 真实键：fixLengthError（±0.3 这类，884/905 有值）、t_heartTreat（T6，565/905 有值）
+        tolerance: String(w.fixLengthError ?? w.lenErrScope ?? ''),
+        heatTreat: String(w.t_heartTreat ?? w.heatTreat ?? ''),
       })),
       total: r.total, page, pageSize,
     };
@@ -1384,7 +1386,8 @@ export function createQuoteSupplierHandlers(pool: Pool): Map<string, HandlerFn> 
                coalesce(doc->>'khcpbm','') product_code,
                coalesce(doc->>'khmjbh','') customer_mold_no,
                coalesce(doc->>'mjsize','') mold_size,
-               coalesce(doc->>'clcz','') material,
+               -- 2026-12-05：wlmz 没有 clcz（那是 wlPmNo 的键），型材材质在 t_bjcz（6063 / 6082，565/905 有值）
+               coalesce(nullif(doc->>'clcz',''), doc->>'t_bjcz', '') material,
                coalesce(doc->>'iColor','') color,
                coalesce(nullif(doc->>'mz','')::numeric,0) film_thickness,
                coalesce(nullif(doc->>'produceLength','')::numeric,0) prod_length,

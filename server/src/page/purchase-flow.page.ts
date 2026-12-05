@@ -202,6 +202,12 @@ export function createPurchaseFlowHandlers(pool: Pool): Map<string, HandlerFn> {
     const total = await pool.query<{ c: string }>(
       `select count(*)::text c from records_data where ${whereSql}`, args);
     const store = storeOf();
+    // 2026-12-05：供应商名原为写死的 ''（整列空）→ 按 khdm 查客户/供应商主数据
+    const supR = await pool.query<{ code: string; name: string }>(
+      `select coalesce(doc->>'khdm','') code, coalesce(nullif(doc->>'khjc',''), doc->>'khqc','') name
+         from records_data where tenant_id=$1 and kind='legacy.full.pubkhxx'`,
+      [currentTenantId()]);
+    const supMap = new Map(supR.rows.map((x) => [x.code, x.name]));
     const handoffs = await store.list<Record<string, unknown>>(KIND_PURCHASE_DELAY, { limit: 5000 });
     const hMap = new Map(handoffs.map((h) => [h.key, h.doc]));
     const todayMs = Date.parse(today);
@@ -215,7 +221,7 @@ export function createPurchaseFlowHandlers(pool: Pool): Map<string, HandlerFn> {
         orderId: `${orderNo}-${String(d.cx ?? i + 1)}`,
         orderNo,
         supplierId: String(d.khdm ?? ''),
-        supplierName: '',
+        supplierName: supMap.get(String(d.khdm ?? '')) ?? '',
         materialName: String(d.wlgg ?? ''),
         expectedArrivalDate: due,
         delayDays,

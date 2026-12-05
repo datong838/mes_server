@@ -504,11 +504,15 @@ export function createHrDesignHandlers(pool: Pool): Map<string, HandlerFn> {
         select wlxh, count(*) filter (where pm_no <> 'normalPmno') pm_cnt from pm group by 1
       ), j as (
         select p.*, coalesce(c.pm_cnt,0) wl_pm_cnt,
-               coalesce(b.doc->>'khjc', b.doc->>'khqc', '') customer_name
+               coalesce(b.doc->>'khjc', b.doc->>'khqc', '') customer_name,
+               -- 2026-12-05：wlPmNo.clcz 只有 513/1430 有值，材质列常常空 → 用 wlmz.t_bjcz 兜底
+               coalesce(nullif(p.material,''), m.doc->>'t_bjcz', '') material_resolved
           from pm p
           left join cnt c on c.wlxh = p.wlxh
           left join records_data b on b.tenant_id=$1 and b.kind='legacy.full.pubkhxx'
                and coalesce(b.doc->>'khdm','') = p.customer_code
+          left join records_data m on m.tenant_id=$1 and m.kind='legacy.full.wlmz'
+               and ltrim(coalesce(m.doc->>'wlxh',''), ':') = p.wlxh
       )`;
 
     const where = `where ($2::text is null or j.wlxh ilike $2::text or j.pm_no ilike $2::text
@@ -556,7 +560,7 @@ export function createHrDesignHandlers(pool: Pool): Map<string, HandlerFn> {
         fixLength: round2(Number(p.fix_length ?? 0)),
         bestLength: round2(Number(p.best_len ?? 0)),
         weight: round2(Number(p.weight ?? 0)),
-        material: p.material ?? '',
+        material: (p as { material_resolved?: string }).material_resolved ?? p.material ?? '',
         heatTreat: p.heat_treat ?? '',
         cutFlag: Number(p.cut_flag ?? 0),
         status: String(p.stop_flag) === '1' ? 'STOPPED' : 'ACTIVE',
@@ -638,7 +642,8 @@ export function createHrDesignHandlers(pool: Pool): Map<string, HandlerFn> {
         length: n(w.produceLength),
         weight: n(w.productWeight),
         perBoxCount: n(w.perBoxCount),
-        tolerance: String(w.lenErrScope ?? ''),
+        // 2026-12-05：wlmz 没有 lenErrScope（那是 wlPmNo 的键），长度公差在 fixLengthError（884/905 有值）
+        tolerance: String(w.fixLengthError ?? w.lenErrScope ?? ''),
       })),
       total: r.total, page, pageSize,
     };
