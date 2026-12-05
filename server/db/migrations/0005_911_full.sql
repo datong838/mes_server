@@ -1,6 +1,10 @@
 -- ============================================================
 -- 911 全量建表 · UP（阶段②生成，源=baseline-161/model-proposal.json）
 -- 两阶段：建表 → 约束/索引 → FK → EXCLUDE
+-- 2026-12-06 修正：剔除 local_shard_identity / tenant_write_fence 两张 shard 管理表
+--   （正式库 shard 侧已有同名同用途表、但结构不同：shard 版 shard_id text 主键 /
+--    911 版 id uuid 主键。911 DDL 内零外链引用它们——仅 fence→identity 一条内部 FK，
+--    一并剔除。正式库沿用 shard 版表，互不干扰。实测：剔除前在 7601 行撞表。）
 -- ============================================================
 
 CREATE EXTENSION IF NOT EXISTS btree_gist;
@@ -7591,14 +7595,6 @@ CREATE TABLE "legal_entity" (
     CONSTRAINT "legal_entity_pk" PRIMARY KEY ("id")
 );
 
-CREATE TABLE "local_shard_identity" (
-    "id" uuid NOT NULL,
-    "control_shard_key" varchar(64) NOT NULL,
-    "configuration_digest" varchar(64) NOT NULL,
-    "created_at" timestamptz NOT NULL,
-    "lifecycle_version" bigint NOT NULL DEFAULT 1,
-    CONSTRAINT "local_shard_identity_pk" PRIMARY KEY ("id")
-);
 
 CREATE TABLE "location" (
     "id" uuid NOT NULL,
@@ -16960,17 +16956,6 @@ CREATE TABLE "tenant_route" (
     CONSTRAINT "tenant_route_pk" PRIMARY KEY ("id")
 );
 
-CREATE TABLE "tenant_write_fence" (
-    "id" uuid NOT NULL,
-    "tenant_id" uuid NOT NULL,
-    "local_shard_id" uuid NOT NULL,
-    "route_epoch" bigint NOT NULL,
-    "mode" varchar(32) NOT NULL,
-    "configuration_digest" varchar(64) NOT NULL,
-    "changed_at" timestamptz NOT NULL,
-    "lifecycle_version" bigint NOT NULL DEFAULT 1,
-    CONSTRAINT "tenant_write_fence_pk" PRIMARY KEY ("id")
-);
 
 CREATE TABLE "terminal_identity" (
     "id" uuid NOT NULL,
@@ -21737,8 +21722,6 @@ ALTER TABLE "legal_entity" ADD CONSTRAINT "legal_entity_tenant_id_id_uq" UNIQUE 
 ALTER TABLE "legal_entity" ADD CONSTRAINT "legal_entity_tenant_id_code_uq" UNIQUE ("tenant_id", "code");
 ALTER TABLE "legal_entity" ADD CONSTRAINT "legal_entity_ck1" CHECK (version>0);
 CREATE INDEX "legal_entity_ix1" ON "legal_entity" ("tenant_id", "created_by");
-ALTER TABLE "local_shard_identity" ADD CONSTRAINT "local_shard_identity_control_shard_key_uq" UNIQUE ("control_shard_key");
-ALTER TABLE "local_shard_identity" ADD CONSTRAINT "local_shard_identity_ck1" CHECK (lifecycle_version>0);
 ALTER TABLE "location" ADD CONSTRAINT "location_tenant_id_id_uq" UNIQUE ("tenant_id", "id");
 ALTER TABLE "location" ADD CONSTRAINT "location_tenant_id_warehouse_id_code_uq" UNIQUE ("tenant_id", "warehouse_id", "code");
 ALTER TABLE "location" ADD CONSTRAINT "location_tenant_id_id_custody_partner_id_uq" UNIQUE ("tenant_id", "id", "custody_partner_id");
@@ -27813,11 +27796,6 @@ ALTER TABLE "tenant_route" ADD CONSTRAINT "tenant_route_tenant_id_uq" UNIQUE ("t
 ALTER TABLE "tenant_route" ADD CONSTRAINT "tenant_route_ck1" CHECK (route_epoch>0 AND state IN ('active','migrating','blocked'));
 ALTER TABLE "tenant_route" ADD CONSTRAINT "tenant_route_ck2" CHECK (lifecycle_version>0);
 CREATE INDEX "tenant_route_ix1" ON "tenant_route" ("shard_id");
-ALTER TABLE "tenant_write_fence" ADD CONSTRAINT "tenant_write_fence_tenant_id_id_uq" UNIQUE ("tenant_id", "id");
-ALTER TABLE "tenant_write_fence" ADD CONSTRAINT "tenant_write_fence_tenant_id_uq" UNIQUE ("tenant_id");
-ALTER TABLE "tenant_write_fence" ADD CONSTRAINT "tenant_write_fence_ck1" CHECK (route_epoch>0 AND mode IN ('active','draining','blocked'));
-ALTER TABLE "tenant_write_fence" ADD CONSTRAINT "tenant_write_fence_ck2" CHECK (lifecycle_version>0);
-CREATE INDEX "tenant_write_fence_ix1" ON "tenant_write_fence" ("local_shard_id");
 ALTER TABLE "terminal_identity" ADD CONSTRAINT "terminal_identity_tenant_id_id_uq" UNIQUE ("tenant_id", "id");
 ALTER TABLE "terminal_identity" ADD CONSTRAINT "terminal_identity_tenant_id_client_instance_id_uq" UNIQUE ("tenant_id", "client_instance_id");
 ALTER TABLE "terminal_identity" ADD CONSTRAINT "terminal_identity_tenant_id_receipt_id_uq" UNIQUE ("tenant_id", "receipt_id");
@@ -35671,8 +35649,6 @@ ALTER TABLE "tenant_migration" ADD CONSTRAINT "tenant_migration_fk2" FOREIGN KEY
 ALTER TABLE "tenant_migration" ADD CONSTRAINT "tenant_migration_fk3" FOREIGN KEY ("to_shard_id") REFERENCES "database_shard" ("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
 ALTER TABLE "tenant_route" ADD CONSTRAINT "tenant_route_fk1" FOREIGN KEY ("tenant_id") REFERENCES "platform_tenant" ("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
 ALTER TABLE "tenant_route" ADD CONSTRAINT "tenant_route_fk2" FOREIGN KEY ("shard_id") REFERENCES "database_shard" ("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
-ALTER TABLE "tenant_write_fence" ADD CONSTRAINT "tenant_write_fence_fk1" FOREIGN KEY ("tenant_id") REFERENCES "tenant" ("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
-ALTER TABLE "tenant_write_fence" ADD CONSTRAINT "tenant_write_fence_fk2" FOREIGN KEY ("local_shard_id") REFERENCES "local_shard_identity" ("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
 ALTER TABLE "terminal_identity" ADD CONSTRAINT "terminal_identity_fk1" FOREIGN KEY ("tenant_id") REFERENCES "tenant" ("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
 ALTER TABLE "terminal_identity" ADD CONSTRAINT "terminal_identity_fk2" FOREIGN KEY ("tenant_id", "created_by") REFERENCES "user_account" ("tenant_id", "id") ON DELETE RESTRICT ON UPDATE RESTRICT;
 ALTER TABLE "terminal_identity" ADD CONSTRAINT "terminal_identity_fk3" FOREIGN KEY ("tenant_id", "verification_id") REFERENCES "source_identity_verification" ("tenant_id", "id") ON DELETE RESTRICT ON UPDATE RESTRICT;
