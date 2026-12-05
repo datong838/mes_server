@@ -282,6 +282,8 @@ export function createOrderProductionHandlers(pool: Pool): Map<string, HandlerFn
       reason: String(x.doc.relationAdvanceWfddbh ?? '') ? '关联前置单' : '客户单号变更',
       status: 'RECORDED',
       lastEditedAt: String(x.doc.lastEditKhddbhDate ?? ''),
+      // 2026-12-05：页面「申请时间」读 requestedAt；老库没有改单申请单，只有订单主表的「最后改单日期」
+      requestedAt: String(x.doc.lastEditKhddbhDate ?? ''),
       customerOrderNo: String(x.doc.khddbh ?? ''),
     }));
     return {

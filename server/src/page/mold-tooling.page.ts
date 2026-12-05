@@ -219,6 +219,15 @@ export function createMoldToolingHandlers(pool: Pool): Map<string, HandlerFn> {
         receiver: String(d.jsr ?? ''),
         maker: String(d.zdr ?? ''),
         source: 'legacy.full.modelInOut',
+        // 2026-12-05：页面（LiveList）读的是另一套字段名，原来五个列全是空
+        //   模具名称←profileName、交出人←maker、接收人←receiver、交接时间←sentAt、方向←status(OUT/IN)
+        // 这里按前端契约补齐别名，老字段保留（别处可能还在用）
+        moldName: prof?.wlmc ?? '',
+        fromUser: String(d.zdr ?? ''),
+        toUser: String(d.jsr ?? ''),
+        handoverAt: sentAt,
+        status: finishedAt === '' ? 'OUT' : 'IN',
+        directionRaw: String(d.mjsyfs ?? ''),
       };
     });
 

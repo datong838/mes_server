@@ -362,7 +362,9 @@ export function createHrDesignHandlers(pool: Pool): Map<string, HandlerFn> {
     // 老工时（produceWorkers）作为历史段一并给
     const legacy = await pool.query<{ doc: Record<string, unknown> }>(
       `select doc from records_data where tenant_id=$1 and kind='legacy.full.produceWorkers'
-        order by doc->>'startTime' desc limit $2`, [tenantId, Math.min(50, pageSize)]);
+        order by nullif(doc->>'startTime','') desc nulls last limit $2`, [tenantId, Math.min(50, pageSize)]);
+    // 2026-12-05 修：原来 order by startTime desc 会把 startTime 为空的 2,630 行排在最前
+    // （Postgres DESC 默认 NULLS FIRST），页面「日期」整列空就是这么来的——实测 457,230/459,860 行有值。
     const items = [
       ...ours.rows.map((r) => ({ id: r.key, source: 'new', ...r.doc })),
       ...legacy.rows.map((x, i) => ({

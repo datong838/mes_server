@@ -202,6 +202,8 @@ export function createSubcontractViewHandlers(pool: Pool): Map<string, HandlerFn
         weightKg: round2(Number(x.weight)),
         lineCount: Number(x.rows),
         issuedAt: x.date,
+        // 2026-12-05：页面「直交时间」读 dispatchedAt，后端原来只给 issuedAt → 整列空
+        dispatchedAt: x.date,
         status: 'issued',
       })),
       total: Number(total.rows[0]?.c ?? 0),

@@ -750,7 +750,8 @@ export function createRouteAliasHandlers(pool: Pool): Map<string, HandlerFn> {
     const r = await pool.query<{ pmno: string; gydm: string; kg: string; cnt: string; last: string }>(
       `select coalesce(doc->>'pmno','') pmno, coalesce(doc->>'gydm','') gydm,
               coalesce(sum(nullif(doc->>'weight','')::numeric),0)::text kg,
-              count(*)::text cnt, max(coalesce(doc->>'finishDate','')) last
+              count(*)::text cnt, max(coalesce(doc->>'finishDate','')) last,
+              min(nullif(coalesce(doc->>'finishDate',''),'')) first
          from records_data where tenant_id=$1 and kind='legacy.full.produceFinishDetails'
           and coalesce(doc->>'pmno','') <> ''
           ${kw ? "and (coalesce(doc->>'pmno','') ilike $2)" : ''}
@@ -775,6 +776,9 @@ export function createRouteAliasHandlers(pool: Pool): Map<string, HandlerFn> {
         completedQty: round2(Number(x.kg)),
         recordCount: Number(x.cnt),
         lastReportedAt: x.last,
+        // 2026-12-05：页面「开始时间」读 startedAt，后端原来只给 lastReportedAt → 整列空。
+        // 开始 = 该(排模号,工序)最早一条完工记录的 finishDate（老库没有专门的开工时间戳）
+        startedAt: (x as { first?: string }).first ?? '',
       })),
       total: Number(cnt.rows[0]?.c ?? 0), page, pageSize,
       note: 'plannedQty 恒 0：完工明细里没有订单号（wfddbh 0/307,199 全空），无法关联计划量',
