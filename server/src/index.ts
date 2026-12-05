@@ -89,6 +89,7 @@ import { ENGINEERING_PAGES, createEngineeringHandlers } from './page/engineering
 import { ORDER_PLAN_PAGES, createOrderPlanHandlers } from './page/order-plan.page.js';
 import { CALENDAR_PAGES, createCalendarHandlers } from './page/calendar.page.js';
 import { P1_GAP_PAGES, createP1GapHandlers } from './page/p1-gap.page.js';
+import { P2_GAP_PAGES, createP2GapHandlers } from './page/p2-gap.page.js';
 import type { HandlerFn, HandlerResolver } from './http/server.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url)); // .../src（本文件在 src/ 根）
@@ -372,6 +373,8 @@ async function main(): Promise<void> {
       { defs: CALENDAR_PAGES, make: createCalendarHandlers },
       // P1 批次（2026-12-05）：源表齐的 5 页 —— 成本历史 / 质量材料编制 / 统计助手 / 排程受阻 / 费用归属
       { defs: P1_GAP_PAGES, make: createP1GapHandlers },
+      // P2 批次（2026-12-05 起）：有主表、缺少数关键字段的页面
+      { defs: P2_GAP_PAGES, make: createP2GapHandlers },
     ];
     const pages = new Map<string, Array<{ method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'; kind: 'command' | 'query' }>>();
     for (const m of modules) {
