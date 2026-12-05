@@ -62,6 +62,16 @@ if lsof -nP -iTCP:"${PORT}" -sTCP:LISTEN >/dev/null 2>&1; then
   exit 3
 fi
 
+echo "== ②.5 工时统计自愈（launchd 兜底：幂等补跑昨日+当月，<2s） =="
+# 背景：mes-stat 的 launchd 定时在部分会话环境装不上（bootstrap IO error）。
+# 起服前补跑一次——daily/monthly 幂等，跑过即 no-op；失败不阻塞起服（统计是增强不是硬前置）。
+if [ -f "${HERE}/stat_worker_hours.mjs" ]; then
+  (env -u NODE_OPTIONS node "${HERE}/stat_worker_hours.mjs" daily \
+    && env -u NODE_OPTIONS node "${HERE}/stat_worker_hours.mjs" monthly "$(date +%Y-%m)") >/dev/null 2>&1 \
+    && echo "   ✓ 统计已刷新（daily + monthly）" \
+    || echo "   ⚠ 统计自愈跳过（非阻塞）"
+fi
+
 echo "== ③ 起服并探活 =="
 "${SERVER_ROOT}/node_modules/.bin/vite-node" src/index.ts --port "${PORT}" &
 SERVER_PID=$!
