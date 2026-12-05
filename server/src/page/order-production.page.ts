@@ -667,10 +667,12 @@ export function createOrderProductionHandlers(pool: Pool): Map<string, HandlerFn
     const tenantId = currentTenantId();
     const kw = str(query?.keyword);
     // 任务 = (产品 pmno, 工序 gydm) 的完工 vs 订单订货
-    const r = await pool.query<{ pmno: string; gydm: string; done: string; cnt: string; last: string }>(
+    const r = await pool.query<{ pmno: string; gydm: string; done: string; cnt: string; last: string; bmdm: string }>(
       `select coalesce(doc->>'pmno','') pmno, coalesce(doc->>'gydm','') gydm,
               coalesce(sum(nullif(doc->>'weight','')::numeric),0)::text done,
-              count(*)::text cnt, max(coalesce(doc->>'finishDate','')) last
+              count(*)::text cnt, max(coalesce(doc->>'finishDate','')) last,
+              -- 2026-12-05：车间原来恒空（后端没给 workshop）→ 完工明细 cataOutputBmdm 100% 有值
+              max(coalesce(doc->>'cataOutputBmdm','')) bmdm
          from records_data where tenant_id=$1 and kind='legacy.full.produceFinishDetails'
           ${kw ? "and (coalesce(doc->>'pmno','') ilike $2 or coalesce(doc->>'wldm','') ilike $2)" : ''}
         group by 1,2
@@ -683,6 +685,10 @@ export function createOrderProductionHandlers(pool: Pool): Map<string, HandlerFn
     const gy = await pool.query<{ doc: { gydm?: string; gymc?: string } }>(
       `select doc from records_data where tenant_id=$1 and kind='legacy.full.pubgyxx'`, [tenantId]);
     const gyMap = new Map(gy.rows.map((x) => [String(x.doc.gydm ?? ''), String(x.doc.gymc ?? '')]));
+    const bm = await pool.query<{ code: string; name: string }>(
+      `select coalesce(doc->>'bmdm','') code, coalesce(doc->>'bmmc','') name
+         from records_data where tenant_id=$1 and kind='legacy.full.pubbmxx'`, [tenantId]);
+    const bmMap = new Map(bm.rows.map((x) => [x.code, x.name]));
     const store = storeOf();
     const reports = await store.list<Record<string, unknown>>('productionTaskReport', { limit: 10000 }).catch(() => [] as Array<{ key: string; doc: unknown }>);
     const reportQty = new Map<string, number>();
@@ -712,6 +718,7 @@ export function createOrderProductionHandlers(pool: Pool): Map<string, HandlerFn
         completedQty: done,
         status: planQty > 0 && done >= planQty ? 'DONE' : done > 0 ? 'IN_PROGRESS' : 'PENDING',
         routeCode: x.gydm,
+        workshop: x.bmdm ? bmMap.get(x.bmdm) ?? x.bmdm : '',
         recordCount: Number(x.cnt),
         lastReportedAt: x.last,
       };
