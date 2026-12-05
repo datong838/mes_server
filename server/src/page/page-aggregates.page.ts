@@ -403,6 +403,21 @@ export function createPageAggregateHandlers(pool: Pool): Map<string, HandlerFn> 
       kw ? [tenantId, `%${kw}%`, pageSize, (page - 1) * pageSize] : [tenantId, pageSize, (page - 1) * pageSize]);
     // 2026-12-05：物料名称原来恒空（clckdnr 只有 cldm 代码）→ 按编码查两套主数据（材料 pubclxx / 型材 wlmz）
     const infoMap = await materialInfoMap(pool);
+    // 消耗金额：出库明细没有金额，按「该物料最近一次有效采购价」折算（口径 A，见《数值口径待决清单》）。
+    // 取最近 = 按制单日期 zdrq 倒序（空值的排最后），再退 lastMakeDate；没有采购价的物料 amount 返回 null，页面显示「来源缺失」。
+    const priceR = await pool.query<{ cldm: string; price: string }>(
+      `select cldm, price from (
+         select coalesce(doc->>'cldm','') cldm,
+                coalesce(nullif(doc->>'cgxj','')::numeric, 0) price,
+                row_number() over (
+                  partition by coalesce(doc->>'cldm','')
+                  order by coalesce(nullif(doc->>'zdrq',''), nullif(doc->>'lastMakeDate',''), '') desc
+                ) rn
+           from records_data
+          where tenant_id=$1 and kind='legacy.full.cljhcgdnr'
+            and coalesce(nullif(doc->>'cgxj','')::numeric, 0) > 0
+       ) t where rn = 1`, [tenantId]);
+    const priceMap = new Map(priceR.rows.map((x) => [x.cldm, Number(x.price)]));
     const cnt = await pool.query<{ c: string }>(
       `select count(distinct coalesce(doc->>'cldm',''))::text c from records_data
         where tenant_id=$1 and kind='legacy.full.clckdnr'`, [tenantId]);
@@ -411,6 +426,8 @@ export function createPageAggregateHandlers(pool: Pool): Map<string, HandlerFn> 
         materialCode: x.cldm,
         materialName: infoMap.get(x.cldm)?.name ?? '',
         consumedQty: round2(Number(x.qty)),
+        // 单价来源写进每条，页面口径段用得到；没有价就是 null，不用 0 充
+        consumedAmount: priceMap.has(x.cldm) ? round2(Number(x.qty) * priceMap.get(x.cldm)!) : null,
         ticketCount: Number(x.cnt),
         departmentCount: Number(x.depts),
         lastConsumedAt: x.last,
