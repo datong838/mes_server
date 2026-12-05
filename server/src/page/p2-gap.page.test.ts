@@ -10,7 +10,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { Pool } from 'pg';
 import { withRequestContext } from '../http/request-context.js';
-import { KIND_BILL_FOLLOW_UP, P2_GAP_PAGES, createP2GapHandlers } from './p2-gap.page.js';
+import { KIND_BILL_FOLLOW_UP, KIND_INSPECTION_RESULT, P2_GAP_PAGES, createP2GapHandlers } from './p2-gap.page.js';
 
 const DB = process.env.MES_TEST_DATABASE_URL
   ?? 'postgres://mrpmes@127.0.0.1:5432/mes_shard_01_test';
@@ -76,6 +76,8 @@ describe('路由声明', () => {
       { path: 'billTracking/list', method: 'GET', kind: 'query' },
       { path: 'billTracking', method: 'GET', kind: 'query' },
       { path: 'billTracking/followUp', method: 'POST', kind: 'command' },
+      { path: 'inspection/pending', method: 'GET', kind: 'query' },
+      { path: 'inspection/submitResult', method: 'POST', kind: 'command' },
     ]);
   });
 });
@@ -228,5 +230,92 @@ describe('billTracking', () => {
       `select count(*)::text c from records_data where tenant_id=$1 and kind=$2`,
       [TENANT, KIND_BILL_FOLLOW_UP]);
     expect(rows.rows[0]!.c).toBe('1');
+  });
+});
+
+describe('inspection/pending + submitResult', () => {
+  type Mat = {
+    materialCode: string; materialName: string; batchNo: string; quantity: number;
+    unit: string; supplierCode: string; supplierName: string;
+    inspectionStatus: 'PENDING' | 'PASSED' | 'REJECTED';
+  };
+
+  async function pending(orderNo: string): Promise<{ orderNo: string; materials: Mat[]; note: string }> {
+    return await asTenant(() => routes().get('GET inspection/pending')!({
+      query: { orderNo },
+    })) as { orderNo: string; materials: Mat[]; note: string };
+  }
+
+  it('orderNo = 入库单号 rkdh：物料名来自主数据；批次/单位/供应商如实留空', async () => {
+    await legacy('legacy.full.pubclxx', 'CL-1', { cldm: '03010062', clmc: '木箱子 印字', gg: '' });
+    await legacy('legacy.full.clrkdnr', 'R-1', { rkdh: '2024090001', cldm: '03010062', sl: '7', ph: '' });
+    await legacy('legacy.full.clrkdnr', 'R-2', { rkdh: '2024090001', cldm: '03010101', sl: '500', ph: 'B1' });
+
+    const res = await pending('2024090001');
+    expect(res.orderNo).toBe('2024090001');
+    expect(res.materials).toHaveLength(2);
+    const first = res.materials.find((m) => m.materialCode === '03010062')!;
+    expect(first).toMatchObject({
+      materialName: '木箱子 印字', quantity: 7, batchNo: '', unit: '',
+      supplierCode: '', supplierName: '', inspectionStatus: 'PENDING',
+    });
+    const second = res.materials.find((m) => m.materialCode === '03010101')!;
+    expect(second.batchNo).toBe('B1');
+    expect(res.note).toContain('rkdh');
+    // 老库订单号 ddh 全空，是本接口把 orderNo 解释为入库单号的原因
+    expect(res.note).toContain('ddh');
+  });
+
+  it('入库单不存在 → 404 E_ORDER_NOT_FOUND；缺 orderNo → 400', async () => {
+    await expect(
+      asTenant(() => routes().get('GET inspection/pending')!({ query: { orderNo: 'NOPE0001' } })),
+    ).rejects.toMatchObject({ code: 'E_ORDER_NOT_FOUND' });
+    await expect(
+      asTenant(() => routes().get('GET inspection/pending')!({ query: {} })),
+    ).rejects.toMatchObject({ code: 'E_ORDER_NO_REQUIRED' });
+  });
+
+  it('提交检验结果 → 该物料状态变 PASSED；重复提交幂等不覆盖', async () => {
+    await legacy('legacy.full.clrkdnr', 'R-1', { rkdh: '2024090001', cldm: '03010062', sl: '7', ph: '' });
+    const router = routes();
+
+    const first = await asTenant(() => router.get('POST inspection/submitResult')!({
+      body: {
+        orderNo: '2024090001', materialCode: '03010062', batchNo: '',
+        result: 'PASSED', remark: '首检合格', idempotencyKey: 'k1',
+      },
+    })) as { success: boolean; code: string; data: { recordId: string } };
+    expect(first.success).toBe(true);
+    expect(first.data.recordId).toContain('2024090001');
+
+    // 幂等：同一 (单号,物料,批次) 再提交，只回放不覆盖（即使这次给的是 REJECTED）
+    const again = await asTenant(() => router.get('POST inspection/submitResult')!({
+      body: { orderNo: '2024090001', materialCode: '03010062', batchNo: '', result: 'REJECTED' },
+    })) as { success: boolean; message: string };
+    expect(again.success).toBe(true);
+    expect(again.message).toContain('幂等');
+
+    const list = await pending('2024090001');
+    expect(list.materials[0]!.inspectionStatus).toBe('PASSED');
+
+    const rows = await pool.query<{ c: string }>(
+      `select count(*)::text c from records_data where tenant_id=$1 and kind=$2`,
+      [TENANT, KIND_INSPECTION_RESULT]);
+    expect(rows.rows[0]!.c).toBe('1');
+  });
+
+  it('给不存在的物料记检验结论 → 404 E_MATERIAL_NOT_FOUND；result 非法 → 400', async () => {
+    await legacy('legacy.full.clrkdnr', 'R-1', { rkdh: '2024090001', cldm: '03010062', sl: '7' });
+    const router = routes();
+    await expect(
+      asTenant(() => router.get('POST inspection/submitResult')!({
+        body: { orderNo: '2024090001', materialCode: 'NOPE', batchNo: '', result: 'PASSED' },
+      })),
+    ).rejects.toMatchObject({ code: 'E_MATERIAL_NOT_FOUND' });
+    await expect(
+      asTenant(() => router.get('POST inspection/submitResult')!({
+        body: { orderNo: '2024090001', materialCode: '03010062', batchNo: '', result: 'MAYBE' },
+      })),
+    ).rejects.toMatchObject({ code: 'E_INVALID_RESULT' });
   });
 });

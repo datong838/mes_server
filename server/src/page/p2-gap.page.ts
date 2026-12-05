@@ -8,6 +8,8 @@
  *   GET transport/handoff   —— 配车与运输交接
  *   GET billTracking        —— 承兑票据跟进
  *   POST billTracking/followUp —— 票据跟进记录
+ *   GET  inspection/pending     —— 本单来料待检资料
+ *   POST inspection/submitResult —— 提交检验结果
  *
  * 数据源实测（tenant=1111，2026-12-05）：
  *   xsfhdml（销售发货单头）7,359 行
@@ -28,6 +30,7 @@ import type { HandlerFn } from '../http/server.js';
 import { asPageInput, num, pageFail, str } from './page-support.js';
 import { currentTenantId } from '../http/request-context.js';
 import { createJsonStore } from '../db/json-store.js';
+import { materialInfoMap } from './material-names.js';
 
 export interface P2RouteDef {
   path: string;
@@ -42,7 +45,12 @@ export const P2_GAP_PAGES: P2RouteDef[] = [
   { path: 'billTracking/list', method: 'GET', kind: 'query' },
   { path: 'billTracking', method: 'GET', kind: 'query' },
   { path: 'billTracking/followUp', method: 'POST', kind: 'command' },
+  { path: 'inspection/pending', method: 'GET', kind: 'query' },
+  { path: 'inspection/submitResult', method: 'POST', kind: 'command' },
 ];
+
+/** 检验结果（老库没有检验记录表，检验结论是本系统新能力） */
+export const KIND_INSPECTION_RESULT = 'inspectionResult';
 
 /** 票据跟进记录（老库没有跟进概念，跟进是本系统新能力） */
 export const KIND_BILL_FOLLOW_UP = 'billFollowUp';
@@ -280,6 +288,108 @@ export function createP2GapHandlers(pool: Pool): Map<string, HandlerFn> {
     const status = 'ISSUED';
     await store.insert(KIND_BILL_FOLLOW_UP, key, { billNo, action, remark, at, status });
     return { billNo, status, lastFollowUpAt: at, idempotentReplay: false };
+  });
+
+  // ── 本单来料待检资料 ────────────────────────────────────────
+  // 主键维度 = **一张来料入库单**。页面参数叫 orderNo，但老库 clrkdnr.ddh（订单号）实测 0/9,808 全空，
+  // 真正唯一且格式合规的是 rkdh（入库单号，9,808/9,808，10 位数字）；cgdh 采购单号只有 88.6% 有值。
+  // 所以 orderNo 解释为「入库单号」，并在 note 里说明。
+  routes.set('GET inspection/pending', async (input) => {
+    const { query } = asPageInput(input);
+    const orderNo = (str(query?.orderNo) ?? '').trim();
+    if (!orderNo) throw pageFail('E_ORDER_NO_REQUIRED', '缺少 orderNo（入库单号）', 400);
+    const tenantId = currentTenantId();
+
+    const r = await pool.query<{ doc: Record<string, unknown> }>(
+      `select doc from records_data
+        where tenant_id=$1 and kind='legacy.full.clrkdnr' and coalesce(doc->>'rkdh','')=$2
+        order by coalesce(doc->>'cldm','')`, [tenantId, orderNo]);
+    if (r.rowCount === 0) {
+      throw pageFail('E_ORDER_NOT_FOUND', `入库单 ${orderNo} 不存在`, 404);
+    }
+
+    const infoMap = await materialInfoMap(pool);
+    // 已提交的检验结果（本系统写入）：按 (单号, 物料, 批次) 覆盖老库默认的 PENDING
+    const submitted = await storeOf().list<Record<string, unknown>>(KIND_INSPECTION_RESULT, { limit: 5000 });
+    const resultMap = new Map<string, string>();
+    for (const x of submitted) {
+      const d = x.doc as { orderNo?: string; materialCode?: string; batchNo?: string; result?: string };
+      const key = `${d.orderNo ?? ''}|${d.materialCode ?? ''}|${d.batchNo ?? ''}`;
+      const res = String(d.result ?? '');
+      if (res === 'PASSED' || res === 'REJECTED') resultMap.set(key, res);
+    }
+
+    const materials = r.rows.map((x) => {
+      const d = x.doc as Record<string, string | undefined>;
+      const code = String(d.cldm ?? '').trim();
+      const batchNo = String(d.ph ?? '').trim();
+      const key = `${orderNo}|${code}|${batchNo}`;
+      return {
+        materialCode: code,
+        materialName: infoMap.get(code)?.name ?? '',
+        // ph 批次只有 568/9,808（5.8%）有值，缺就空 —— 页面显示「来源缺失」
+        batchNo,
+        quantity: Number(d.sl ?? 0),
+        // 老库来料入库没有计量单位字段（只有数量），留空
+        unit: '',
+        // 采购单号 join 采购单头实测 0 命中，供应商拿不到
+        supplierCode: '',
+        supplierName: '',
+        inspectionStatus: (resultMap.get(key) ?? 'PENDING') as 'PENDING' | 'PASSED' | 'REJECTED',
+      };
+    });
+
+    return {
+      orderNo,
+      materials,
+      note:
+        '口径：orderNo = 来料入库单号 rkdh（老库 clrkdnr.ddh 订单号实测 0/9,808 全空，rkdh 9,808/9,808 唯一）。'
+        + '批次 ph 只有 5.8% 有值、供应商（采购单号 join）0 命中、老库也没有计量单位字段 —— 这三处如实留空。'
+        + 'inspectionStatus 默认 PENDING：老库没有检验记录表，检验结论是本系统新能力（提交后写 inspectionResult）。',
+    };
+  });
+
+  routes.set('POST inspection/submitResult', async (input) => {
+    const body = (input as { body?: Record<string, unknown> }).body ?? {};
+    const orderNo = (str(body.orderNo) ?? '').trim();
+    const materialCode = (str(body.materialCode) ?? '').trim();
+    const batchNo = (str(body.batchNo) ?? '').trim();
+    const result = (str(body.result) ?? '').trim();
+    const remark = str(body.remark) ?? '';
+    const idem = (str(body.idempotencyKey) ?? '').trim();
+    if (!orderNo) throw pageFail('E_ORDER_NO_REQUIRED', '缺少 orderNo', 400);
+    if (!materialCode) throw pageFail('E_MATERIAL_REQUIRED', '缺少 materialCode', 400);
+    if (result !== 'PASSED' && result !== 'REJECTED') {
+      throw pageFail('E_INVALID_RESULT', `result 非法（${result}）`, 400);
+    }
+    const tenantId = currentTenantId();
+    // 该单该物料必须真实存在，避免给不存在的来料记检验结论
+    const exists = await pool.query<{ c: string }>(
+      `select count(*)::text c from records_data
+        where tenant_id=$1 and kind='legacy.full.clrkdnr'
+          and coalesce(doc->>'rkdh','')=$2 and coalesce(doc->>'cldm','')=$3`,
+      [tenantId, orderNo, materialCode]);
+    if (Number(exists.rows[0]?.c ?? 0) === 0) {
+      throw pageFail('E_MATERIAL_NOT_FOUND', `入库单 ${orderNo} 里没有物料 ${materialCode}`, 404);
+    }
+    const store = storeOf();
+    const key = `${orderNo}|${materialCode}|${batchNo}`;
+    const prev = await store.get(KIND_INSPECTION_RESULT, key).catch(() => null);
+    if (prev) {
+      const d = prev.doc as { result?: string; recordId?: string };
+      // 同一 (单号,物料,批次) 已有结论：幂等回放，不覆盖
+      return {
+        success: true, code: 'OK', message: '已存在检验结论（幂等回放）',
+        data: { recordId: String(d.recordId ?? key) },
+      };
+    }
+    const recordId = `INS-${orderNo}-${materialCode}${batchNo ? `-${batchNo}` : ''}`.slice(0, 64);
+    await store.insert(KIND_INSPECTION_RESULT, key, {
+      orderNo, materialCode, batchNo, result, remark,
+      recordId, at: new Date().toISOString(),
+      ...(idem ? { idempotencyKey: idem } : {}),
+    });
+    return { success: true, code: 'OK', message: '检验结果已记录', data: { recordId } };
   });
 
   return routes;
