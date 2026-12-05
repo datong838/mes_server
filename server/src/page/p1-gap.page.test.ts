@@ -197,25 +197,35 @@ describe('page/scheduling-conflicts', () => {
     expect(res.note).toContain('计划重量');
   });
 
-  it('有计划重量且完工不足 → 派生一条受阻；重试后 retryCount 累加', async () => {
-    await legacy('legacy.full.scheduleTotalInfo', 'S-1', {
-      Gydm: 'G1', scheduleWeight: '100', finishWeight: '60', iDate: '2024-08-10',
+  it('交期口径（2026-12-05 决策）：要求完工日已过且无完工 → 受阻；重试后 retryCount 累加', async () => {
+    // 受阻项：交期已过（2026-01-01）且无完工记录
+    await legacy('legacy.full.khddPmDetails', 'P-1', {
+      prjNo: '2026010001', finishedPmDate: '2026-01-01 0:00:00', cpdm: 'XD-01', khdm: 'C1',
     });
-    await legacy('legacy.full.pubgyxx', 'GY-1', { gydm: 'G1', gymc: '挤压' });
-    const router = routes();
-    const list = await asTenant(() => router.get('GET page/scheduling-conflicts')!({
+    // 不受阻：交期未到（未来）
+    await legacy('legacy.full.khddPmDetails', 'P-2', {
+      prjNo: '2026010002', finishedPmDate: '2099-01-01 0:00:00', cpdm: 'XD-02', khdm: 'C1',
+    });
+    // 不受阻：交期已过但有完工
+    await legacy('legacy.full.khddPmDetails', 'P-3', {
+      prjNo: '2026010003', finishedPmDate: '2026-01-01 0:00:00', cpdm: 'XD-03', khdm: 'C1',
+    });
+    await legacy('legacy.full.produceFinishDetails', 'F-1', { prjNo: '2026010003', weight: '100' });
+    await legacy('legacy.full.pubkhxx', 'K-1', { khdm: 'C1', khjc: '赛普利' });
+
+    const list = await asTenant(() => routes().get('GET page/scheduling-conflicts')!({
       query: { page: 1, pageSize: 10 },
     })) as { items: Array<{ conflictId: string; reason: string; status: string; resourceName: string }>; total: number };
-    expect(list.total).toBe(1);
+    expect(list.total).toBe(1); // 只有 P-1 受阻
     expect(list.items[0]).toMatchObject({
-      conflictId: 'SC-G1', status: 'BLOCKED', resourceName: '挤压',
+      conflictId: 'SC-2026010001', status: 'BLOCKED', resourceName: '赛普利',
     });
-    expect(list.items[0]!.reason).toContain('缺口 40.00');
+    expect(list.items[0]!.reason).toContain('交期 2026-01-01 已过');
 
-    const retry = await asTenant(() => router.get('POST page/scheduling-conflicts/{}/retry')!({
-      params: { '1': 'SC-G1' },
+    const retry = await asTenant(() => routes().get('POST page/scheduling-conflicts/{}/retry')!({
+      params: { '1': 'SC-2026010001' },
     })) as { conflictId: string; status: string; retryCount: number };
-    expect(retry).toMatchObject({ conflictId: 'SC-G1', status: 'RETRYING', retryCount: 1 });
+    expect(retry).toMatchObject({ conflictId: 'SC-2026010001', status: 'RETRYING', retryCount: 1 });
   });
 });
 

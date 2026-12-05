@@ -315,78 +315,58 @@ export function createP1GapHandlers(pool: Pool): Map<string, HandlerFn> {
     const wantStatus = str(query?.status) ?? 'ALL';
     const tenantId = currentTenantId();
 
-    // 先看「计划重量」到底有没有值：实测 scheduleWeight 2,901 行全为 0，
-    // khddcpzpgxb 的 jhcgzl / nowPmWeight 也是全 0 —— 没有计划基线就算不出缺口。
-    // 这种情况必须返回空并说明，不能拿「完工重量」自己跟自己比。
-    const base = await pool.query<{ plan: string; done: string }>(
-      `select coalesce(sum(nullif(doc->>'scheduleWeight','')::numeric),0)::text plan,
-              coalesce(sum(nullif(doc->>'finishWeight','')::numeric),0)::text done
-         from records_data where tenant_id=$1 and kind='legacy.full.scheduleTotalInfo'`, [tenantId]);
-    const planTotal = Number(base.rows[0]?.plan ?? 0);
-    if (!(planTotal > 0)) {
-      const doneTotal = Number(base.rows[0]?.done ?? 0);
-      return {
-        items: [],
-        total: 0,
-        note:
-          '老库没有计划重量字段：排产汇总 scheduleTotalInfo 的 scheduleWeight 2,901 行全为 0，'
-          + `排产明细 khddcpzpgxb 的 jhcgzl / nowPmWeight 也是全 0；只有完工重量有值（合计 ${doneTotal.toFixed(2)}）。`
-          + '没有计划基线就算不出「负荷缺口」，所以本页返回空 —— 这不是查询失败，是数据源缺一列。'
-          + '要启用本页，需要业务补「工序计划重量」的来源（或改用「交期已到但未完工」的另一种判定，需业务定）。',
-      };
-    }
-
-    const r = await pool.query<{ gydm: string; plan: string; done: string; last: string }>(
-      `select coalesce(doc->>'Gydm','') gydm,
-              coalesce(sum(nullif(doc->>'scheduleWeight','')::numeric),0)::text plan,
-              coalesce(sum(nullif(doc->>'finishWeight','')::numeric),0)::text done,
-              max(coalesce(doc->>'iDate','')) last
-         from records_data where tenant_id=$1 and kind='legacy.full.scheduleTotalInfo'
+    // 2026-12-05 决策落地：排程受阻改用「交期已到未完工」口径（用户同意）。
+    // 原口径（计划重量−完工重量）已证死路：scheduleWeight 2,901 行全 0，jhcgzl/nowPmWeight 也全 0。
+    // 新口径数据链：khddPmDetails.finishedPmDate（要求完工日 4,973/4,973 有值）
+    // ↔ produceFinishDetails 按同 prjNo 的完工重量 —— 交期已过且无完工 = 受阻。
+    const today = new Date().toISOString().slice(0, 10);
+    const plan = await pool.query<{ prj: string; due: string; cpdm: string; khdm: string }>(
+      `select coalesce(doc->>'prjNo','') prj,
+              left(coalesce(doc->>'finishedPmDate',''),10) due,
+              min(coalesce(doc->>'cpdm','')) cpdm,
+              min(coalesce(doc->>'khdm','')) khdm
+         from records_data where tenant_id=$1 and kind='legacy.full.khddPmDetails'
+          and btrim(coalesce(doc->>'prjNo',''))<>''
+          and left(coalesce(doc->>'finishedPmDate',''),10)<>''
+        group by 1,2`, [tenantId]);
+    const done = await pool.query<{ prj: string; actualw: string }>(
+      `select coalesce(doc->>'prjNo','') prj,
+              round(sum(nullif(doc->>'weight','')::numeric),2)::text actualw
+         from records_data where tenant_id=$1 and kind='legacy.full.produceFinishDetails'
+          and btrim(coalesce(doc->>'prjNo',''))<>''
         group by 1`, [tenantId]);
+    const doneMap = new Map(done.rows.map((x) => [x.prj, x]));
+    const cust = await pool.query<{ code: string; name: string }>(
+      `select coalesce(doc->>'khdm','') code,
+              coalesce(nullif(doc->>'khjc',''), doc->>'khqc','') name
+         from records_data where tenant_id=$1 and kind='legacy.full.pubkhxx'`, [tenantId]);
+    const custMap = new Map(cust.rows.map((x) => [x.code, x.name]));
 
-    const gy = await pool.query<{ code: string; name: string }>(
-      `select coalesce(doc->>'gydm','') code, coalesce(doc->>'gymc','') name
-         from records_data where tenant_id=$1 and kind='legacy.full.pubgyxx'`, [tenantId]);
-    const gyMap = new Map(gy.rows.map((x) => [x.code, x.name]));
-
-    const retries = await storeOf().list<Record<string, unknown>>(KIND_SCHEDULE_RETRY, { limit: 5000 });
-    const retryMap = new Map<string, number>();
-    for (const rv of retries) {
-      const d = rv.doc as { conflictId?: string; count?: number };
-      const id = String(d.conflictId ?? '');
-      if (id) retryMap.set(id, Number(d.count ?? 1));
-    }
-
-    type Item = {
+    type Row = {
       conflictId: string; orderNo: string; resourceCode: string; resourceName: string;
       reason: string; status: string; occurredAt: string; retryCount: number;
     };
-    const items: Item[] = [];
-    for (const x of r.rows) {
-      const plan = Number(x.plan);
-      const done = Number(x.done);
-      const gap = round2(plan - done);
-      if (!(gap > 0)) continue; // 完工 ≥ 计划的工序不是「受阻」
-      const id = `SC-${x.gydm || 'NA'}`;
-      const retryCount = retryMap.get(id) ?? 0;
-      items.push({
-        conflictId: id,
-        // 老库排产汇总是「工序级」，没有订单维度 —— 空着比编一个订单号好
-        orderNo: '',
-        resourceCode: x.gydm,
-        resourceName: gyMap.get(x.gydm) ?? x.gydm,
-        reason: `计划 ${plan.toFixed(2)} / 完工 ${done.toFixed(2)}，缺口 ${gap.toFixed(2)}`,
-        status: retryCount > 0 ? 'RETRYING' : 'BLOCKED',
-        occurredAt: String(x.last).slice(0, 10),
-        retryCount,
+    const rows: Row[] = [];
+    for (const p of plan.rows) {
+      const actual = Number(doneMap.get(p.prj)?.actualw ?? 0);
+      // 受阻判定：要求完工日已过且没有任何完工记录
+      if (p.due >= today || actual > 0) continue;
+      rows.push({
+        conflictId: `SC-${p.prj}`,
+        orderNo: p.prj,
+        resourceCode: p.cpdm,
+        resourceName: custMap.get(p.khdm) ?? p.khdm,
+        reason: `交期 ${p.due} 已过，无完工记录（要求产品 ${p.cpdm}）`,
+        status: 'BLOCKED',
+        occurredAt: p.due,
+        retryCount: 0,
       });
     }
-    items.sort((a, b) => b.retryCount - a.retryCount || a.resourceCode.localeCompare(b.resourceCode));
-
-    const filtered = items.filter((it) => {
+    rows.sort((a, b) => b.occurredAt.localeCompare(a.occurredAt));
+    const filtered = rows.filter((it) => {
       if (wantStatus !== 'ALL' && it.status !== wantStatus) return false;
       if (keyword) {
-        const hay = `${it.resourceCode} ${it.resourceName} ${it.reason}`.toLowerCase();
+        const hay = `${it.orderNo} ${it.resourceCode} ${it.resourceName} ${it.reason}`.toLowerCase();
         if (!hay.includes(keyword.toLowerCase())) return false;
       }
       return true;
@@ -396,10 +376,11 @@ export function createP1GapHandlers(pool: Pool): Map<string, HandlerFn> {
       items: filtered.slice(start, start + pageSize),
       total: filtered.length,
       note:
-        '派生口径：老库排产汇总（scheduleTotalInfo，2,901 行）按工序汇总「计划重量 − 完工重量 > 0」为负荷缺口。'
-        + '「老库没有「冲突」概念，也没有订单维度与冲突原因」 —— orderNo 为空、reason 写的是缺口吨数，不编原因。'
-        + '工序名按 pubgyxx.gymc 翻译，查不到就原样显示工序代码。',
+        '口径（2026-12-05 用户决策）：受阻 = 要求完工日已过且无完工记录 —— '
+        + 'khddPmDetails.finishedPmDate 对照 produceFinishDetails 按排产项目的完工量。'
+        + '原「计划重量−完工重量」口径已废弃（计划重量字段全 0）。语义从「排程负荷」转为「交期预警」。',
     };
+
   });
 
   routes.set('POST page/scheduling-conflicts/{}/retry', async (input) => {

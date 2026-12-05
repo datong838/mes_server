@@ -56,10 +56,32 @@ export const P2_GAP_PAGES: P2RouteDef[] = [
   { path: 'labor-quota/submit', method: 'POST', kind: 'command' },
   { path: 'stat/worker-hours/daily', method: 'GET', kind: 'query' },
   { path: 'stat/worker-hours/monthly', method: 'GET', kind: 'query' },
+  { path: 'incoming-handoff', method: 'GET', kind: 'query' },
+  { path: 'incoming-handoff/register', method: 'POST', kind: 'command' },
+  { path: 'incoming-handoff/{}/accept', method: 'POST', kind: 'command' },
+  { path: 'incoming-handoff/{}/reject', method: 'POST', kind: 'command' },
+  { path: 'yield-exception', method: 'GET', kind: 'query' },
+  { path: 'page/customerConfirm', method: 'GET', kind: 'query' },
+  { path: 'page/customerConfirm/{}/status', method: 'POST', kind: 'command' },
+  { path: 'page/spot-balance-freeze', method: 'GET', kind: 'query' },
+  { path: 'page/spot-balance-freeze', method: 'POST', kind: 'command' },
+  { path: 'page/tooling-design-life', method: 'GET', kind: 'query' },
+  { path: 'page/tooling-design-life', method: 'POST', kind: 'command' },
+  { path: 'production/demand-dispatched', method: 'GET', kind: 'query' },
 ];
 
 /** 人工定额台账（A1 决策：统计给建议值兜底，人工可改，改了用人工值） */
 export const KIND_LABOR_QUOTA = 'laborQuotaManual';
+/** 来料跨岗交接台账（A3 决策：新 MES 核心能力，从收货扫码登记开始） */
+export const KIND_INCOMING_HANDOFF = 'incomingHandoff';
+/** 合格/不良品源头录入（A2 决策：哪个工人哪天出多少合格/不良） */
+export const KIND_QUALITY_RECORD = 'workerQualityRecord';
+/** 客户工程资料确认台账（A4 决策：手工标记） */
+export const KIND_CUSTOMER_CONFIRM = 'customerConfirm';
+/** 库存冻结台账（4.1 决策 C：空=无冻结） */
+export const KIND_STOCK_FREEZE = 'stockFreeze';
+/** 模具设计寿命录入（4.3 决策 A：人工录在用模具） */
+export const KIND_MOLD_DESIGN_LIFE = 'moldDesignLife';
 
 /** 差异跟进记录（老库无跟进概念，本系统新能力） */
 export const KIND_CORRECTION_FOLLOW_UP = 'correctionFollowUp';
@@ -722,6 +744,398 @@ export function createP2GapHandlers(pool: Pool): Map<string, HandlerFn> {
       `select doc from records_data where ${where.join(' and ')}
         order by doc->>'month' desc limit ${pageSize} offset ${(page - 1) * pageSize}`, args);
     return { items: r.rows.map((x) => x.doc), total: Number(total.rows[0]?.c ?? 0), page, pageSize };
+  });
+
+  // ── A3 来料跨岗交接（决策：新 MES 核心能力；老库 jsPerson 0/9,808 全空）────
+  // 台账驱动：收货人登记「我收到、交给谁」→ 对方 accept/reject。PENDING→ACCEPTED/REJECTED。
+  // 没有扫码枪前，页面选人提交就是最小可用形态。
+  routes.set('GET incoming-handoff', async (input) => {
+    const { query } = asPageInput(input);
+    const page = Math.max(1, num(query?.page, 1));
+    const pageSize = Math.min(200, num(query?.pageSize, 20));
+    const station = str(query?.station) ?? '';
+    const tenantId = currentTenantId();
+    const all = await storeOf().list<Record<string, unknown>>(KIND_INCOMING_HANDOFF, { limit: 10000 });
+    let rows = all.map((r) => ({ id: r.key, ...(r.doc as Record<string, unknown>) })) as Array<Record<string, unknown>>;
+    if (station) rows = rows.filter((d) => String(d.toStation ?? '') === station);
+    rows.sort((a, b) => String(b.createdAt ?? '').localeCompare(String(a.createdAt ?? '')));
+    const start = (page - 1) * pageSize;
+    return {
+      items: rows.slice(start, start + pageSize),
+      total: rows.length,
+      page,
+      pageSize,
+      note:
+        '来料跨岗交接台账（本系统新能力——老库来料 9,808 行没有交接人字段，jsPerson 全空）。'
+        + '登记入口：POST incoming-handoff（收货时填物料/数量/交出与接收岗位与人员）。'
+        + '接收方在本页 accept/reject 确认——「谁交给谁」从此可追溯。',
+    };
+  });
+
+  routes.set('POST incoming-handoff/register', async (input) => {
+    const body = (input as { body?: Record<string, unknown> }).body ?? {};
+    const materialCode = (str(body.materialCode) ?? '').trim();
+    const quantity = Number(body.quantity);
+    if (!materialCode) throw pageFail('E_MISSING_FIELD', '缺少 materialCode', 400);
+    if (!Number.isFinite(quantity) || quantity <= 0) throw pageFail('E_BAD_FIELD', 'quantity 必须为正数', 400);
+    const doc: Record<string, unknown> = {
+      materialCode,
+      materialName: String(body.materialName ?? ''),
+      quantity,
+      unit: String(body.unit ?? 'kg'),
+      fromStation: String(body.fromStation ?? '收货'),
+      toStation: String(body.toStation ?? '点验'),
+      fromOperator: String(body.fromOperator ?? ''),
+      toOperator: String(body.toOperator ?? ''),
+      status: 'PENDING',
+      createdAt: new Date().toISOString(),
+    };
+    const id = `HO-${Date.now()}-${Math.floor(Math.random() * 1000).toString().padStart(3, '0')}`;
+    await storeOf().insert(KIND_INCOMING_HANDOFF, id, doc);
+    return { id, ...doc };
+  });
+
+  const handoffAction: HandlerFn = async (input) => {
+    const params = (input as { params?: Record<string, string> }).params ?? {};
+    const body = (input as { body?: Record<string, unknown> }).body ?? {};
+    const path = (input as { path?: string }).path ?? '';
+    const action = path.endsWith('/accept') ? 'accept' : 'reject';
+    // router 传的是实际路径（incoming-handoff/<id>/accept），{} 占位段的 id 从 path 解析
+    const idFromPath = /^incoming-handoff\/([^/]+)\/(accept|reject)$/.exec(path)?.[1] ?? '';
+    const id = str(params['1']) ?? idFromPath ?? str(body.id) ?? '';
+    if (!id) throw pageFail('E_INVALID_ID', '缺少交接单 id', 400);
+    const store = storeOf();
+    const rec = await store.get(KIND_INCOMING_HANDOFF, id).catch(() => null);
+    if (!rec) throw pageFail('E_NOT_FOUND', `交接单 ${id} 不存在`, 404);
+    const doc = rec.doc as Record<string, unknown>;
+    if (String(doc.status) !== 'PENDING') {
+      return { id, status: doc.status, idempotentReplay: true };
+    }
+    doc.status = action === 'accept' ? 'ACCEPTED' : 'REJECTED';
+    doc.actionAt = new Date().toISOString();
+    await store.put(KIND_INCOMING_HANDOFF, id, doc);
+    return { id, status: doc.status, idempotentReplay: false };
+  };
+  routes.set('POST incoming-handoff/{}/accept', handoffAction);
+  routes.set('POST incoming-handoff/{}/reject', handoffAction);
+
+  // ── A2 异常成品率（决策：重量口径先上线 + 源头录入合格/不良）──────────────
+  // 口径：按排产项目 prjNo——计划重量(khddPmDetails.ypczl) vs 完工重量(produceFinishDetails.weight)，
+  // 与 correction-journey 同源但方向相反（那里看差异，这里看达成率）；低于阈值=异常。
+  routes.set('GET yield-exception', async (input) => {
+    const { query } = asPageInput(input);
+    const page = Math.max(1, num(query?.page, 1));
+    const pageSize = Math.min(200, num(query?.pageSize, 20));
+    const threshold = Math.min(100, Math.max(0, num(query?.threshold, 90)));
+    const tenantId = currentTenantId();
+
+    const plan = await pool.query<{ prj: string; planw: string; cpdm: string }>(
+      `select coalesce(doc->>'prjNo','') prj,
+              round(sum(nullif(doc->>'ypczl','')::numeric),2)::text planw,
+              min(coalesce(doc->>'cpdm','')) cpdm
+         from records_data where tenant_id=$1 and kind='legacy.full.khddPmDetails'
+          and btrim(coalesce(doc->>'prjNo','')) <> '' group by 1`, [tenantId]);
+    const done = await pool.query<{ prj: string; actualw: string }>(
+      `select coalesce(doc->>'prjNo','') prj,
+              round(sum(nullif(doc->>'weight','')::numeric),2)::text actualw
+         from records_data where tenant_id=$1 and kind='legacy.full.produceFinishDetails'
+          and btrim(coalesce(doc->>'prjNo','')) <> '' group by 1`, [tenantId]);
+    const doneMap = new Map(done.rows.map((x) => [x.prj, x]));
+
+    // 源头录入的合格/不良品数（A2 新能力：按 prjNo 关联）
+    const qr = await storeOf().list<Record<string, unknown>>(KIND_QUALITY_RECORD, { limit: 10000 });
+    const qtyMap = new Map<string, { qualified: number; defect: number }>();
+    for (const q of qr) {
+      const d = q.doc as { prjNo?: string; qualifiedQty?: number; defectQty?: number };
+      const k = String(d.prjNo ?? '');
+      if (!k) continue;
+      const cur = qtyMap.get(k) ?? { qualified: 0, defect: 0 };
+      cur.qualified += Number(d.qualifiedQty ?? 0);
+      cur.defect += Number(d.defectQty ?? 0);
+      qtyMap.set(k, cur);
+    }
+
+    type Row = {
+      id: string; lineCode: string; productCode: string; batchNo: string;
+      totalCount: number; defectCount: number; yieldRate: number; exceptionReason: string;
+    };
+    const rows: Row[] = [];
+    for (const p of plan.rows) {
+      const d = doneMap.get(p.prj);
+      const planw = Number(p.planw);
+      const actualw = Number(d?.actualw ?? 0);
+      if (planw <= 0) continue;
+      // 重量口径成品率 = 实际完工重量 / 计划重量
+      const rate = Math.round((actualw / planw) * 10000) / 100;
+      if (rate >= threshold) continue; // 高于阈值的不是异常
+      const q = qtyMap.get(p.prj);
+      rows.push({
+        id: p.prj,
+        lineCode: '',
+        productCode: p.cpdm,
+        batchNo: p.prj,
+        // 件数口径字段：源头录入后才有值；重量口径放进 exceptionReason 说明
+        totalCount: q?.qualified ?? 0,
+        defectCount: q?.defect ?? 0,
+        yieldRate: rate,
+        exceptionReason: `重量口径：完工 ${actualw} / 计划 ${planw} kg（达成 ${rate}%）。件数口径待源头录入。`,
+      });
+    }
+    rows.sort((a, b) => a.yieldRate - b.yieldRate);
+    const start = (page - 1) * pageSize;
+    return {
+      items: rows.slice(start, start + pageSize),
+      total: rows.length,
+      page,
+      pageSize,
+      note:
+        `重量口径成品率（决策 A2）：按排产项目，实际完工重量 ÷ 计划压排重量，低于 ${threshold}% 视为异常。`
+        + '**这是产量达成口径，不是质量合格口径**——件数（合格/不良支数）已建源头录入能力'
+        + '（POST worker-quality-record：按工人×日期×排产项目记合格与不良数），录入后此处件数列自动有值。',
+    };
+  });
+
+  routes.set('POST worker-quality-record', async (input) => {
+    const body = (input as { body?: Record<string, unknown> }).body ?? {};
+    const workerCode = (str(body.workerCode) ?? '').trim();
+    const date = (str(body.date) ?? '').trim();
+    const prjNo = (str(body.prjNo) ?? '').trim();
+    const qualifiedQty = Number(body.qualifiedQty ?? 0);
+    const defectQty = Number(body.defectQty ?? 0);
+    if (!workerCode || !date) throw pageFail('E_MISSING_FIELD', '缺少 workerCode / date', 400);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw pageFail('E_BAD_FIELD', 'date 应为 YYYY-MM-DD', 400);
+    if (qualifiedQty < 0 || defectQty < 0) throw pageFail('E_BAD_FIELD', '数量不能为负', 400);
+    if (qualifiedQty + defectQty <= 0) throw pageFail('E_BAD_FIELD', '合格+不良至少一个为正', 400);
+    const doc = {
+      workerCode, date, prjNo, qualifiedQty, defectQty,
+      createdAt: new Date().toISOString(),
+    };
+    const id = `QR-${workerCode}-${date}${prjNo ? `-${prjNo}` : ''}`;
+    await storeOf().put(KIND_QUALITY_RECORD, id, doc);
+    return { id, ...doc };
+  });
+
+  // ── A4 客户工程资料确认（决策：手工标记）────────────────────────
+  routes.set('GET page/customerConfirm', async (input) => {
+    const { query } = asPageInput(input);
+    const page = Math.max(1, num(query?.page, 1));
+    const pageSize = Math.min(200, num(query?.pageSize, 20));
+    const tenantId = currentTenantId();
+    const docs = await pool.query<{ doc: Record<string, unknown> }>(
+      `select doc from records_data where tenant_id=$1 and kind='legacy.full.docFileDetails'
+        order by coalesce(doc->>'fileDate','') desc`, [tenantId]);
+    const confirms = await storeOf().list<Record<string, unknown>>(KIND_CUSTOMER_CONFIRM, { limit: 10000 });
+    const cmap = new Map<string, { status: string; at: string; by: string }>();
+    for (const c of confirms) {
+      const d = c.doc as { docId?: string; status?: string; at?: string; by?: string };
+      const k = String(d.docId ?? '');
+      const at = String(d.at ?? '');
+      if (k && at > (cmap.get(k)?.at ?? '')) {
+        cmap.set(k, { status: String(d.status ?? 'pending'), at, by: String(d.by ?? '') });
+      }
+    }
+    const items = docs.rows.map((x) => {
+      const d = x.doc as Record<string, string | undefined>;
+      const id = `legacy-${String(d.fileSaveName ?? '')}`.slice(0, 64);
+      const c = cmap.get(id);
+      return {
+        id,
+        customerCode: '',
+        customerName: String(d.fileCaption ?? '').slice(0, 30),
+        projectCode: '',
+        projectName: String(d.fileSummary ?? '').slice(0, 40),
+        docType: '工程文档',
+        docNo: String(d.fileSaveName ?? ''),
+        version: String(d.fileVersion ?? ''),
+        confirmStatus: c?.status ?? 'pending',
+        confirmedAt: c?.at ?? '',
+        confirmedBy: c?.by ?? '',
+      };
+    });
+    const start = (page - 1) * pageSize;
+    return {
+      items: items.slice(start, start + pageSize),
+      total: items.length,
+      page,
+      pageSize,
+      note:
+        '工程文档来自老库 docFileDetails（22 行真实文档）；确认状态是本系统新能力——'
+        + 'POST page/customerConfirm/{id}/status 手工标记（pending/confirmed/objection）。'
+        + '老库没有客户确认记录，未标记时显示「待确认」。',
+    };
+  });
+
+  routes.set('POST page/customerConfirm/{}/status', async (input) => {
+    const params = (input as { params?: Record<string, string> }).params ?? {};
+    const body = (input as { body?: Record<string, unknown> }).body ?? {};
+    const docId = str(params['1']) ?? str(body.docId) ?? '';
+    const status = str(body.status) ?? '';
+    if (!docId) throw pageFail('E_INVALID_ID', '缺少 docId', 400);
+    if (!['pending', 'confirmed', 'objection'].includes(status)) {
+      throw pageFail('E_BAD_FIELD', `status 非法（${status}）`, 400);
+    }
+    const doc = { docId, status, at: new Date().toISOString(), by: String(body.by ?? '') };
+    const id = `${docId}:${Date.now()}`;
+    await storeOf().insert(KIND_CUSTOMER_CONFIRM, id, doc);
+    return { ok: true, ...doc };
+  });
+
+  // ── 4.1 库存冻结台账（决策 C：空=无冻结）────────────────────────
+  routes.set('GET page/spot-balance-freeze', async (input) => {
+    const { query } = asPageInput(input);
+    const page = Math.max(1, num(query?.page, 1));
+    const pageSize = Math.min(200, num(query?.pageSize, 50));
+    const all = await storeOf().list<Record<string, unknown>>(KIND_STOCK_FREEZE, { limit: 10000 });
+    const rows = (all.map((r) => ({ id: r.key, ...(r.doc as Record<string, unknown>) })) as Array<Record<string, unknown>>)
+      .sort((a, b) => String(b.updatedAt ?? '').localeCompare(String(a.updatedAt ?? '')));
+    const start = (page - 1) * pageSize;
+    return {
+      items: rows.slice(start, start + pageSize),
+      total: rows.length,
+      page,
+      pageSize,
+      note:
+        '库存冻结台账（决策 4.1=C）。台账为空 = 当前无任何冻结——这是正常态不是缺数据。'
+        + '登记入口：POST page/spot-balance-freeze（物料+数量+原因），解冻登记负数冲回或状态翻转。',
+    };
+  });
+
+  routes.set('POST page/spot-balance-freeze', async (input) => {
+    const body = (input as { body?: Record<string, unknown> }).body ?? {};
+    const materialCode = (str(body.materialCode) ?? '').trim();
+    const quantity = Number(body.quantity);
+    const reason = (str(body.reason) ?? '').trim();
+    if (!materialCode) throw pageFail('E_MISSING_FIELD', '缺少 materialCode', 400);
+    if (!Number.isFinite(quantity) || quantity <= 0) throw pageFail('E_BAD_FIELD', 'quantity 必须为正数', 400);
+    if (!reason) throw pageFail('E_MISSING_FIELD', '缺少冻结原因', 400);
+    const id = `FZ-${materialCode}-${Date.now()}`;
+    const doc = {
+      materialCode, materialName: String(body.materialName ?? ''), quantity, quantityUom: 'kg',
+      reason, status: 'frozen',
+      createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
+    };
+    await storeOf().insert(KIND_STOCK_FREEZE, id, doc);
+    return { id, ...doc };
+  });
+
+  // ── 4.3 模具设计寿命录入（决策 A：只录在用模具）────────────────
+  routes.set('GET page/tooling-design-life', async (input) => {
+    const { query } = asPageInput(input);
+    const page = Math.max(1, num(query?.page, 1));
+    const pageSize = Math.min(200, num(query?.pageSize, 50));
+    const tenantId = currentTenantId();
+    // 在用模具：有外发/维修记录的 + 有试模记录的（真实生产活动），合并去重
+    const active = await pool.query<{ mold: string }>(
+      `select distinct coalesce(doc->>'mjbh','') mold from records_data
+        where tenant_id=$1 and kind='legacy.full.modelInOut' and coalesce(doc->>'mjbh','')<>''
+       union
+       select distinct coalesce(doc->>'mjbh','') mold from records_data
+        where tenant_id=$1 and kind='legacy.full.mjsyjl' and coalesce(doc->>'mjbh','')<>''`, [tenantId]);
+    const life = await storeOf().list<Record<string, unknown>>(KIND_MOLD_DESIGN_LIFE, { limit: 10000 });
+    const lifeMap = new Map<string, Record<string, unknown>>();
+    for (const l of life) lifeMap.set(l.key, l.doc as Record<string, unknown>);
+    const items = active.rows
+      .map((x) => x.mold)
+      .filter(Boolean)
+      .map((mold) => {
+        const l = lifeMap.get(mold);
+        return {
+          moldCode: mold,
+          designLifeCounts: l ? Number((l as { maxUsageCount?: number }).maxUsageCount ?? 0) : null,
+          recordedBy: l ? String((l as { by?: string }).by ?? '') : '',
+          recordedAt: l ? String((l as { at?: string }).at ?? '') : '',
+        };
+      })
+      .sort((a, b) => (a.designLifeCounts === null ? 1 : 0) - (b.designLifeCounts === null ? 1 : 0));
+    const start = (page - 1) * pageSize;
+    return {
+      items: items.slice(start, start + pageSize),
+      total: items.length,
+      page,
+      pageSize,
+      note:
+        '在用模具清单（有外发维修或试模记录的模具）+ 设计寿命录入口（决策 4.3=A）。'
+        + '**老库 1,692 套模具全部没有设计寿命字段**——未录入的显示 null，'
+        + '剩余寿命在 tooling-lifecycle 页 = 设计寿命 − 已用模次（未录入则该页显示 —）。',
+    };
+  });
+
+  routes.set('POST page/tooling-design-life', async (input) => {
+    const body = (input as { body?: Record<string, unknown> }).body ?? {};
+    const moldCode = (str(body.moldCode) ?? '').trim();
+    const maxUsageCount = Number(body.maxUsageCount);
+    if (!moldCode) throw pageFail('E_MISSING_FIELD', '缺少 moldCode', 400);
+    if (!Number.isFinite(maxUsageCount) || maxUsageCount <= 0 || maxUsageCount > 10_000_000) {
+      throw pageFail('E_BAD_FIELD', 'maxUsageCount 必须为正整数（模次）', 400);
+    }
+    const doc = {
+      moldCode, maxUsageCount,
+      by: String(body.by ?? ''),
+      at: new Date().toISOString(),
+    };
+    await storeOf().put(KIND_MOLD_DESIGN_LIFE, moldCode, doc);
+    return { ok: true, moldCode, maxUsageCount };
+  });
+
+  // ── 4.2 已派量（决策 C：建需求↔派工关联）────────────────────────
+  // 关联桥（实测）：materialNeedDetails.cldm ↔ produceFinishDetails.wldm（物料码直连），
+  // 按需求申请单 sqdh 聚合「已派」= 完工侧重量/笔数。决策 B 的「先计数」也一并给出。
+  routes.set('GET production/demand-dispatched', async (input) => {
+    const { query } = asPageInput(input);
+    const page = Math.max(1, num(query?.page, 1));
+    const pageSize = Math.min(200, num(query?.pageSize, 20));
+    const tenantId = currentTenantId();
+
+    // 需求侧：按申请单聚合（需求数量 needQuantity）
+    const needs = await pool.query<{ sq: string; cldm: string; needq: string }>(
+      `select coalesce(doc->>'sqdh','') sq, coalesce(doc->>'cldm','') cldm,
+              round(sum(coalesce(nullif(doc->>'needQuantity','')::numeric,0)),2)::text needq
+         from records_data where tenant_id=$1 and kind='legacy.full.materialNeedDetails'
+          and btrim(coalesce(doc->>'sqdh',''))<>'' and btrim(coalesce(doc->>'cldm',''))<>''
+        group by 1,2`, [tenantId]);
+
+    // 已派侧：按 (sqdh, wldm) 聚合完工重量与笔数
+    const done = await pool.query<{ sq: string; wldm: string; kg: string; cnt: string }>(
+      `select coalesce(doc->>'sqdh','') sq, coalesce(doc->>'wldm','') wldm,
+              round(sum(coalesce(nullif(doc->>'weight','')::numeric,0)),2)::text kg,
+              count(*)::text cnt
+         from records_data where tenant_id=$1 and kind='legacy.full.produceFinishDetails'
+          and btrim(coalesce(doc->>'sqdh',''))<>'' and btrim(coalesce(doc->>'wldm',''))<>''
+        group by 1,2`, [tenantId]);
+    const doneMap = new Map(done.rows.map((x) => [`${x.sq}|${x.wldm}`, x]));
+
+    type Row = {
+      requestId: string; materialCode: string; neededKg: number;
+      dispatchedKg: number; dispatchedCount: number; remainingKg: number;
+    };
+    const rows: Row[] = [];
+    for (const n of needs.rows) {
+      const d = doneMap.get(`${n.sq}|${n.cldm}`);
+      const needq = Number(n.needq);
+      const kg = Number(d?.kg ?? 0);
+      const cnt = Number(d?.cnt ?? 0);
+      rows.push({
+        requestId: n.sq,
+        materialCode: n.cldm,
+        neededKg: needq,
+        dispatchedKg: kg,
+        dispatchedCount: cnt,
+        remainingKg: Math.round((needq - kg) * 100) / 100,
+      });
+    }
+    rows.sort((a, b) => b.dispatchedCount - a.dispatchedCount);
+    const start = (page - 1) * pageSize;
+    return {
+      items: rows.slice(start, start + pageSize),
+      total: rows.length,
+      page,
+      pageSize,
+      note:
+        '需求↔派工关联（决策 4.2=C）：桥 = materialNeedDetails.cldm ↔ produceFinishDetails.wldm'
+        + '（物料码直连，不经型材绕路；实测需求侧物料 join 完工侧 wldm 命中率 99.5%）。'
+        + '已派 KG = 该需求单该物料的完工重量合计；dispatchedCount 是能精确对上的笔数'
+        + '（决策 B 的计数口径一并给出）。remainingKg 为负说明超产。',
+    };
   });
 
   return routes;

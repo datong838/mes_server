@@ -47,10 +47,27 @@ export const P3_SKELETON_PAGES: P3RouteDef[] = [
   { path: 'page/session-preview', method: 'GET', kind: 'query' },
   { path: 'page/session-preview/tasks', method: 'POST', kind: 'command' },
   { path: 'page/session-preview/advance', method: 'POST', kind: 'command' },
+  // C 组（2026-12-05 决策：按产品设计能力做，源头/终端数据后置）
+  { path: 'meter-readings', method: 'GET', kind: 'query' },
+  { path: 'meter-readings', method: 'POST', kind: 'command' },
+  { path: 'page/qualityStandards', method: 'GET', kind: 'query' },
+  { path: 'page/qualityStandards', method: 'POST', kind: 'command' },
+  { path: 'quality/exemption/scope', method: 'GET', kind: 'query' },
+  { path: 'quality/exemption/scope', method: 'POST', kind: 'command' },
+  { path: 'page/interface-states', method: 'GET', kind: 'query' },
+  { path: 'page/interface-states', method: 'POST', kind: 'command' },
+  { path: 'offline-queue', method: 'GET', kind: 'query' },
+  { path: 'offline-queue', method: 'POST', kind: 'command' },
 ];
 
 /** 台账 kind 常量（每页一个，语义即表名） */
 export const KIND_CORRECTION_RECOVERY = 'correctionRecovery';
+// C 组新台账
+export const KIND_METER_READING = 'meterReading';
+export const KIND_QUALITY_STANDARD = 'qualityStandard';
+export const KIND_QUALITY_EXEMPTION = 'qualityExemption';
+export const KIND_INTERFACE_STATE = 'interfaceStateReport';
+export const KIND_OFFLINE_QUEUE_REPORT = 'offlineQueueReport';
 export const KIND_SYNC_RETRY = 'syncReviewRetry';
 export const KIND_IMPROVEMENT = 'improvementJourney';
 export const KIND_ENERGY_SHARE = 'energySharing';
@@ -184,6 +201,89 @@ const SPECS: LedgerSpec[] = [
     note:
       '不合格品处置草稿：dispositionType ∈ rework/scrap/return/concession；'
       + '老库的不合格处理散在完工明细 badReason 里，没有独立处置流程，这是新能力。',
+  },
+  {
+    kind: KIND_METER_READING,
+    idPrefix: 'MR',
+    fields: [
+      { name: 'meterId', required: true, type: 'string' },
+      { name: 'meterName', required: false, type: 'string' },
+      { name: 'readingValue', required: true, type: 'number', min: 0 },
+      { name: 'unit', required: false, type: 'string' },
+      { name: 'readAt', required: true, type: 'string' },
+    ],
+    statusField: 'status',
+    statusValues: ['draft', 'confirmed'],
+    transitions: { draft: ['confirmed'] },
+    note:
+      '抄表台账（决策 C1：能源按产品能力做，源头=人工/远传抄表后置）。'
+      + '录入入口 POST meter-readings（表号/读数/日期）；无数据是正常态——老库没有电表水表台账。',
+  },
+  {
+    kind: KIND_QUALITY_STANDARD,
+    idPrefix: 'QS',
+    fields: [
+      { name: 'code', required: true, type: 'string' },
+      { name: 'name', required: true, type: 'string' },
+      { name: 'category', required: false, type: 'string' },
+      { name: 'inspectionType', required: false, type: 'string' },
+      { name: 'samplingPlan', required: false, type: 'string' },
+      { name: 'aql', required: false, type: 'string' },
+    ],
+    statusField: 'status',
+    statusValues: ['draft', 'active', 'retired'],
+    transitions: { draft: ['active'], active: ['retired'] },
+    note:
+      '来料检验标准台账（决策 C3：标准全列——国标/客户特殊要求/不免检由质量部录）。'
+      + '老库只有 7 行检验项目类型字典，无抽样方案与 AQL。',
+  },
+  {
+    kind: KIND_QUALITY_EXEMPTION,
+    idPrefix: 'QE',
+    fields: [
+      { name: 'materialCode', required: true, type: 'string' },
+      { name: 'materialName', required: false, type: 'string' },
+      { name: 'supplierCode', required: false, type: 'string' },
+      { name: 'supplierName', required: false, type: 'string' },
+      { name: 'exemptionType', required: true, type: 'string' },
+      { name: 'scopeDescription', required: false, type: 'string' },
+      { name: 'effectiveFrom', required: true, type: 'string' },
+    ],
+    statusField: 'status',
+    statusValues: ['ACTIVE', 'EXPIRED', 'REVOKED'],
+    transitions: { ACTIVE: ['EXPIRED', 'REVOKED'] },
+    note:
+      '免检范围台账（决策 C3）。exemptionType ∈ FULL/PARTIAL/CONDITIONAL；'
+      + '免检条件（供应商评级/连续 N 批合格）由质量部定义后录入。',
+  },
+  {
+    kind: KIND_INTERFACE_STATE,
+    idPrefix: 'IS',
+    fields: [
+      { name: 'terminalId', required: true, type: 'string' },
+      { name: 'terminalName', required: false, type: 'string' },
+      { name: 'kind', required: false, type: 'string' },
+      { name: 'state', required: true, type: 'string' },
+      { name: 'pendingCount', required: false, type: 'number', min: 0 },
+      { name: 'message', required: false, type: 'string' },
+    ],
+    note:
+      '终端接口状态上报台账（决策 C2：由我方定义上报要求，IT/终端侧定期 POST）。'
+      + '中心不做队列真相源——终端上报什么中心记什么，双份真相比假数据更糟的问题已规避。',
+  },
+  {
+    kind: KIND_OFFLINE_QUEUE_REPORT,
+    idPrefix: 'OQ',
+    fields: [
+      { name: 'terminalId', required: true, type: 'string' },
+      { name: 'queuedCount', required: true, type: 'number', min: 0 },
+      { name: 'oldestPendingAt', required: false, type: 'string' },
+      { name: 'method', required: false, type: 'string' },
+      { name: 'path', required: false, type: 'string' },
+    ],
+    note:
+      '弱网队列快照上报（决策 C2）：终端把本地离线队列的快照推给中心（每终端一条覆盖）。'
+      + '中心只存快照不指挥重传——重试是终端行为。',
   },
   {
     kind: KIND_SHARED_TASK,
@@ -421,6 +521,27 @@ export function createP3SkeletonHandlers(pool: Pool): Map<string, HandlerFn> {
   routes.set('GET page/shared', makeList(st));
   routes.set('POST page/shared', makeCreate(st, { uniqueField: 'name' }));
   routes.set('POST page/shared/{}/status', makeAdvance(st, { statusFromBody: false }));
+
+  // 9) C 组（2026-12-05 决策落地）：五页台账
+  const mr = SPECS.find((sp) => sp.kind === KIND_METER_READING)!;
+  routes.set('GET meter-readings', makeList(mr));
+  routes.set('POST meter-readings', makeCreate(mr));
+
+  const qs = SPECS.find((sp) => sp.kind === KIND_QUALITY_STANDARD)!;
+  routes.set('GET page/qualityStandards', makeList(qs));
+  routes.set('POST page/qualityStandards', makeCreate(qs));
+
+  const qe = SPECS.find((sp) => sp.kind === KIND_QUALITY_EXEMPTION)!;
+  routes.set('GET quality/exemption/scope', makeList(qe));
+  routes.set('POST quality/exemption/scope', makeCreate(qe));
+
+  const is = SPECS.find((sp) => sp.kind === KIND_INTERFACE_STATE)!;
+  routes.set('GET page/interface-states', makeList(is));
+  routes.set('POST page/interface-states', makeCreate(is));
+
+  const oq = SPECS.find((sp) => sp.kind === KIND_OFFLINE_QUEUE_REPORT)!;
+  routes.set('GET offline-queue', makeList(oq));
+  routes.set('POST offline-queue', makeCreate(oq));
 
   // 8) session-preview：GET 按 sessionId 读 + advance 推进
   //    形态不同（不是台账列表，是「一个会话里的任务序列」），单独实现。
