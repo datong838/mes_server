@@ -280,6 +280,20 @@ export function createSubcontractViewHandlers(pool: Pool): Map<string, HandlerFn
       `select count(*)::text c from records_data h
         where h.tenant_id=$1 and h.kind='legacy.full.outDoCkdCata' ${kwSql}`, args);
     const names = await partyNames(pool);
+    // 2026-12-05：产品原来恒空（handler 写死 ''）→ 按发出单明细里的产品码 join 主数据；
+    // 一张单可能含多个产品，就如实说「N 种产品」，不假装只有一个
+    const infoMap = await materialInfoMap(pool);
+    const prodR = await pool.query<{ djbh: string; cpdm: string }>(
+      `select distinct coalesce(doc->>'djbh','') djbh, btrim(coalesce(doc->>'cpdm','')) cpdm
+         from records_data where tenant_id=$1 and kind='legacy.full.outDoCkDetails'
+          and coalesce(doc->>'djbh','') <> ''`, [tenantId]);
+    const prodsByDj = new Map<string, string[]>();
+    for (const r of prodR.rows) {
+      if (!r.cpdm) continue;
+      const arr = prodsByDj.get(r.djbh) ?? [];
+      arr.push(r.cpdm);
+      prodsByDj.set(r.djbh, arr);
+    }
     return {
       items: rows.rows.map((x) => {
         const issued = round2(Number(x.issued));
@@ -292,7 +306,12 @@ export function createSubcontractViewHandlers(pool: Pool): Map<string, HandlerFn
           dispatchNo: x.djbh,
           supplierCode: x.supplier,
           supplierName: names.get(x.supplier) ?? '',
-          productName: '',
+          productName: (() => {
+            const codes = prodsByDj.get(x.djbh) ?? [];
+            if (codes.length === 0) return '';
+            if (codes.length === 1) return infoMap.get(codes[0])?.name ?? codes[0];
+            return `${codes.length} 种产品`;
+          })(),
           quantity: round2(Number(x.issued_qty)),
           issuedWeightKg: issued,
           receivedWeightKg: received,
