@@ -31,6 +31,7 @@ import type { HandlerFn } from '../http/server.js';
 import { asPageInput, num, pageFail, str } from './page-support.js';
 import { readLegacyPage } from './legacy-query.js';
 import { currentTenantId } from '../http/request-context.js';
+import { materialInfoMap } from './material-names.js';
 import { createJsonStore } from '../db/json-store.js';
 
 export interface HrDesignRouteDef {
@@ -721,16 +722,21 @@ export function createHrDesignHandlers(pool: Pool): Map<string, HandlerFn> {
       keyword: { fields: ['wlxh', 'wlmc', 'khcpdm', 'mjbh', 'sbdm'], value: str(query?.keyword) },
       page, pageSize,
     });
+    // 2026-12-05：暂存行多数只有编码，规格/名称从两套主数据补（型材 wlmz / 材料 pubclxx）
+    const infoMap = await materialInfoMap(pool);
     return {
-      items: r.items.map((x, i) => ({
+      items: r.items.map((x, i) => {
+        const code = String(x.wlxh ?? x.cldm ?? '');
+        return {
         rowNo: (page - 1) * pageSize + i + 1,
-        materialCode: String(x.wlxh ?? x.cldm ?? ''),
-        materialName: String(x.wlmc ?? x.sbmc ?? ''),
-        spec: String(x.sbgg ?? x.mjgg ?? ''),
+        materialCode: code,
+        materialName: String(x.wlmc ?? x.sbmc ?? '') || (infoMap.get(code)?.name ?? ''),
+        spec: String(x.sbgg ?? x.mjgg ?? '') || (infoMap.get(code)?.spec ?? ''),
         unit: 'kg',
         quantity: n(x.quantity ?? x.hssl),
         status: 'staged',
-      })),
+        };
+      }),
       total: r.total, page, pageSize,
       source: `legacy.full.${table}`,
     };

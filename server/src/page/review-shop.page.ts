@@ -29,6 +29,7 @@ import type { HandlerFn } from '../http/server.js';
 import { asPageInput, num, pageFail, str } from './page-support.js';
 import { readLegacyPage } from './legacy-query.js';
 import { currentTenantId } from '../http/request-context.js';
+import { materialInfoMap } from './material-names.js';
 import { createJsonStore } from '../db/json-store.js';
 import { RECORD_COLUMN_LABELS } from './report-column-labels.js';
 
@@ -1080,10 +1081,9 @@ export function createReviewShopHandlers(pool: Pool): Map<string, HandlerFn> {
          from records_data where tenant_id=$1 and kind='legacy.full.clckdnr' group by 1`, [tenantId]);
     const inMap = new Map(stockIn.rows.map((x) => [x.cldm, Number(x.qty)]));
     const outMap = new Map(stockOut.rows.map((x) => [x.cldm, Number(x.qty)]));
-    const nameRows = await pool.query<{ wlxh: string; wlmc: string }>(
-      `select coalesce(doc->>'wlxh','') wlxh, coalesce(doc->>'wlmc','') wlmc
-         from records_data where tenant_id=$1 and kind='legacy.full.wlmz'`, [tenantId]);
-    const nameMap = new Map(nameRows.rows.map((x) => [x.wlxh, x.wlmc]));
+    // 2026-12-05：名称/规格按编码查两套主数据（材料 pubclxx / 型材 wlmz）；
+    // 需求明细自带 wlgg/ph 的（型材类，约 8%~10% 行）优先，缺了才用主数据补
+    const infoMap = await materialInfoMap(pool);
     const store = storeOf();
     const acks = await store.list<Record<string, unknown>>(KIND_SHORTAGE_ACK, { limit: 5000 });
     const ackSet = new Set(acks.map((a) => a.key));
@@ -1096,11 +1096,10 @@ export function createReviewShopHandlers(pool: Pool): Map<string, HandlerFn> {
         workOrderNo: x.bind_order ?? '',
         lineCode: '',
         materialCode: x.cldm,
-        // 老库缺料需求的 cldm 与 wlmz.wlxh 前缀不一致（wlmz 有 ':' 前缀），先按原值显示，
-        // 能对上就补名称，对不上不编
-        materialName: nameMap.get(x.cldm) ?? nameMap.get(':' + x.cldm) ?? '',
-        spec: x.spec ?? '',
-        grade: x.grade ?? '',
+        // 查不到就留空（页面显示来源缺失），不拿编码充名字
+        materialName: infoMap.get(x.cldm)?.name ?? '',
+        spec: x.spec || infoMap.get(x.cldm)?.spec || '',
+        grade: x.grade || infoMap.get(x.cldm)?.grade || '',
         requiredAt: x.need_date ?? '',
         demandLineCount: Number(x.lines ?? 0),
         requiredQty: required,

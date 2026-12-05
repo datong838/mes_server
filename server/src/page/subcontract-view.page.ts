@@ -32,6 +32,7 @@ import type { Pool } from 'pg';
 import type { HandlerFn } from '../http/server.js';
 import { asPageInput, num, pageFail, str } from './page-support.js';
 import { currentTenantId } from '../http/request-context.js';
+import { materialInfoMap } from './material-names.js';
 import { createJsonStore } from '../db/json-store.js';
 
 export interface SubViewRouteDef {
@@ -181,7 +182,8 @@ export function createSubcontractViewHandlers(pool: Pool): Map<string, HandlerFn
           group by d.doc->>'djbh', d.doc->>'gydm', d.doc->>'cpdm'
        ) t`, args);
     const names = await partyNames(pool);
-    const profiles = await profileNames(pool);
+    // 2026-12-05：规格原来恒空 → 与名称一起从两套主数据取（wlmz.bz / pubclxx.gg）
+    const infoMap = await materialInfoMap(pool);
     const procs = await processNames(pool);
     return {
       rows: rows.rows.map((x) => ({
@@ -193,8 +195,8 @@ export function createSubcontractViewHandlers(pool: Pool): Map<string, HandlerFn
         processorCode: x.gydm,
         processorName: procs.get(x.gydm) ?? '',
         materialCode: x.cpdm,
-        materialName: profiles.get(x.cpdm) ?? '',
-        materialNameMissing: !profiles.has(x.cpdm),
+        materialName: infoMap.get(x.cpdm)?.name ?? '',
+        materialNameMissing: !(infoMap.get(x.cpdm)?.name ?? ''),
         qty: round2(Number(x.qty)),
         unit: '支',
         weightKg: round2(Number(x.weight)),
@@ -324,7 +326,8 @@ export function createSubcontractViewHandlers(pool: Pool): Map<string, HandlerFn
       `select doc from records_data
         where tenant_id=$1 and kind='legacy.full.outDoRkDetails' and doc->>'djbh'=$2`, [tenantId, djbh]);
     const names = await partyNames(pool);
-    const profiles = await profileNames(pool);
+    // 2026-12-05：规格原来恒空 → 与名称一起从两套主数据取（wlmz.bz / pubclxx.gg）
+    const infoMap = await materialInfoMap(pool);
     const procs = await processNames(pool);
     const supplier = String(head.rows[0]!.doc.gysdm ?? '');
     const issued = round2(lines.rows.reduce((s, x) => s + n(x.doc.iWeight), 0));
@@ -343,7 +346,7 @@ export function createSubcontractViewHandlers(pool: Pool): Map<string, HandlerFn
         lineNo: String(x.doc.cx ?? ''),
         batchNo: String(x.doc.ph ?? ''),
         productCode: String(x.doc.cpdm ?? ''),
-        productName: profiles.get(String(x.doc.cpdm ?? '')) ?? '',
+        productName: infoMap.get(String(x.doc.cpdm ?? ''))?.name ?? '',
         processCode: String(x.doc.gydm ?? ''),
         processName: procs.get(String(x.doc.gydm ?? '')) ?? '',
         color: String(x.doc.outDoColor ?? ''),
@@ -425,7 +428,8 @@ export function createSubcontractViewHandlers(pool: Pool): Map<string, HandlerFn
         order by coalesce(doc->>'djbh','') desc limit $${args.length + 1}`,
       [...args, 5000]);
     const names = await partyNames(pool);
-    const profiles = await profileNames(pool);
+    // 2026-12-05：规格原来恒空 → 与名称一起从两套主数据取（wlmz.bz / pubclxx.gg）
+    const infoMap = await materialInfoMap(pool);
     const store = storeOf();
     const mine = await store.list<Record<string, unknown>>(KIND_SUB_VIEW_RETURN, { limit: 2000 });
     const items = [
@@ -448,7 +452,7 @@ export function createSubcontractViewHandlers(pool: Pool): Map<string, HandlerFn
         returnWeightKg: round2(n(x.doc.iWeight)),
         returnDate: '',
         status: 'received',
-        remark: `${String(x.doc.bz ?? '')} · ${profiles.get(String(x.doc.cpdm ?? '')) ?? String(x.doc.cpdm ?? '')}`,
+        remark: `${String(x.doc.bz ?? '')} · ${infoMap.get(String(x.doc.cpdm ?? ''))?.name ?? String(x.doc.cpdm ?? '')}`,
         source: 'legacy' as const,
         supplierCode: String(x.doc.gysdm ?? ''),
         supplierName: names.get(String(x.doc.gysdm ?? '')) ?? '',
@@ -715,7 +719,8 @@ export function createSubcontractViewHandlers(pool: Pool): Map<string, HandlerFn
               and h.doc->>'djbh'=d.doc->>'djbh'
         where d.tenant_id=$1 and d.kind='legacy.full.outDoCkDetails' ${extra}`, args);
     const names = await partyNames(pool);
-    const profiles = await profileNames(pool);
+    // 2026-12-05：规格原来恒空 → 与名称一起从两套主数据取（wlmz.bz / pubclxx.gg）
+    const infoMap = await materialInfoMap(pool);
     return {
       items: rows.rows.map((x) => {
         const out = round2(Number(x.out_w));
@@ -723,9 +728,9 @@ export function createSubcontractViewHandlers(pool: Pool): Map<string, HandlerFn
         return {
           id: `CUST-${x.cpdm}`,
           materialCode: x.cpdm,
-          materialName: profiles.get(x.cpdm) ?? '',
-          materialNameMissing: !profiles.has(x.cpdm),
-          spec: '',
+          materialName: infoMap.get(x.cpdm)?.name ?? '',
+          materialNameMissing: !(infoMap.get(x.cpdm)?.name ?? ''),
+          spec: infoMap.get(x.cpdm)?.spec ?? '',
           unit: 'kg',
           outsourceQty: out,
           custodyQty: round2(out - back),

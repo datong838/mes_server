@@ -32,6 +32,7 @@ import type { HandlerFn } from '../http/server.js';
 import { asPageInput, num, pageFail, str } from './page-support.js';
 import { readLegacyPage } from './legacy-query.js';
 import { currentTenantId } from '../http/request-context.js';
+import { materialInfoMap } from './material-names.js';
 import { createJsonStore } from '../db/json-store.js';
 
 export interface QuoteSupplierRouteDef {
@@ -616,6 +617,8 @@ export function createQuoteSupplierHandlers(pool: Pool): Map<string, HandlerFn> 
       `select coalesce(doc->>'khdm','') code, coalesce(nullif(doc->>'khjc',''), doc->>'khqc','') name
          from records_data where tenant_id=$1 and kind='legacy.full.pubkhxx'`, [tenantId]);
     const nameMap = new Map(nameR.rows.map((x) => [x.code, x.name]));
+    // 2026-12-05：规格原来只取采购行的 wlgg（多数为空）→ 缺了用主数据补（材料 pubclxx.gg / 型材 wlmz.bz）
+    const infoMap = await materialInfoMap(pool);
 
     const quoteMap = new Map<string, Array<{ supplierId: string; supplierName: string; unitPrice: number; lineCount: number }>>();
     for (const q of quoteR.rows) {
@@ -645,8 +648,8 @@ export function createQuoteSupplierHandlers(pool: Pool): Map<string, HandlerFn> 
         const high = Number(r.high ?? 0);
         return {
           materialCode: r.cldm,
-          materialName: r.material_name || '',
-          spec: r.spec || '',
+          materialName: r.material_name || infoMap.get(r.cldm)?.name || '',
+          spec: r.spec || infoMap.get(r.cldm)?.spec || '',
           unit: r.unit || '',
           quotes,
           bestSupplierId: quotes[0]?.supplierId ?? '',

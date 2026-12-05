@@ -27,6 +27,7 @@ import type { HandlerFn } from '../http/server.js';
 import { asPageInput, num, pageFail, str } from './page-support.js';
 import { readLegacyPage } from './legacy-query.js';
 import { currentTenantId } from '../http/request-context.js';
+import { materialInfoMap } from './material-names.js';
 
 export interface AggRouteDef {
   path: string;
@@ -119,7 +120,12 @@ export function createPageAggregateHandlers(pool: Pool): Map<string, HandlerFn> 
         order by abs(coalesce(sum(nullif(doc->>'quantity','')::numeric),0)) desc`,
       kw ? [tenantId, `%${kw}%`] : [tenantId]);
 
-    const [depts, pending] = await Promise.all([deptNames(pool), pendingByProduct(pool)]);
+    // 品名原来恒空 → 按编码查两套主数据（型材 wlmz / 材料 pubclxx）
+    const [depts, pending, infoMap] = await Promise.all([
+      deptNames(pool),
+      pendingByProduct(pool),
+      materialInfoMap(pool),
+    ]);
     let matched = 0;
     const rows = agg.rows.map((a) => {
       const p = pending.get(a.sku);
@@ -139,7 +145,7 @@ export function createPageAggregateHandlers(pool: Pool): Map<string, HandlerFn> 
         warehouseCode: a.bmdm,
         warehouseName: depts.get(a.bmdm) ?? a.bmdm,
         sku: a.sku,
-        productName: '',
+        productName: infoMap.get(a.sku)?.name ?? '',
         finishedStock: finished,   // 允许为负：在制结存欠料
         pendingDelivery: pendingOut,
         deliveredQty: shipped,
@@ -395,12 +401,15 @@ export function createPageAggregateHandlers(pool: Pool): Map<string, HandlerFn> 
           ${kw ? "and coalesce(doc->>'cldm','') ilike $2" : ''}
         group by 1 order by 2 desc limit $${kw ? 3 : 2} offset $${kw ? 4 : 3}`,
       kw ? [tenantId, `%${kw}%`, pageSize, (page - 1) * pageSize] : [tenantId, pageSize, (page - 1) * pageSize]);
+    // 2026-12-05：物料名称原来恒空（clckdnr 只有 cldm 代码）→ 按编码查两套主数据（材料 pubclxx / 型材 wlmz）
+    const infoMap = await materialInfoMap(pool);
     const cnt = await pool.query<{ c: string }>(
       `select count(distinct coalesce(doc->>'cldm',''))::text c from records_data
         where tenant_id=$1 and kind='legacy.full.clckdnr'`, [tenantId]);
     return {
       items: r.rows.map((x) => ({
         materialCode: x.cldm,
+        materialName: infoMap.get(x.cldm)?.name ?? '',
         consumedQty: round2(Number(x.qty)),
         ticketCount: Number(x.cnt),
         departmentCount: Number(x.depts),
