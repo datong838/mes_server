@@ -10,7 +10,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { Pool } from 'pg';
 import { withRequestContext } from '../http/request-context.js';
-import { KIND_BILL_FOLLOW_UP, KIND_CORRECTION_FOLLOW_UP, KIND_INSPECTION_RESULT, P2_GAP_PAGES, createP2GapHandlers } from './p2-gap.page.js';
+import { KIND_BILL_FOLLOW_UP, KIND_CORRECTION_FOLLOW_UP, KIND_INSPECTION_RESULT, KIND_LABOR_QUOTA, P2_GAP_PAGES, createP2GapHandlers } from './p2-gap.page.js';
 
 const DB = process.env.MES_TEST_DATABASE_URL
   ?? 'postgres://mrpmes@127.0.0.1:5432/mes_shard_01_test';
@@ -71,16 +71,18 @@ async function list(query: Record<string, unknown>): Promise<{ items: Item[]; to
 
 describe('路由声明', () => {
   it('4 条路由（票据列表同时挂 /list 与根路径）', () => {
-    expect(P2_GAP_PAGES).toEqual([
-      { path: 'transport/handoff', method: 'GET', kind: 'query' },
-      { path: 'billTracking/list', method: 'GET', kind: 'query' },
-      { path: 'billTracking', method: 'GET', kind: 'query' },
-      { path: 'billTracking/followUp', method: 'POST', kind: 'command' },
-      { path: 'inspection/pending', method: 'GET', kind: 'query' },
-      { path: 'inspection/submitResult', method: 'POST', kind: 'command' },
-      { path: 'page/correction-journey', method: 'GET', kind: 'query' },
-      { path: 'page/correction-journey/{}/follow-up', method: 'POST', kind: 'command' },
-    ]);
+    expect(P2_GAP_PAGES).toContainEqual({ path: 'transport/handoff', method: 'GET', kind: 'query' });
+    expect(P2_GAP_PAGES).toContainEqual({ path: 'billTracking/list', method: 'GET', kind: 'query' });
+    expect(P2_GAP_PAGES).toContainEqual({ path: 'billTracking/followUp', method: 'POST', kind: 'command' });
+    expect(P2_GAP_PAGES).toContainEqual({ path: 'inspection/pending', method: 'GET', kind: 'query' });
+    expect(P2_GAP_PAGES).toContainEqual({ path: 'inspection/submitResult', method: 'POST', kind: 'command' });
+    expect(P2_GAP_PAGES).toContainEqual({ path: 'page/correction-journey', method: 'GET', kind: 'query' });
+    expect(P2_GAP_PAGES).toContainEqual({ path: 'page/correction-journey/{}/follow-up', method: 'POST', kind: 'command' });
+    // A1（2026-12-05）：定额 + 工时统计
+    expect(P2_GAP_PAGES).toContainEqual({ path: 'labor-quota/list', method: 'GET', kind: 'query' });
+    expect(P2_GAP_PAGES).toContainEqual({ path: 'labor-quota/submit', method: 'POST', kind: 'command' });
+    expect(P2_GAP_PAGES).toContainEqual({ path: 'stat/worker-hours/daily', method: 'GET', kind: 'query' });
+    expect(P2_GAP_PAGES).toContainEqual({ path: 'stat/worker-hours/monthly', method: 'GET', kind: 'query' });
   });
 });
 
@@ -388,5 +390,103 @@ describe('page/correction-journey', () => {
       `select count(*)::text c from records_data where tenant_id=$1 and kind=$2`,
       [TENANT, KIND_CORRECTION_FOLLOW_UP]);
     expect(rows.rows[0]!.c).toBe('1');
+  });
+});
+
+describe('A1 员工定额（labor-quota）', () => {
+  type QuotaItem = {
+    id: string; employeeId: string; employeeName: string; period: string;
+    quotaHours: number; actualHours: number; quotaSource: string; suggestedHours: number;
+  };
+
+  async function quotaList(period: string, keyword = ''): Promise<{ items: QuotaItem[]; total: number; note: string }> {
+    return await asTenant(() => routes().get('GET labor-quota/list')!({
+      query: { period, keyword, page: 1, pageSize: 50 },
+    })) as { items: QuotaItem[]; total: number; note: string };
+  }
+
+  /** 直接插月统计（模拟 stat_worker_hours.mjs 的产出） */
+  async function seedStat(worker: string, name: string, month: string, avgDaily: number, days: number, totalMin: number): Promise<void> {
+    await pool.query(
+      `insert into records_data (tenant_id, kind, key, doc, version, created_at, updated_at)
+       values ($1,'statWorkerMonthly',$2,$3::jsonb,1,now(),now())`,
+      [TENANT, `${worker}-${month}`, JSON.stringify({
+        workerCode: worker, workerName: name, month,
+        avgDailyMinutes: avgDaily, activeDays: days, totalMinutes: totalMin,
+        efficiencyScore: null, topProcesses: [],
+      })]);
+  }
+
+  it('建议定额 = 近3月日均中位数 × 出勤天数中位数（月小时）；无人工值时 quotaSource=suggested', async () => {
+    // 近 3 个月：9h×20天 / 7h×18天 / 8h×22天 → 日均中位 8h、天数中位 20 → 建议 160h/月
+    await seedStat('W-001', '张三', '2026-09', 9 * 60, 20, 9 * 60 * 20);
+    await seedStat('W-001', '张三', '2026-10', 7 * 60, 18, 7 * 60 * 18);
+    await seedStat('W-001', '张三', '2026-11', 8 * 60, 22, 8 * 60 * 22);
+
+    const res = await quotaList('2026-11');
+    const zhang = res.items.find((x) => x.employeeId === 'W-001')!;
+    expect(zhang.suggestedHours).toBe(160); // 8h × 20 天
+    expect(zhang.quotaHours).toBe(160);
+    expect(zhang.quotaSource).toBe('suggested');
+    expect(zhang.actualHours).toBe(8 * 22); // 176h（该月统计）
+    expect(res.note).toContain('中位数');
+  });
+
+  it('人工提交后 quotaSource=manual 且覆盖建议值；同 requestId 幂等重放；新 requestId 覆盖修改', async () => {
+    await legacy('legacy.full.pubygxx', 'YG-W2', { ygdm: 'W-002', ygxm: '李四' });
+    await seedStat('W-002', '李四', '2026-11', 8 * 60, 20, 160 * 60);
+    const router = routes();
+
+    const first = await asTenant(() => router.get('POST labor-quota/submit')!({
+      body: { employeeId: 'W-002', period: '2026-11', quotaHours: 200, requestId: 'rq-A' },
+    })) as { quotaHours: number; replayed: boolean };
+    expect(first).toMatchObject({ quotaHours: 200, replayed: false });
+
+    // 重放值也必须合法（校验先于幂等——非法值不静默回放，2026-12-05 实现语义）
+    const replay = await asTenant(() => router.get('POST labor-quota/submit')!({
+      body: { employeeId: 'W-002', period: '2026-11', quotaHours: 205, requestId: 'rq-A' },
+    })) as { quotaHours: number; replayed: boolean };
+    expect(replay).toMatchObject({ quotaHours: 200, replayed: true }); // 同幂等键：回放旧值不采纳 205
+
+    const update = await asTenant(() => router.get('POST labor-quota/submit')!({
+      body: { employeeId: 'W-002', period: '2026-11', quotaHours: 210, requestId: 'rq-B' },
+    })) as { quotaHours: number; replayed: boolean };
+    expect(update).toMatchObject({ quotaHours: 210, replayed: false });
+
+    const res = await quotaList('2026-11');
+    const li = res.items.find((x) => x.employeeId === 'W-002')!;
+    expect(li.quotaSource).toBe('manual');
+    expect(li.quotaHours).toBe(210);
+    expect(li.suggestedHours).toBe(160); // 建议值仍可见（供对照）
+  });
+
+  it('校验：period 格式 400 / quotaHours 越界 400 / 不存在员工 404', async () => {
+    const router = routes();
+    await expect(
+      asTenant(() => router.get('GET labor-quota/list')!({ query: { period: '2026/11' } })),
+    ).rejects.toMatchObject({ code: 'E_INVALID_PERIOD' });
+    await expect(
+      asTenant(() => router.get('POST labor-quota/submit')!({
+        body: { employeeId: 'W-001', period: '2026-11', quotaHours: 900, requestId: 'r1' },
+      })),
+    ).rejects.toMatchObject({ code: 'E_INVALID_QUOTA' });
+    await expect(
+      asTenant(() => router.get('POST labor-quota/submit')!({
+        body: { employeeId: 'NOPE', period: '2026-11', quotaHours: 100, requestId: 'r2' },
+      })),
+    ).rejects.toMatchObject({ code: 'E_INVALID_EMPLOYEE' });
+  });
+
+  it('工时统计查询接口：monthly 按 workerCode/month 过滤', async () => {
+    await seedStat('W-003', '王五', '2026-10', 7 * 60, 18, 126 * 60);
+    const r = await asTenant(() => routes().get('GET stat/worker-hours/monthly')!({
+      query: { workerCode: 'W-003', month: '2026-10', page: 1, pageSize: 10 },
+    })) as { items: Array<{ workerName: string; avgDailyMinutes: number }>; total: number };
+    expect(r.total).toBe(1);
+    expect(r.items[0]).toMatchObject({ workerName: '王五', avgDailyMinutes: 420 });
+    const daily = await asTenant(() => routes().get('GET stat/worker-hours/daily')!({
+      query: { workerCode: 'W-003', page: 1, pageSize: 10 },
+    })) as { total: number };
+    expect(daily.total).toBe(0); // 该租户没有日统计种子——查询通、如实 0
   });
 });

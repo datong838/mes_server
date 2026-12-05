@@ -33,6 +33,7 @@ import { asPageInput, num, pageFail, str } from './page-support.js';
 import { currentTenantId } from '../http/request-context.js';
 import { createJsonStore } from '../db/json-store.js';
 import { materialInfoMap } from './material-names.js';
+// statWorkerDaily/Monthly 由 scripts/stat_worker_hours.mjs 维护（A1 工时统计）
 
 export interface P2RouteDef {
   path: string;
@@ -51,7 +52,14 @@ export const P2_GAP_PAGES: P2RouteDef[] = [
   { path: 'inspection/submitResult', method: 'POST', kind: 'command' },
   { path: 'page/correction-journey', method: 'GET', kind: 'query' },
   { path: 'page/correction-journey/{}/follow-up', method: 'POST', kind: 'command' },
+  { path: 'labor-quota/list', method: 'GET', kind: 'query' },
+  { path: 'labor-quota/submit', method: 'POST', kind: 'command' },
+  { path: 'stat/worker-hours/daily', method: 'GET', kind: 'query' },
+  { path: 'stat/worker-hours/monthly', method: 'GET', kind: 'query' },
 ];
+
+/** 人工定额台账（A1 决策：统计给建议值兜底，人工可改，改了用人工值） */
+export const KIND_LABOR_QUOTA = 'laborQuotaManual';
 
 /** 差异跟进记录（老库无跟进概念，本系统新能力） */
 export const KIND_CORRECTION_FOLLOW_UP = 'correctionFollowUp';
@@ -533,6 +541,187 @@ export function createP2GapHandlers(pool: Pool): Map<string, HandlerFn> {
       prj, note: note.trim(), at, status: 'FOLLOWING',
     });
     return { ok: true, id: key };
+  });
+
+  // ── 员工定额（A1 决策 2026-12-05：统计给建议值兜底，人工可改）────────────
+  // 数据链：statWorkerMonthly（统计脚本产出）→ 建议定额（近 3 个月均值的 P50，稳定刻度）
+  //        → laborQuotaManual（人工改过的覆盖值）
+  // 读取优先级：人工值 > 建议值；actualHours 来自统计（真数据）。
+  routes.set('GET labor-quota/list', async (input) => {
+    const { query } = asPageInput(input);
+    const period = (str(query?.period) ?? '').trim(); // YYYY-MM
+    if (!/^\d{4}-\d{2}$/.test(period)) {
+      throw pageFail('E_INVALID_PERIOD', `period 格式应为 YYYY-MM，收到「${period}」`, 400);
+    }
+    const page = Math.max(1, num(query?.page, 1));
+    const pageSize = Math.min(200, num(query?.pageSize, 20));
+    const keyword = str(query?.keyword) ?? '';
+    const tenantId = currentTenantId();
+
+    // 该月及前两月的月统计（建议定额 = 近 3 个月样本的稳健均值）
+    const months = [period];
+    {
+      const [y, m] = period.split('-').map(Number);
+      for (let i = 1; i <= 2; i += 1) {
+        const d = new Date(Date.UTC(y, m - 1 - i, 1));
+        months.push(`${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`);
+      }
+    }
+    const stat = await pool.query<{ doc: Record<string, unknown> }>(
+      `select doc from records_data
+        where tenant_id=$1 and kind='statWorkerMonthly'
+          and left(doc->>'month',7)=any($2::text[])`,
+      [tenantId, months]);
+    // worker → 各月 avgDaily
+    // worker → 近 3 个月样本：日均分钟 + 出勤天数（两个中位数都用，见下）
+    const byWorker = new Map<string, Array<{ avg: number; days: number }>>();
+    const nameMap = new Map<string, string>();
+    for (const r of stat.rows) {
+      const w = String(r.doc.workerCode ?? '');
+      const avg = Number(r.doc.avgDailyMinutes ?? 0);
+      if (!w || !Number.isFinite(avg) || avg <= 0) continue;
+      const arr = byWorker.get(w) ?? [];
+      arr.push({ avg, days: Number(r.doc.activeDays ?? 0) });
+      byWorker.set(w, arr);
+      nameMap.set(w, String(r.doc.workerName ?? ''));
+    }
+    // 人工覆盖值
+    const manual = await storeOf().list<Record<string, unknown>>(KIND_LABOR_QUOTA, { limit: 10000 });
+    const manualMap = new Map<string, { hours: number; at: string }>();
+    for (const m of manual) {
+      const d = m.doc as { workerCode?: string; period?: string; quotaHours?: number; updatedAt?: string };
+      if (d.period !== period) continue;
+      manualMap.set(String(d.workerCode ?? ''), { hours: Number(d.quotaHours ?? 0), at: String(d.updatedAt ?? '') });
+    }
+
+    type Item = {
+      id: string; employeeId: string; employeeName: string; period: string;
+      quotaHours: number; actualHours: number; updatedAt: string;
+      quotaSource: 'manual' | 'suggested'; suggestedHours: number;
+    };
+    const items: Item[] = [];
+    for (const [w, samples] of byWorker) {
+      // 建议月定额 = 建议日均小时 × 出勤天数中位数 —— 两个都取近 3 个月中位数（抗加班月/单月异常）。
+      // 注意 quotaHours 语义是「月定额小时」（如 176h/月），不是日定额——初版把日当月了（余浩 20h/日 vs 实际 421h/月）。
+      const med = (vals: number[]): number => {
+        const sorted = [...vals].sort((a, b) => a - b);
+        return sorted[Math.floor(sorted.length / 2)] ?? 0;
+      };
+      const avgDailyH = med(samples.map((x) => x.avg)) / 60;
+      const days = med(samples.map((x) => x.days));
+      const suggested = Math.round(avgDailyH * days * 100) / 100;
+      const man = manualMap.get(w);
+      // 实际：该月统计的月总工时（小时）；该月没统计的人不出现（月统计只覆盖有工时的人）
+      const monthStat = stat.rows.find(
+        (r) => String(r.doc.workerCode ?? '') === w && String(r.doc.month ?? '') === period);
+      const actual = monthStat ? Math.round((Number(monthStat.doc.totalMinutes ?? 0) / 60) * 100) / 100 : 0;
+      items.push({
+        id: `${w}-${period}`,
+        employeeId: w,
+        employeeName: nameMap.get(w) ?? w,
+        period,
+        quotaHours: man ? man.hours : suggested,
+        actualHours: actual,
+        updatedAt: man ? man.at : (monthStat ? String(monthStat.doc.updatedAt ?? '') : ''),
+        quotaSource: man ? 'manual' : 'suggested',
+        suggestedHours: suggested,
+      });
+    }
+    // 按「实际超出定额的量」降序——超得最多的排最前，这正是 HR 要关注的人
+    items.sort((a, b) => (b.actualHours - b.quotaHours) - (a.actualHours - a.quotaHours));
+    const filtered = keyword
+      ? items.filter((x) => `${x.employeeId} ${x.employeeName}`.toLowerCase().includes(keyword.toLowerCase()))
+      : items;
+    const start = (page - 1) * pageSize;
+    return {
+      items: filtered.slice(start, start + pageSize),
+      total: filtered.length,
+      page,
+      pageSize,
+      note:
+        '定额口径：近 3 个月日均工时中位数（统计建议值，抗加班月）；'
+        + '人工改过则用人工值（quotaSource=manual）。实际工时 = 该月统计的月总工时。'
+        + '统计来自 statWorkerMonthly（scripts/stat_worker_hours.mjs 产出，覆盖 2024-08 起）。'
+        + '建议值是统计熟练度刻度，供定额参考与排工——不是考核依据。',
+    };
+  });
+
+  routes.set('POST labor-quota/submit', async (input) => {
+    const body = (input as { body?: Record<string, unknown> }).body ?? {};
+    const employeeId = (str(body.employeeId) ?? '').trim();
+    const period = (str(body.period) ?? '').trim();
+    const quotaHours = Number(body.quotaHours);
+    const requestId = (str(body.requestId) ?? '').trim();
+    if (!employeeId) throw pageFail('E_INVALID_EMPLOYEE', '缺少 employeeId', 400);
+    if (!/^\d{4}-\d{2}$/.test(period)) throw pageFail('E_INVALID_PERIOD', 'period 应为 YYYY-MM', 400);
+    if (!Number.isFinite(quotaHours) || quotaHours <= 0 || quotaHours > 24 * 31) {
+      throw pageFail('E_INVALID_QUOTA', 'quotaHours 必须在 0..744（小时/月）', 400);
+    }
+    if (!requestId) throw pageFail('E_INVALID_REQUEST_ID', '缺少 requestId（幂等键）', 400);
+    const tenantId = currentTenantId();
+    // 员工必须真实存在
+    const emp = await pool.query<{ c: string }>(
+      `select count(*)::text c from records_data
+        where tenant_id=$1 and kind='legacy.full.pubygxx' and coalesce(doc->>'ygdm','')=$2`,
+      [tenantId, employeeId]);
+    if (Number(emp.rows[0]?.c ?? 0) === 0) {
+      throw pageFail('E_INVALID_EMPLOYEE', `员工 ${employeeId} 不存在`, 404);
+    }
+    const store = storeOf();
+    const key = `${employeeId}-${period}`;
+    // 幂等：同 requestId 已存在 → 回放
+    const exist = await store.get(KIND_LABOR_QUOTA, key).catch(() => null);
+    if (exist) {
+      const d = exist.doc as { requestId?: string; quotaHours?: number };
+      if (d.requestId === requestId) {
+        return { id: key, employeeId, period, quotaHours: Number(d.quotaHours ?? 0), updatedAt: String((exist.doc as Record<string, unknown>).updatedAt ?? ''), replayed: true };
+      }
+      // 同键不同 requestId：视为修改（覆盖），版本自增
+    }
+    const now = new Date().toISOString();
+    await store.put(KIND_LABOR_QUOTA, key, {
+      workerCode: employeeId, employeeId, period, quotaHours, requestId, updatedAt: now,
+    });
+    return { id: key, employeeId, period, quotaHours, updatedAt: now, replayed: false };
+  });
+
+  // ── 工时统计查询（排工/定额页共用）─────────────────────────
+  routes.set('GET stat/worker-hours/daily', async (input) => {
+    const { query } = asPageInput(input);
+    const workerCode = (str(query?.workerCode) ?? '').trim();
+    const month = (str(query?.month) ?? '').trim();
+    const tenantId = currentTenantId();
+    const where: string[] = ['tenant_id=$1', "kind='statWorkerDaily'"];
+    const args: unknown[] = [tenantId];
+    if (workerCode) { args.push(workerCode); where.push(`doc->>'workerCode'=$${args.length}`); }
+    if (month) { args.push(month); where.push(`left(doc->>'date',7)=$${args.length}`); }
+    const page = Math.max(1, num(query?.page, 1));
+    const pageSize = Math.min(200, num(query?.pageSize, 31));
+    const total = await pool.query<{ c: string }>(
+      `select count(*)::text c from records_data where ${where.join(' and ')}`, args);
+    const r = await pool.query<{ doc: Record<string, unknown> }>(
+      `select doc from records_data where ${where.join(' and ')}
+        order by doc->>'date' desc limit ${pageSize} offset ${(page - 1) * pageSize}`, args);
+    return { items: r.rows.map((x) => x.doc), total: Number(total.rows[0]?.c ?? 0), page, pageSize };
+  });
+
+  routes.set('GET stat/worker-hours/monthly', async (input) => {
+    const { query } = asPageInput(input);
+    const workerCode = (str(query?.workerCode) ?? '').trim();
+    const month = (str(query?.month) ?? '').trim();
+    const tenantId = currentTenantId();
+    const where: string[] = ['tenant_id=$1', "kind='statWorkerMonthly'"];
+    const args: unknown[] = [tenantId];
+    if (workerCode) { args.push(workerCode); where.push(`doc->>'workerCode'=$${args.length}`); }
+    if (month) { args.push(month); where.push(`doc->>'month'=$${args.length}`); }
+    const page = Math.max(1, num(query?.page, 1));
+    const pageSize = Math.min(200, num(query?.pageSize, 50));
+    const total = await pool.query<{ c: string }>(
+      `select count(*)::text c from records_data where ${where.join(' and ')}`, args);
+    const r = await pool.query<{ doc: Record<string, unknown> }>(
+      `select doc from records_data where ${where.join(' and ')}
+        order by doc->>'month' desc limit ${pageSize} offset ${(page - 1) * pageSize}`, args);
+    return { items: r.rows.map((x) => x.doc), total: Number(total.rows[0]?.c ?? 0), page, pageSize };
   });
 
   return routes;
