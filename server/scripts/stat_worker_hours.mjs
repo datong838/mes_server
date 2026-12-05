@@ -20,7 +20,7 @@
 import { Pool } from 'pg';
 
 const DB = process.env.MES_DATABASE_URL
-  ?? 'postgres://mrpmes@127.0.0.1:5432/mes_911_ddl_probe';
+  ?? 'postgres://mrpmes@127.0.0.1:5432/mes_shard_01'; // 2026-12-06 起默认正式库
 const TENANT = process.env.TENANT_ID ?? '11111111-1111-4111-8111-111111111111';
 
 const pool = new Pool({ connectionString: DB, max: 4 });

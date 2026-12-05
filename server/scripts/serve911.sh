@@ -8,9 +8,13 @@
 #   （42P01 relation "sales_order" does not exist）——看起来像"服务好了"，实际全废。
 #
 # 这个脚本把三件事绑成一步，任何一步不过就直接退出：
-#   ① 定库：默认 mes_911_ddl_probe（唯一同时有 records_data + sales_order 的库）
+#   ① 定库：默认 mes_shard_01（**2026-12-06 起正式库**：911 全量导入完成、
+#      双验收全绿、两库 15/15 关键表行数一致；见 tasknet 清单六十四/六十五节）
 #   ② 验库：先跑 preflight-db.mjs（缺表 = exit 2，不给"起了但废着"的机会）
 #   ③ 探活：起来后真打一次 /api/tnet/page/systemOverview，要求返回 cards
+#
+# 演练库 mes_911_ddl_probe 保留（验收基准 + 回滚参照），显式指定即可起：
+#   MES_DATABASE_URL=postgres://mrpmes@127.0.0.1:5432/mes_911_ddl_probe ./scripts/serve911.sh
 #
 # 用法：
 #   ./scripts/serve911.sh                # 默认 8080
@@ -25,7 +29,7 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SERVER_ROOT="$(cd "${HERE}/.." && pwd)"
 cd "${SERVER_ROOT}"
 
-DEFAULT_DSN="postgres://mrpmes@127.0.0.1:5432/mes_911_ddl_probe"
+DEFAULT_DSN="postgres://mrpmes@127.0.0.1:5432/mes_shard_01"
 export MES_DATABASE_URL="${MES_DATABASE_URL:-${DEFAULT_DSN}}"
 export AUTH_MODE="${AUTH_MODE:-off}"
 

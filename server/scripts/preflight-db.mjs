@@ -26,7 +26,7 @@ const REQUIRED_TABLES = ['records_data', 'sales_order'];
 const CANDIDATES = ['mes_911_ddl_probe', 'mes_shard_01', 'mes_shard_01_test'];
 /** 演练库数据所在租户；开发租户默认值是 2222…，两者不一致时页面会大面积空表 */
 const DEFAULT_TENANT = '11111111-1111-4111-8111-111111111111';
-const DEFAULT_DSN = 'postgres://mrpmes@127.0.0.1:5432/mes_911_ddl_probe';
+const DEFAULT_DSN = 'postgres://mrpmes@127.0.0.1:5432/mes_shard_01'; // 2026-12-06 起默认正式库（导入完成、双验收全绿）
 
 function arg(name, fallback = null) {
   const i = process.argv.indexOf(name);
