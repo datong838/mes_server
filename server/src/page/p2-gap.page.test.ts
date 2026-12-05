@@ -10,7 +10,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { Pool } from 'pg';
 import { withRequestContext } from '../http/request-context.js';
-import { P2_GAP_PAGES, createP2GapHandlers } from './p2-gap.page.js';
+import { KIND_BILL_FOLLOW_UP, P2_GAP_PAGES, createP2GapHandlers } from './p2-gap.page.js';
 
 const DB = process.env.MES_TEST_DATABASE_URL
   ?? 'postgres://mrpmes@127.0.0.1:5432/mes_shard_01_test';
@@ -70,8 +70,13 @@ async function list(query: Record<string, unknown>): Promise<{ items: Item[]; to
 }
 
 describe('路由声明', () => {
-  it('1 条路由', () => {
-    expect(P2_GAP_PAGES).toEqual([{ path: 'transport/handoff', method: 'GET', kind: 'query' }]);
+  it('4 条路由（票据列表同时挂 /list 与根路径）', () => {
+    expect(P2_GAP_PAGES).toEqual([
+      { path: 'transport/handoff', method: 'GET', kind: 'query' },
+      { path: 'billTracking/list', method: 'GET', kind: 'query' },
+      { path: 'billTracking', method: 'GET', kind: 'query' },
+      { path: 'billTracking/followUp', method: 'POST', kind: 'command' },
+    ]);
   });
 });
 
@@ -145,5 +150,83 @@ describe('transport/handoff', () => {
     expect(kw.total).toBe(1);
     const noHit = await list({ page: 1, pageSize: 10, keyword: '不存在的车' });
     expect(noHit.total).toBe(0);
+  });
+});
+
+describe('billTracking', () => {
+  type Row = {
+    billNo: string; drawer: string; payee: string; amount: number; currency: string;
+    issueDate: string; dueDate: string; status: string; lastFollowUpAt: string | null;
+  };
+
+  async function billList(query: Record<string, unknown>): Promise<{ rows: Row[]; total: number; note: string }> {
+    return await asTenant(() => routes().get('GET billTracking/list')!({ query })) as {
+      rows: Row[]; total: number; note: string;
+    };
+  }
+
+  it('主键用 pjid（票据号 pjhm 全空）：billNo=pjid、payee=客户名、status 按有无付款日派生', async () => {
+    await legacy('legacy.full.pubkhxx', 'K-1', { khdm: 'C1', khjc: '赛普利' });
+    await legacy('legacy.full.hkhl', 'H-1', {
+      pjid: '2026100002', pjhm: '', je: '500000', khdm: 'C1', fsrq: '2026-10-12 0:00:00',
+      payDate: '', billBankName: '', hl: '1', auditState: '00',
+    });
+    await legacy('legacy.full.hkhl', 'H-2', {
+      pjid: '2026090016', pjhm: '', je: '100', khdm: 'C1', fsrq: '2026-09-30 0:00:00',
+      payDate: '2026-11-01 0:00:00', billBankName: '兴业银行常州分行', hl: '1', auditState: '00',
+    });
+
+    const res = await billList({ page: 1, pageSize: 10, status: 'ALL' });
+    expect(res.total).toBe(2);
+    const byNo = new Map(res.rows.map((r) => [r.billNo, r]));
+    expect(byNo.get('2026100002')).toMatchObject({
+      payee: '赛普利', amount: 500000, currency: 'CNY', issueDate: '2026-10-12',
+      status: 'ISSUED', dueDate: '',
+    });
+    expect(byNo.get('2026090016')).toMatchObject({
+      status: 'SETTLED', dueDate: '2026-11-01', drawer: '兴业银行常州分行',
+    });
+    expect(res.note).toContain('pjhm');
+  });
+
+  it('根路径 billTracking 与 /list 返回同一份数据（探测/手工调用入口）', async () => {
+    await legacy('legacy.full.hkhl', 'H-1', { pjid: 'B000001', je: '1', khdm: 'C1', fsrq: '2026-01-01 0:00:00' });
+    const viaList = await asTenant(() => routes().get('GET billTracking/list')!({ query: { page: 1, pageSize: 5 } })) as { total: number };
+    const viaRoot = await asTenant(() => routes().get('GET billTracking')!({ query: { page: 1, pageSize: 5 } })) as { total: number };
+    expect(viaList.total).toBe(1);
+    expect(viaRoot.total).toBe(1);
+  });
+
+  it('跟进：票据不存在 → 404；成功 → 列表带 lastFollowUpAt；同 idempotencyKey 重复提交只落一条', async () => {
+    await legacy('legacy.full.hkhl', 'H-1', { pjid: 'B000001', je: '1', khdm: 'C1', fsrq: '2026-01-01 0:00:00' });
+    const router = routes();
+
+    await expect(
+      asTenant(() => router.get('POST billTracking/followUp')!({
+        body: { billNo: 'NOPE9999', action: 'FOLLOW_UP', remark: '', idempotencyKey: 'k1' },
+      })),
+    ).rejects.toMatchObject({ code: 'BILL_NOT_FOUND' });
+
+    const first = await asTenant(() => router.get('POST billTracking/followUp')!({
+      body: { billNo: 'B000001', action: 'FOLLOW_UP', remark: '已电话催收', idempotencyKey: 'k1' },
+    })) as { billNo: string; lastFollowUpAt: string; idempotentReplay: boolean };
+    expect(first.idempotentReplay).toBe(false);
+    expect(first.lastFollowUpAt).not.toBe('');
+
+    const again = await asTenant(() => router.get('POST billTracking/followUp')!({
+      body: { billNo: 'B000001', action: 'FOLLOW_UP', remark: '已电话催收', idempotencyKey: 'k1' },
+    })) as { idempotentReplay: boolean; lastFollowUpAt: string };
+    expect(again.idempotentReplay).toBe(true);
+    expect(again.lastFollowUpAt).toBe(first.lastFollowUpAt);
+
+    const list = await asTenant(() => router.get('GET billTracking/list')!({
+      query: { page: 1, pageSize: 5 },
+    })) as { rows: Array<{ lastFollowUpAt: string | null }> };
+    expect(list.rows[0]!.lastFollowUpAt).toBe(first.lastFollowUpAt);
+
+    const rows = await pool.query<{ c: string }>(
+      `select count(*)::text c from records_data where tenant_id=$1 and kind=$2`,
+      [TENANT, KIND_BILL_FOLLOW_UP]);
+    expect(rows.rows[0]!.c).toBe('1');
   });
 });

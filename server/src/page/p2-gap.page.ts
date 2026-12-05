@@ -5,7 +5,9 @@
  *   **主表能给的给全，给不了的如实留空 + 表头/口径写明原因**，不用编码充名字、不用 0 充金额。
  *
  * 当前已实现：
- *   GET transport/handoff —— 配车与运输交接
+ *   GET transport/handoff   —— 配车与运输交接
+ *   GET billTracking        —— 承兑票据跟进
+ *   POST billTracking/followUp —— 票据跟进记录
  *
  * 数据源实测（tenant=1111，2026-12-05）：
  *   xsfhdml（销售发货单头）7,359 行
@@ -23,8 +25,9 @@
  */
 import type { Pool } from 'pg';
 import type { HandlerFn } from '../http/server.js';
-import { asPageInput, num, str } from './page-support.js';
+import { asPageInput, num, pageFail, str } from './page-support.js';
 import { currentTenantId } from '../http/request-context.js';
+import { createJsonStore } from '../db/json-store.js';
 
 export interface P2RouteDef {
   path: string;
@@ -34,10 +37,19 @@ export interface P2RouteDef {
 
 export const P2_GAP_PAGES: P2RouteDef[] = [
   { path: 'transport/handoff', method: 'GET', kind: 'query' },
+  // 前端服务层实际请求的是 billTracking/list（`http.get('/list', ...)` 拼在 API_BASE 后），
+  // 根路径 billTracking 一并注册，给探测/手工调用留个入口。
+  { path: 'billTracking/list', method: 'GET', kind: 'query' },
+  { path: 'billTracking', method: 'GET', kind: 'query' },
+  { path: 'billTracking/followUp', method: 'POST', kind: 'command' },
 ];
+
+/** 票据跟进记录（老库没有跟进概念，跟进是本系统新能力） */
+export const KIND_BILL_FOLLOW_UP = 'billFollowUp';
 
 export function createP2GapHandlers(pool: Pool): Map<string, HandlerFn> {
   const routes = new Map<string, HandlerFn>();
+  const storeOf = () => createJsonStore({ db: pool, tenantId: currentTenantId(), now: () => new Date() });
 
   // ── 配车与运输交接 ──────────────────────────────────────────
   // 主键维度 = 「车牌 + 发货日」= 一趟车。老库一行是一个发货单，一辆车一天可能送多单，
@@ -141,6 +153,133 @@ export function createP2GapHandlers(pool: Pool): Map<string, HandlerFn> {
         + 'consignmentNo 填的是该车次首张发货单号 —— 老库没有托运单号。'
         + 'status 按发货日期派生（早于今天=已交付、当天=运输中、未来=待交接），不是回单状态。',
     };
+  });
+
+  // ── 承兑票据跟进 ────────────────────────────────────────────
+  // 主键维度 = 一张票据。**票据号 pjhm 实测 0/1,601 全空**，真正唯一的键是 pjid（1,601 个唯一值），
+  // 所以 billNo 用 pjid，并在 note 里说明——不拿空字符串当主键。
+  const billTrackingList: HandlerFn = async (input) => {
+    const { query } = asPageInput(input);
+    const page = Math.max(1, num(query?.page, 1));
+    const pageSize = Math.min(200, num(query?.pageSize, 20));
+    const keyword = str(query?.keyword) ?? '';
+    const wantStatus = str(query?.status) ?? 'ALL';
+    const tenantId = currentTenantId();
+
+    const r = await pool.query<{ doc: Record<string, unknown> }>(
+      `select doc from records_data where tenant_id=$1 and kind='legacy.full.hkhl'
+        order by coalesce(nullif(doc->>'fsrq',''), '') desc`, [tenantId]);
+
+    // 收款方 = 客户（khdm → pubkhxx 名称 572 行 100% 有值）
+    const cust = await pool.query<{ code: string; name: string }>(
+      `select coalesce(doc->>'khdm','') code,
+              coalesce(nullif(doc->>'khjc',''), doc->>'khqc','') name
+         from records_data where tenant_id=$1 and kind='legacy.full.pubkhxx'`, [tenantId]);
+    const custMap = new Map(cust.rows.map((x) => [x.code, x.name]));
+
+    // 跟进记录：新系统写入，按票据取最近一次
+    const follows = await storeOf().list<Record<string, unknown>>(KIND_BILL_FOLLOW_UP, { limit: 5000 });
+    const lastFollow = new Map<string, string>();
+    for (const f of follows) {
+      const d = f.doc as { billNo?: string; at?: string };
+      const k = String(d.billNo ?? '');
+      const at = String(d.at ?? '');
+      if (k && at > (lastFollow.get(k) ?? '')) lastFollow.set(k, at);
+    }
+
+    const today = new Date().toISOString().slice(0, 10);
+    type Row = {
+      billNo: string; drawer: string; payee: string; amount: number; currency: string;
+      issueDate: string; dueDate: string; status: string;
+      lastFollowUpAt: string | null; remark: string;
+    };
+    const rows: Row[] = r.rows.map((x) => {
+      const d = x.doc as Record<string, string | undefined>;
+      const pjid = String(d.pjid ?? '').trim();
+      const paid = String(d.payDate ?? '').slice(0, 10);
+      const due = paid || String(d.payDate ?? '').slice(0, 10);
+      // 老库没有票据状态（auditState 1,601 行全是 '00'）：按「有没有付款日」派生，
+      // 有付款日 = 已结清；没有 = 已出票。背书/贴现/作废老库无记录，不编。
+      const status = paid !== '' ? 'SETTLED' : 'ISSUED';
+      return {
+        billNo: pjid,
+        // billBankName 只有 152/1,601（9.5%）有值，缺就空
+        drawer: String(d.billBankName ?? '').trim(),
+        payee: custMap.get(String(d.khdm ?? '')) ?? String(d.khdm ?? ''),
+        amount: Number(d.je ?? 0),
+        // hl 汇率 1,601 行全为 1 → 全人民币
+        currency: 'CNY',
+        issueDate: String(d.fsrq ?? '').slice(0, 10),
+        dueDate: due,
+        status,
+        lastFollowUpAt: lastFollow.get(pjid) ?? null,
+        remark: '',
+      };
+    });
+
+    const filtered = rows.filter((it) => {
+      if (wantStatus !== 'ALL' && it.status !== wantStatus) return false;
+      if (keyword) {
+        const hay = `${it.billNo} ${it.payee} ${it.drawer}`.toLowerCase();
+        if (!hay.includes(keyword.toLowerCase())) return false;
+      }
+      return true;
+    });
+    const start = (page - 1) * pageSize;
+    return {
+      rows: filtered.slice(start, start + pageSize),
+      total: filtered.length,
+      page,
+      pageSize,
+      note:
+        '口径：一行 = 一张票据（hkhl 货款回笼 1,601 行）。'
+        + 'billNo 用的是票据ID pjid —— 老库票据号 pjhm 实测 0/1,601 全空，pjid 1,601 个唯一值。'
+        + '出票行（billBankName）只有 9.5% 有值，到期日（payDate）只有 9.6% 有值，缺的列显示「来源缺失」。'
+        + `status 按有无付款日派生：有=已结清、无=已出票（今天 ${today}）；老库没有票据状态字段（auditState 全是 00），`
+        + '背书/贴现/作废无记录，不编。currency 固定 CNY（汇率 hl 1,601 行全为 1）。',
+    };
+  };
+
+  routes.set('GET billTracking/list', billTrackingList);
+  routes.set('GET billTracking', billTrackingList);
+
+  routes.set('POST billTracking/followUp', async (input) => {
+    const body = (input as { body?: Record<string, unknown> }).body ?? {};
+    const billNo = (str(body.billNo) ?? '').trim();
+    const action = (str(body.action) ?? '').trim();
+    const remark = str(body.remark) ?? '';
+    const idem = (str(body.idempotencyKey) ?? '').trim();
+    if (!/^[A-Za-z0-9-]{6,32}$/.test(billNo)) {
+      throw pageFail('INVALID_ACTION', `billNo 格式非法（${billNo}）`, 400);
+    }
+    if (action !== 'FOLLOW_UP' && action !== 'CANCEL_ENDORSEMENT') {
+      throw pageFail('INVALID_ACTION', `action 非法（${action}）`, 400);
+    }
+    const tenantId = currentTenantId();
+    // 票据必须真实存在（对 pjid）
+    const exists = await pool.query<{ c: string }>(
+      `select count(*)::text c from records_data
+        where tenant_id=$1 and kind='legacy.full.hkhl' and coalesce(doc->>'pjid','')=$2`,
+      [tenantId, billNo]);
+    if (Number(exists.rows[0]?.c ?? 0) === 0) {
+      throw pageFail('BILL_NOT_FOUND', `票据 ${billNo} 不存在`, 404);
+    }
+    const store = storeOf();
+    // 幂等：同一个 idempotencyKey 重复提交只落一条
+    const key = idem ? `${billNo}:${idem}` : `${billNo}:${Date.now()}`;
+    const prev = await store.get(KIND_BILL_FOLLOW_UP, key).catch(() => null);
+    if (prev) {
+      const d = prev.doc as { at?: string; status?: string };
+      return {
+        billNo, status: String(d.status ?? 'ISSUED'),
+        lastFollowUpAt: String(d.at ?? ''), idempotentReplay: true,
+      };
+    }
+    const at = new Date().toISOString();
+    // 跟进不改变票据状态（老库状态是派生的），这里只记录「谁跟了、什么时候」
+    const status = 'ISSUED';
+    await store.insert(KIND_BILL_FOLLOW_UP, key, { billNo, action, remark, at, status });
+    return { billNo, status, lastFollowUpAt: at, idempotentReplay: false };
   });
 
   return routes;
