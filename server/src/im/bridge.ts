@@ -11,6 +11,7 @@ import { pathToFileURL } from 'node:url';
 
 export interface ImRoutesLike {
   handle(req: unknown, res: unknown, path: string): Promise<boolean>;
+  pullOnce?(groupIds?: string[], opts?: { pageSize?: number; maxPagesPerGroup?: number }): Promise<unknown>;
 }
 
 interface ImRoutesModule {

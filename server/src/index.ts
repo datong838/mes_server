@@ -194,7 +194,17 @@ async function main(): Promise<void> {
 
   // ── IM 端点（/api/im/*，独立前缀，不进 594 契约）────────────────────
   // cloud/im 是独立 TS 工程，运行期动态加载；失败不阻塞起服，但日志显性提示。
-  const imBridge = await createImBridge(CLOUD_ROOT);
+  // 存档库跟随 MES_DATABASE_URL：有库才注入 pool，无库时 archive/* 返回 501。
+  const imTenantId = process.env.IM_TENANT_ID ?? process.env.MES_TENANT_ID ?? '';
+  const imArchiveGroups = (process.env.IM_ARCHIVE_GROUPS ?? '')
+    .split(',')
+    .map((g) => g.trim())
+    .filter((g) => g.length > 0);
+  const imBridge = await createImBridge(CLOUD_ROOT, {
+    ...(pool !== undefined ? { pool } : {}),
+    ...(imTenantId.length > 0 ? { tenantId: imTenantId } : {}),
+    ...(imArchiveGroups.length > 0 ? { groupIds: imArchiveGroups } : {}),
+  });
   const imRoutes = imBridge.routes;
 
   // ── registry（M3 接线：有库则 43 条 NEEDS_REPOSITORY 变真可打）──────────
@@ -421,9 +431,36 @@ async function main(): Promise<void> {
     console.log('  鉴权：未启用（无 MES_DATABASE_URL）—— 内存模式，保留 M2 行为');
   }
   if (imRoutes) {
-    console.log(`  IM：/api/im/{health,usersig,send,scan,archive/status}（加载自 ${imBridge.loadedFrom ?? 'cloud/im'}）`);
+    const archive = pool !== undefined && imTenantId.length > 0 ? `存档库已接（tenant ${imTenantId.slice(0, 8)}…）` : '存档库未接（无 MES_DATABASE_URL / 租户）';
+    console.log(`  IM：/api/im/{health,usersig,send,scan,archive/pull,archive/status}｜${archive}`);
+    console.log(`      加载自 ${imBridge.loadedFrom ?? 'cloud/im'}`);
   } else {
     console.log(`  IM：未加载 —— ${imBridge.problem ?? '未知原因'}`);
+  }
+
+  // ── 存档定时拉取（§9.2 ①；未配间隔则只能手动 POST /api/im/archive/pull）──
+  const imArchiveIntervalMs = Number(process.env.IM_ARCHIVE_INTERVAL_MS ?? 0);
+  if (
+    imRoutes?.pullOnce &&
+    pool !== undefined &&
+    imTenantId.length > 0 &&
+    imArchiveGroups.length > 0 &&
+    Number.isFinite(imArchiveIntervalMs) &&
+    imArchiveIntervalMs >= 60_000
+  ) {
+    const timer = setInterval(() => {
+      void imRoutes
+        .pullOnce!()
+        .then((summary) => {
+          const s = summary as { totalInserted?: number; totalPulled?: number };
+          console.log(`[im-archive] 拉取完成：pulled=${s.totalPulled ?? 0} inserted=${s.totalInserted ?? 0}`);
+        })
+        .catch((error: unknown) => {
+          console.error(`[im-archive] 拉取失败：${error instanceof Error ? error.message : String(error)}`);
+        });
+    }, imArchiveIntervalMs);
+    timer.unref?.();
+    console.log(`  存档定时拉取：每 ${Math.round(imArchiveIntervalMs / 1000)}s 一次，群 ${imArchiveGroups.length} 个`);
   }
 
   const shutdown = (): void => {

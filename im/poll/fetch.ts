@@ -134,6 +134,14 @@ export function setHttpTransport(next: HttpTransport | null): void {
   activeTransport = next ?? defaultTransport;
 }
 
+/**
+ * 取当前传输实现，供同域模块（poll/messages.ts）复用同一注入点：
+ * 测试里只需 setHttpTransport 一次，事件拉取与消息拉取同时生效。
+ */
+export function currentTransport(): HttpTransport {
+  return activeTransport;
+}
+
 function base64UrlEncode(input: Buffer | string): string {
   const buf = typeof input === 'string' ? Buffer.from(input, 'utf8') : input;
   return buf

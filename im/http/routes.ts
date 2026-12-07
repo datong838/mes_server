@@ -20,14 +20,24 @@ import { fileURLToPath } from 'node:url';
 import { generateUserSig, UserSigError } from '../auth/usersig.js';
 import { handleSendMessage, type SendDeps, type UserSigService } from '../send/api.js';
 import { runScan, ScanError, type MessageSource } from '../filter/scan.js';
+import { fetchGroupMessages } from '../poll/messages.js';
+import { runArchivePull } from '../archive/pump.js';
+import { ensureArchiveSchema, PgArchiveStore, type SqlPool } from '../archive/store/sql.js';
+import type { ImAppCredentials } from '../poll/fetch.js';
 
 export const IM_PREFIX = '/api/im/';
 
 const MAX_BODY_BYTES = 256 * 1024;
 
 export interface ImRoutesOptions {
-  /** 存档源（接线后注入）；缺省时 /scan 与 /archive/status 返回未接线。 */
+  /** 存档源（内存桩/测试注入）；不传则用 pg 存档库 */
   archiveSource?: MessageSource;
+  /** pg 连接池（server 有 MES_DATABASE_URL 时注入） */
+  pool?: SqlPool;
+  /** 存档所属租户 */
+  tenantId?: string;
+  /** 需要存档的群 ID 列表 */
+  groupIds?: string[];
   /** 测试用时钟 */
   now?: () => Date;
 }
@@ -148,10 +158,68 @@ function buildSendDeps(now: () => Date): SendDeps {
 
 export interface ImRoutes {
   handle(req: IncomingMessage, res: ServerResponse, path: string): Promise<boolean>;
+  /** 供定时器直接调用的一次拉取（不经过 HTTP）。未接库时抛错。 */
+  pullOnce(groupIds?: string[], opts?: { pageSize?: number; maxPagesPerGroup?: number }): Promise<unknown>;
 }
 
 export function createImRoutes(options: ImRoutesOptions = {}): ImRoutes {
   const clock = options.now ?? (() => new Date());
+
+  const envCreds = (): ImAppCredentials | null => {
+    const sdkAppId = Number(process.env.IM_SDKAPPID ?? 0);
+    const secretKey = process.env.IM_SECRETKEY ?? '';
+    const adminIdentifier = process.env.IM_ADMIN_IDENTIFIER ?? 'administrator';
+    if (!Number.isInteger(sdkAppId) || sdkAppId <= 0 || secretKey.length === 0) return null;
+    return { sdkAppId, secretKey, adminIdentifier };
+  };
+
+  const store: PgArchiveStore | null =
+    options.pool !== undefined && typeof options.tenantId === 'string' && options.tenantId.length > 0
+      ? new PgArchiveStore(options.pool, String(process.env.IM_SDKAPPID ?? ''))
+      : null;
+
+  let schemaReady = false;
+  async function ensureSchema(): Promise<void> {
+    if (schemaReady || options.pool === undefined || options.tenantId === undefined) return;
+    await ensureArchiveSchema(options.pool, options.tenantId);
+    schemaReady = true;
+  }
+
+  /** 扫描源优先级：显式注入 > pg 存档库 */
+  const messageSource: MessageSource | undefined =
+    options.archiveSource ??
+    (store !== null && options.tenantId !== undefined ? (store.asMessageSource(options.tenantId) as MessageSource) : undefined);
+
+  async function pullOnce(
+    groupIds?: string[],
+    opts?: { pageSize?: number; maxPagesPerGroup?: number },
+  ): Promise<unknown> {
+    if (store === null || options.tenantId === undefined || options.pool === undefined) {
+      throw new Error('ARCHIVE_NOT_WIRED: 未配置存档库（需 MES_DATABASE_URL 与 tenantId）');
+    }
+    const creds = envCreds();
+    if (creds === null) {
+      throw new Error('IM_CREDENTIALS_MISSING: 缺少 IM_SDKAPPID / IM_SECRETKEY');
+    }
+    const groups = groupIds !== undefined && groupIds.length > 0 ? groupIds : (options.groupIds ?? []);
+    if (groups.length === 0) {
+      throw new Error('INVALID_ARGUMENT: groupIds 为空（body 或 IM_ARCHIVE_GROUPS）');
+    }
+
+    await ensureSchema();
+    return runArchivePull(
+      {
+        pull: {
+          fetchRecent: async (groupId, lastSeq, count) => {
+            const r = await fetchGroupMessages(creds, groupId, { lastSeq, count });
+            return { messages: r.messages, lastSeq: r.lastSeq, hasMore: r.hasMore };
+          },
+        },
+        store,
+      },
+      { tenantId: options.tenantId, groupIds: groups, ...(opts?.pageSize !== undefined ? { pageSize: opts.pageSize } : {}), ...(opts?.maxPagesPerGroup !== undefined ? { maxPagesPerGroup: opts.maxPagesPerGroup } : {}) },
+    );
+  }
 
   async function handle(req: IncomingMessage, res: ServerResponse, path: string): Promise<boolean> {
     if (!path.startsWith(IM_PREFIX)) return false;
@@ -170,7 +238,7 @@ export function createImRoutes(options: ImRoutesOptions = {}): ImRoutes {
           secretConfigured: secret.length > 0 && !secret.startsWith('replace_with_'),
           adminIdentifier: process.env.IM_ADMIN_IDENTIFIER ?? 'administrator',
           agents: loadAccounts().length,
-          archiveWired: options.archiveSource !== undefined,
+          archiveWired: messageSource !== undefined,
         },
       });
       return true;
@@ -239,8 +307,8 @@ export function createImRoutes(options: ImRoutesOptions = {}): ImRoutes {
 
     // POST /api/im/scan
     if (route === 'scan' && method === 'POST') {
-      if (options.archiveSource === undefined) {
-        fail(res, 501, 'ARCHIVE_NOT_WIRED', '存档源未接线：先落 im_archive_message 并注入 archiveSource');
+      if (messageSource === undefined) {
+        fail(res, 501, 'ARCHIVE_NOT_WIRED', '存档源未接线：先落 im_archive_message 或注入 archiveSource');
         return true;
       }
       const body = await readJson(req);
@@ -252,7 +320,7 @@ export function createImRoutes(options: ImRoutesOptions = {}): ImRoutes {
       try {
         const result = await runScan(
           {
-            source: options.archiveSource,
+            source: messageSource,
             sink: { emit: async (alert) => void emitted.push(alert) },
             now: clock,
           },
@@ -269,15 +337,67 @@ export function createImRoutes(options: ImRoutesOptions = {}): ImRoutes {
       return true;
     }
 
+    // POST /api/im/archive/pull —— 触发一次拉取（定时任务/SRE 手动补）
+    if (route === 'archive/pull' && method === 'POST') {
+      if (store === null || options.tenantId === undefined || options.pool === undefined) {
+        fail(res, 501, 'ARCHIVE_NOT_WIRED', '未配置存档库（需 MES_DATABASE_URL 与 tenantId）');
+        return true;
+      }
+      const body = await readJson(req);
+      if (!body.ok) {
+        fail(res, 400, 'INVALID_ARGUMENT', body.reason);
+        return true;
+      }
+      const payload = isRecord(body.value) ? body.value : {};
+      const groupIds = Array.isArray(payload['groupIds'])
+        ? payload['groupIds'].filter((g): g is string => typeof g === 'string' && g.trim().length > 0)
+        : (options.groupIds ?? []);
+      if (groupIds.length === 0) {
+        fail(res, 400, 'INVALID_ARGUMENT', 'groupIds 为空：请在 body 传入或在启动配置 IM_ARCHIVE_GROUPS');
+        return true;
+      }
+      const pageSize = typeof payload['pageSize'] === 'number' ? payload['pageSize'] : undefined;
+      const maxPages = typeof payload['maxPagesPerGroup'] === 'number' ? payload['maxPagesPerGroup'] : undefined;
+
+      try {
+        const summary = await pullOnce(groupIds, {
+          ...(pageSize !== undefined ? { pageSize } : {}),
+          ...(maxPages !== undefined ? { maxPagesPerGroup: maxPages } : {}),
+        });
+        send(res, 200, { ok: true, data: summary });
+      } catch (error) {
+        const err = error as { code?: string; message?: string };
+        if (err.code !== undefined) {
+          fail(res, 502, err.code, err.message ?? err.code);
+        } else {
+          fail(res, 500, 'INTERNAL_ERROR', err.message ?? String(error));
+        }
+      }
+      return true;
+    }
+
     // GET /api/im/archive/status
     if (route === 'archive/status' && method === 'GET') {
-      send(res, 200, {
-        ok: true,
-        data: {
-          wired: options.archiveSource !== undefined,
-          reason: options.archiveSource === undefined ? 'ARCHIVE_NOT_WIRED' : undefined,
-        },
-      });
+      if (store === null || options.tenantId === undefined) {
+        send(res, 200, { ok: true, data: { wired: false, reason: 'ARCHIVE_NOT_WIRED' } });
+        return true;
+      }
+      try {
+        await ensureSchema();
+        const groups = options.groupIds ?? (await store.listGroups(options.tenantId));
+        const items = [];
+        for (const groupId of groups) {
+          const stats = await store.stats(options.tenantId, groupId);
+          items.push({ groupId, ...stats });
+        }
+        const total = await store.stats(options.tenantId);
+        send(res, 200, {
+          ok: true,
+          data: { wired: true, tenantId: options.tenantId, groups: items, total },
+        });
+      } catch (error) {
+        fail(res, 500, 'ARCHIVE_UNAVAILABLE', error instanceof Error ? error.message : String(error));
+      }
       return true;
     }
 
@@ -285,5 +405,5 @@ export function createImRoutes(options: ImRoutesOptions = {}): ImRoutes {
     return true;
   }
 
-  return { handle };
+  return { handle, pullOnce };
 }
