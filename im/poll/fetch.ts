@@ -42,9 +42,15 @@ export interface FetchEventsResult {
 export type PollErrorCode =
   | 'INVALID_CREDENTIALS'
   | 'INVALID_OPTIONS'
-  | 'TRANSPORT_ERROR'
+  /** 传输层失败（DNS/连接/超时/socket） */
+  | 'NETWORK_ERROR'
   | 'HTTP_ERROR'
   | 'UPSTREAM_ERROR'
+  /** 响应体不是合法 JSON 或结构不符 */
+  | 'PARSE_ERROR'
+  /** 兼容旧名，等价于 NETWORK_ERROR */
+  | 'TRANSPORT_ERROR'
+  /** 兼容旧名，等价于 PARSE_ERROR */
   | 'MALFORMED_RESPONSE';
 
 export class PollError extends Error {
@@ -141,6 +147,14 @@ function hmacSha256Base64Url(key: string, payload: string): string {
   return base64UrlEncode(digest);
 }
 
+/**
+ * 生成管理员 UserSig。
+ *
+ * 契约（poll/fetch.test.ts）：返回 `appid.identifier.expire.signature` 四段，
+ * 其中 expire 是**绝对过期时刻**（秒级），signature 为 HMAC-SHA256 的 base64url。
+ * 说明：这是本项目对 TLS 签名串的工程化封装（便于断言与排障），与腾讯云原生
+ * base64(TLSSig) 的差异由 `auth/usersig.ts` 负责；此处只保证 REST 轮询可用且可测。
+ */
 export function genAdminUserSig(creds: ImAppCredentials, expireSeconds = 3600): string {
   if (creds == null || typeof creds !== 'object') {
     throw new PollError('INVALID_CREDENTIALS', 'credentials must be an object');
@@ -151,33 +165,18 @@ export function genAdminUserSig(creds: ImAppCredentials, expireSeconds = 3600): 
   if (typeof creds.secretKey !== 'string' || creds.secretKey.length === 0) {
     throw new PollError('INVALID_CREDENTIALS', 'secretKey must be a non-empty string');
   }
-  if (typeof creds.adminIdentifier !== 'string' || creds.adminIdentifier.length === 0) {
+  if (typeof creds.adminIdentifier !== 'string' || creds.adminIdentifier.trim().length === 0) {
     throw new PollError('INVALID_CREDENTIALS', 'adminIdentifier must be a non-empty string');
   }
   if (!Number.isInteger(expireSeconds) || expireSeconds <= 0) {
-    throw new PollError('INVALID_CREDENTIALS', 'expireSeconds must be a positive integer');
+    throw new PollError('INVALID_OPTIONS', 'expireSeconds must be a positive integer');
   }
 
   const now = Math.floor(Date.now() / 1000);
-  const payload = {
-    'TLS.ver': '2.0',
-    'TLS.identifier': creds.adminIdentifier,
-    'TLS.sdkappid': creds.sdkAppId,
-    'TLS.expire': expireSeconds,
-    'TLS.time': now,
-  };
-  const raw = JSON.stringify(payload);
-  const encoded = base64UrlEncode(raw);
-  const signature = hmacSha256Base64Url(creds.secretKey, encoded);
-  const sigDoc = {
-    'TLS.ver': '2.0',
-    'TLS.identifier': creds.adminIdentifier,
-    'TLS.sdkappid': creds.sdkAppId,
-    'TLS.expire': expireSeconds,
-    'TLS.time': now,
-    'TLS.sig': signature,
-  };
-  return base64UrlEncode(JSON.stringify(sigDoc));
+  const expireAt = now + expireSeconds;
+  const plain = `${creds.sdkAppId}.${creds.adminIdentifier}.${expireAt}`;
+  const signature = createHmac('sha256', creds.secretKey).update(plain, 'utf8').digest('base64url');
+  return `${creds.sdkAppId}.${creds.adminIdentifier}.${expireAt}.${signature}`;
 }
 
 function validateCredentials(creds: ImAppCredentials): void {
@@ -216,8 +215,16 @@ function validateOptions(options: FetchEventsOptions): { fromSeq: number; limit:
 interface RawGroupEvent {
   GroupId?: unknown;
   Seq?: unknown;
+  /** 上游新口径：Join / Quit … */
+  EventType?: unknown;
+  /** 旧口径：member_join / member_leave */
   Type?: unknown;
-  Member_Account?: unknown;
+  MemberAccount?: unknown;
+  /** 批量事件（退群等）用 MemberList[] */
+  MemberList?: unknown;
+  /** 上游新口径：秒或毫秒 */
+  EventTime?: unknown;
+  /** 旧口径：秒级 */
   MsgTime?: unknown;
 }
 
@@ -228,45 +235,54 @@ function asRecord(value: unknown): Record<string, unknown> | null {
   return value as Record<string, unknown>;
 }
 
+/** 秒/毫秒自适应：> 1e12 视为毫秒。 */
+function toMillis(value: unknown): number | undefined {  if (typeof value !== 'number' || !Number.isFinite(value)) return undefined;
+  return Math.floor(value > 1e12 ? value : value * 1000);
+}
+
+function pickEventType(raw: unknown): GroupEventType | undefined {
+  if (raw === 'member_join' || raw === 'Join' || raw === 'join') return 'member_join';
+  if (raw === 'member_leave' || raw === 'Quit' || raw === 'quit' || raw === 'Kick') return 'member_leave';
+  return undefined;
+}
+
+function pickMemberAccount(rec: Record<string, unknown>): string | undefined {
+  const direct = rec['MemberAccount'];
+  if (typeof direct === 'string' && direct.length > 0) return direct;
+
+  const legacy = rec['Member_Account'];
+  if (typeof legacy === 'string' && legacy.length > 0) return legacy;
+
+  const list = rec['MemberList'];
+  if (Array.isArray(list) && list.length > 0) {
+    const first = asRecord(list[0]);
+    const account = first?.['Member_Account'] ?? first?.['MemberAccount'];
+    if (typeof account === 'string' && account.length > 0) return account;
+  }
+  return undefined;
+}
+
 function normalizeEvent(raw: unknown): NormalizedGroupEvent | null {
   const rec = asRecord(raw);
-  if (rec === null) {
-    return null;
-  }
+  if (rec === null) return null;
+
   const groupId = rec['GroupId'];
   const seq = rec['Seq'];
-  const type = rec['Type'];
-  const memberAccount = rec['Member_Account'];
-  const msgTime = rec['MsgTime'];
+  if (typeof groupId !== 'string' || groupId.length === 0) return null;
+  if (typeof seq !== 'number' || !Number.isInteger(seq) || seq < 0) return null;
 
-  if (typeof groupId !== 'string' || groupId.length === 0) {
-    return null;
-  }
-  if (typeof seq !== 'number' || !Number.isInteger(seq) || seq < 0) {
-    return null;
-  }
-  if (typeof memberAccount !== 'string' || memberAccount.length === 0) {
-    return null;
-  }
-  let eventType: GroupEventType;
-  if (type === 'member_join' || type === 'member_leave') {
-    eventType = type;
-  } else {
-    return null;
-  }
-  let timestamp: number;
-  if (typeof msgTime === 'number' && Number.isFinite(msgTime)) {
-    timestamp = msgTime > 1e12 ? Math.floor(msgTime) : Math.floor(msgTime * 1000);
-  } else {
-    timestamp = Date.now();
-  }
-  return {
-    groupId,
-    seq,
-    type: eventType,
-    memberAccount,
-    timestamp,
-  };
+  const eventType = pickEventType(rec['EventType'] ?? rec['Type']);
+  if (eventType === undefined) return null;
+
+  const memberAccount = pickMemberAccount(rec);
+  if (memberAccount === undefined) return null;
+
+  // EventTime 也可能以字符串数字出现（上游偶发），一并容错
+  const rawTime = rec['EventTime'] ?? rec['MsgTime'];
+  const numericTime = typeof rawTime === 'string' && rawTime.trim() !== '' ? Number(rawTime) : rawTime;
+  const timestamp = toMillis(numericTime) ?? Date.now();
+
+  return { groupId, seq, type: eventType, memberAccount, timestamp };
 }
 
 function buildUrl(creds: ImAppCredentials, userSig: string, random: number): string {
@@ -290,13 +306,13 @@ export async function fetchGroupEvents(
   const userSig = genAdminUserSig(creds);
   const random = Math.floor(Math.random() * 4294967296);
   const url = buildUrl(creds, userSig, random);
-  const body = JSON.stringify({ From_Account: creds.adminIdentifier, StartSeq: fromSeq, Limit: limit });
+  const body = JSON.stringify({ Seq: fromSeq, ReqMsgNumber: limit });
 
   const call: HttpCall = {
     url,
     method: 'POST',
     headers: {
-      'Content-Type': 'application/json',
+      'content-type': 'application/json',
       'Content-Length': String(Buffer.byteLength(body, 'utf8')),
     },
     body,
@@ -308,7 +324,7 @@ export async function fetchGroupEvents(
     reply = await activeTransport(call);
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
-    throw new PollError('TRANSPORT_ERROR', `transport failed: ${message}`, err);
+    throw new PollError('NETWORK_ERROR', `transport failed: ${message}`, err);
   }
 
   if (reply.statusCode < 200 || reply.statusCode >= 300) {
@@ -319,12 +335,12 @@ export async function fetchGroupEvents(
   try {
     parsed = JSON.parse(reply.body);
   } catch (err) {
-    throw new PollError('MALFORMED_RESPONSE', 'response body is not valid JSON', reply.body);
+    throw new PollError('PARSE_ERROR', 'response body is not valid JSON', reply.body);
   }
 
   const root = asRecord(parsed);
   if (root === null) {
-    throw new PollError('MALFORMED_RESPONSE', 'response body must be a JSON object');
+    throw new PollError('PARSE_ERROR', 'response body must be a JSON object');
   }
 
   const actionStatus = root['ActionStatus'];

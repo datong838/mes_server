@@ -16,6 +16,7 @@
 
 import { generateUserSig as sign } from '../auth/usersig';
 import { AgentAccountGuard } from '../agents/guard';
+import { renderTemplate, TemplateRenderError, type RenderedTemplate } from './templates';
 
 /* ------------------------------------------------------------------ */
 /* 岗位账号服务（惰性单例：一岗一号 + 冻结校验走它）                    */
@@ -320,4 +321,157 @@ export function __resetIdempotencyStore(): void {
   idempotencyStore.clear();
   activeUserSigs.clear();
   messageSeq = 0;
+}
+
+/* ==================================================================== */
+/* 契约层（以 send/api.test.ts 为准）：handleSendMessage / previewTemplate */
+/* ==================================================================== */
+
+export interface UserSigService {
+  sign(uid: string, ttl: number): string;
+  revoke(uid: string): void;
+}
+
+export interface SendAccount {
+  agentId: string;
+  frozen: boolean;
+}
+
+export interface SendDeps {
+  accounts: SendAccount[];
+  userSig: UserSigService;
+  /** 消息 ID 生成器（测试注入递增序列） */
+  newId: () => string;
+  /** 当前时间（测试注入固定时刻） */
+  now: () => Date;
+}
+
+export interface SendPayload {
+  fromAgentId: string;
+  toAgentId: string;
+  templateId: string;
+  variables: Record<string, string>;
+  /** 幂等键；缺省时按 fromAgentId+toAgentId+templateId 归一 */
+  requestId?: string;
+}
+
+export type SendData = {
+  messageId: string;
+  title: string;
+  body: string;
+  /** true 表示命中幂等缓存，返回首次结果 */
+  duplicate: boolean;
+  /** ISO-8601 */
+  sentAt: string;
+};
+
+export type SendErrorCode =
+  | 'INVALID_PAYLOAD'
+  | 'INVALID_FROM'
+  | 'INVALID_TO'
+  | 'UNKNOWN_AGENT'
+  | 'FROM_FROZEN'
+  | 'UNKNOWN_TEMPLATE'
+  | 'MISSING_TEMPLATE_VAR'
+  | 'USERSIG_FAILED';
+
+export type HandlerResult<T> =
+  | { ok: true; data: T }
+  | { ok: false; error: { code: SendErrorCode; message: string } };
+
+/** requestId -> 首次发送结果（进程内幂等；跨进程由上游 idempotency 表承担） */
+const sendIdempotency = new Map<string, SendData>();
+
+/** 清空发送侧幂等缓存（测试用） */
+export function resetSendStore(): void {
+  sendIdempotency.clear();
+}
+
+function handlerFail(code: SendErrorCode, message: string): { ok: false; error: { code: SendErrorCode; message: string } } {
+  return { ok: false, error: { code, message } };
+}
+
+/** 模板渲染失败 → 统一映射成本层错误码。 */
+export function previewTemplate(templateId: string, variables: Record<string, string>): HandlerResult<RenderedTemplate> {
+  try {
+    const rendered = renderTemplate(templateId, variables);
+    return { ok: true, data: rendered };
+  } catch (error) {
+    if (error instanceof TemplateRenderError) {
+      const code: SendErrorCode = error.missing !== undefined ? 'MISSING_TEMPLATE_VAR' : 'UNKNOWN_TEMPLATE';
+      return handlerFail(code, error.message);
+    }
+    return handlerFail('UNKNOWN_TEMPLATE', error instanceof Error ? error.message : String(error));
+  }
+}
+
+const HANDLER_USERSIG_TTL_SECONDS = 300;
+
+/**
+ * 服务端发送入口（依赖注入版）。
+ * - 先校验收件人（缺 toAgentId → INVALID_TO），再查发送方账号与冻结状态
+ * - 再渲染模板，最后落幂等
+ */
+export async function handleSendMessage(deps: SendDeps, payload: unknown): Promise<HandlerResult<SendData>> {
+  if (!isPlainObject(payload)) {
+    return handlerFail('INVALID_PAYLOAD', '入参必须是对象');
+  }
+  const input = payload as Partial<SendPayload>;
+
+  if (!isNonEmptyString(input.fromAgentId)) {
+    return handlerFail('INVALID_FROM', 'fromAgentId 必须为非空字符串');
+  }
+  if (!isNonEmptyString(input.toAgentId)) {
+    return handlerFail('INVALID_TO', 'toAgentId 必须为非空字符串');
+  }
+  if (!isNonEmptyString(input.templateId)) {
+    return handlerFail('UNKNOWN_TEMPLATE', 'templateId 必须为非空字符串');
+  }
+  if (!isPlainObject(input.variables)) {
+    return handlerFail('MISSING_TEMPLATE_VAR', 'variables 必须为对象');
+  }
+
+  const fromAgentId = input.fromAgentId.trim();
+  const toAgentId = input.toAgentId.trim();
+  const templateId = input.templateId.trim();
+  const variables = input.variables as Record<string, string>;
+
+  const account = deps.accounts.find((a) => a.agentId === fromAgentId);
+  if (account === undefined) {
+    return handlerFail('UNKNOWN_AGENT', `未知发送方账号: ${fromAgentId}`);
+  }
+  if (account.frozen) {
+    return handlerFail('FROM_FROZEN', `发送方账号已冻结: ${fromAgentId}`);
+  }
+
+  const preview = previewTemplate(templateId, variables);
+  if (!preview.ok) {
+    return preview;
+  }
+
+  const requestId =
+    isNonEmptyString(input.requestId)
+      ? input.requestId.trim()
+      : `${fromAgentId}::${toAgentId}::${templateId}`;
+
+  const cached = sendIdempotency.get(requestId);
+  if (cached !== undefined) {
+    return { ok: true, data: { ...cached, duplicate: true } };
+  }
+
+  try {
+    deps.userSig.sign(fromAgentId, HANDLER_USERSIG_TTL_SECONDS);
+  } catch (error) {
+    return handlerFail('USERSIG_FAILED', error instanceof Error ? error.message : String(error));
+  }
+
+  const data: SendData = {
+    messageId: deps.newId(),
+    title: preview.data.title,
+    body: preview.data.body,
+    duplicate: false,
+    sentAt: deps.now().toISOString(),
+  };
+  sendIdempotency.set(requestId, data);
+  return { ok: true, data };
 }

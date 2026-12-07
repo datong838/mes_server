@@ -167,3 +167,132 @@ export class IdMap {
     return this.store.entries();
   }
 }
+
+/* ==================================================================== */
+/* 契约层（以 group/idmap.test.ts 为准）：按群 + 平台隔离的成员映射       */
+/* ==================================================================== */
+
+/** 外部平台：同一外部 ID 在不同平台之间互不影响，因此映射键必须带 platform */
+export type Platform = 'wecom' | 'dingtalk' | 'feishu' | 'qq';
+
+const PLATFORMS: readonly Platform[] = ['wecom', 'dingtalk', 'feishu', 'qq'];
+
+function isPlatform(value: unknown): value is Platform {
+  return typeof value === 'string' && (PLATFORMS as readonly string[]).includes(value);
+}
+
+export interface IdBinding {
+  readonly groupId: string;
+  readonly platform: Platform;
+  readonly externalId: string;
+  readonly memberId: string;
+  /** 首次绑定时刻（重复绑定不刷新，保证幂等可比对） */
+  readonly boundAt: number;
+}
+
+function bindingKey(groupId: string, platform: Platform, externalId: string): string {
+  return `${groupId}::${platform}::${externalId}`;
+}
+
+/** 内存版映射存储：按 (groupId, platform, externalId) 唯一。 */
+export class InMemoryIdMapStore {
+  private readonly byKey = new Map<string, IdBinding>();
+
+  get(groupId: string, platform: Platform, externalId: string): IdBinding | undefined {
+    return this.byKey.get(bindingKey(groupId, platform, externalId));
+  }
+
+  set(binding: IdBinding): void {
+    this.byKey.set(bindingKey(binding.groupId, binding.platform, binding.externalId), binding);
+  }
+
+  delete(groupId: string, platform: Platform, externalId: string): boolean {
+    return this.byKey.delete(bindingKey(groupId, platform, externalId));
+  }
+
+  listByGroup(groupId: string): IdBinding[] {
+    const out: IdBinding[] = [];
+    for (const binding of this.byKey.values()) {
+      if (binding.groupId === groupId) out.push(binding);
+    }
+    return out;
+  }
+
+  /** 排障用：全量列出。 */
+  list(): IdBinding[] {
+    return Array.from(this.byKey.values());
+  }
+}
+
+export interface BindIdInput {
+  groupId: string;
+  platform: Platform;
+  externalId: string;
+  memberId: string;
+  now?: number;
+}
+
+function assertField(value: unknown, field: string): string {
+  if (typeof value !== 'string' || value.trim().length === 0) {
+    throw new IdMapError('INVALID_ARGUMENT', `${field} must be a non-empty string`);
+  }
+  return value;
+}
+
+/** 绑定外部成员与内部成员；相同绑定幂等（boundAt 不变），换 memberId 视为冲突。 */
+export function bindId(store: InMemoryIdMapStore, input: BindIdInput): IdBinding {
+  if (input === null || typeof input !== 'object') {
+    throw new IdMapError('INVALID_ARGUMENT', 'input must be an object');
+  }
+  const groupId = assertField(input.groupId, 'groupId');
+  if (!isPlatform(input.platform)) {
+    throw new IdMapError(
+      'INVALID_ARGUMENT',
+      `platform must be one of ${PLATFORMS.join('|')}（收到 ${String(input.platform)}）`,
+    );
+  }
+  const platform = input.platform;
+  const externalId = assertField(input.externalId, 'externalId');
+  const memberId = assertField(input.memberId, 'memberId');
+
+  const existing = store.get(groupId, platform, externalId);
+  if (existing !== undefined) {
+    if (existing.memberId === memberId) {
+      return existing;
+    }
+    throw new IdMapError(
+      'CONFLICT',
+      `externalId ${externalId} already bound to memberId ${existing.memberId} (group ${groupId}, platform ${platform})`,
+    );
+  }
+
+  const binding: IdBinding = {
+    groupId,
+    platform,
+    externalId,
+    memberId,
+    boundAt: typeof input.now === 'number' ? input.now : Date.now(),
+  };
+  store.set(binding);
+  return binding;
+}
+
+/** 解析内部成员 ID；未绑定返回 undefined（不抛错，便于批量同步时跳过）。 */
+export function resolveMemberId(
+  store: InMemoryIdMapStore,
+  groupId: string,
+  platform: Platform,
+  externalId: string,
+): string | undefined {
+  return store.get(groupId, platform, externalId)?.memberId;
+}
+
+/** 解绑；返回是否真的删掉了。 */
+export function unbindId(
+  store: InMemoryIdMapStore,
+  groupId: string,
+  platform: Platform,
+  externalId: string,
+): boolean {
+  return store.delete(groupId, platform, externalId);
+}

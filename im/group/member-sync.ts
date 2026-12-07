@@ -56,6 +56,8 @@ export interface SyncMembersResult {
   readonly removed: string[];
   readonly unchanged: string[];
   readonly total: number;
+  /** true 表示命中幂等缓存（同一 requestId 的重复提交） */
+  readonly replayed: boolean;
 }
 
 /* ------------------------------- repo 层 ------------------------------- */
@@ -209,7 +211,7 @@ export class MemberSyncService {
 
     const total = this.repo.listByGroup(groupId).length;
 
-    return { groupId, added, updated, removed, unchanged, total };
+    return { groupId, added, updated, removed, unchanged, total, replayed: false };
   }
 
   private resolveMemberId(externalId: string): string {
@@ -305,11 +307,200 @@ export function handleSyncRequest(
   }
 }
 
-/** 便捷入口：直接同步（抛错版本），供内部调用。 */
-export function syncMembers(
-  deps: SyncMembersHandlerDeps,
-  raw: unknown,
-): SyncMembersResult {
-  const input = parseSyncMembersInput(raw);
-  return deps.service.sync(input);
+/* ==================================================================== */
+/* 契约层（以 group/member-sync.test.ts 为准）：成员全量快照同步           */
+/* ==================================================================== */
+
+export type SyncPlatform = 'wecom' | 'dingtalk' | 'feishu' | 'qq';
+
+const SYNC_PLATFORMS: readonly SyncPlatform[] = ['wecom', 'dingtalk', 'feishu', 'qq'];
+
+function isSyncPlatform(value: unknown): value is SyncPlatform {
+  return typeof value === 'string' && (SYNC_PLATFORMS as readonly string[]).includes(value);
+}
+
+/** 同步依赖：repo 需要在 (groupId, memberId) 上可读写；now 可注入。 */
+export interface MemberSyncDeps {
+  readonly repo: GroupMemberRepo;
+  readonly now?: () => number;
+}
+
+/** 构造默认依赖（内存 repo）。 */
+export function createMemberSyncDeps(): MemberSyncDeps {
+  return { repo: createInMemoryGroupMemberRepo() };
+}
+
+interface SyncPayloadMember {
+  readonly externalId: string;
+  readonly memberId: string;
+  readonly role?: MemberRole;
+}
+
+interface SyncPayload {
+  readonly groupId: string;
+  readonly platform: SyncPlatform;
+  readonly members: readonly SyncPayloadMember[];
+  readonly requestId?: string;
+  readonly now?: number;
+}
+
+const idempotencyCache = new Map<string, { signature: string; result: SyncMembersResult }>();
+
+/** 清空幂等缓存（测试用；进程重启同样会清空）。 */
+export function clearIdempotencyCache(): void {
+  idempotencyCache.clear();
+}
+
+function parsePayload(raw: unknown): SyncPayload {
+  if (raw === null || typeof raw !== 'object') {
+    throw new MemberSyncError('INVALID_ARGUMENT', 'payload must be an object');
+  }
+  const rec = raw as Record<string, unknown>;
+
+  const groupId = assertNonEmptyString(rec['groupId'], 'groupId');
+
+  const platform = rec['platform'];
+  if (!isSyncPlatform(platform)) {
+    throw new MemberSyncError(
+      'INVALID_ARGUMENT',
+      `platform must be one of ${SYNC_PLATFORMS.join('|')}（收到 ${String(platform)}）`,
+    );
+  }
+
+  const rawMembers = rec['members'];
+  if (!Array.isArray(rawMembers)) {
+    throw new MemberSyncError('INVALID_ARGUMENT', 'members must be an array');
+  }
+
+  const seenExternal = new Set<string>();
+  const members: SyncPayloadMember[] = [];
+  rawMembers.forEach((item: unknown, index: number) => {
+    if (item === null || typeof item !== 'object') {
+      throw new MemberSyncError('INVALID_ARGUMENT', `members[${index}] must be an object`);
+    }
+    const m = item as Record<string, unknown>;
+    const externalId = assertNonEmptyString(m['externalId'], `members[${index}].externalId`);
+    const memberId = assertNonEmptyString(m['memberId'], `members[${index}].memberId`);
+    if (seenExternal.has(externalId)) {
+      throw new MemberSyncError(
+        'INVALID_ARGUMENT',
+        `duplicate externalId in payload: ${externalId}`,
+      );
+    }
+    seenExternal.add(externalId);
+
+    const role = m['role'];
+    if (role !== undefined && !isMemberRole(role)) {
+      throw new MemberSyncError(
+        'INVALID_ARGUMENT',
+        `members[${index}].role must be one of owner|admin|member`,
+      );
+    }
+    members.push(role === undefined ? { externalId, memberId } : { externalId, memberId, role });
+  });
+
+  const requestId = rec['requestId'];
+  if (requestId !== undefined && (typeof requestId !== 'string' || requestId.trim().length === 0)) {
+    throw new MemberSyncError('INVALID_ARGUMENT', 'requestId must be a non-empty string');
+  }
+  const now = rec['now'];
+  if (now !== undefined && (typeof now !== 'number' || !Number.isFinite(now))) {
+    throw new MemberSyncError('INVALID_ARGUMENT', 'now must be a finite number');
+  }
+
+  return {
+    groupId,
+    platform,
+    members,
+    ...(typeof requestId === 'string' ? { requestId: requestId.trim() } : {}),
+    ...(typeof now === 'number' ? { now } : {}),
+  };
+}
+
+function payloadSignature(p: SyncPayload): string {
+  const members = [...p.members]
+    .map((m) => `${m.externalId}|${m.memberId}|${m.role ?? 'member'}`)
+    .sort();
+  return JSON.stringify({ groupId: p.groupId, platform: p.platform, members });
+}
+
+/**
+ * 群成员同步：以入参为**全量快照**（未出现的成员被移除）。
+ * - 同一 requestId + 相同 payload → 幂等返回首次结果（replayed=true）
+ * - 同一 requestId + 不同 payload → 抛 MemberSyncError（reused with different payload）
+ */
+export function syncMembers(deps: MemberSyncDeps, raw: unknown): SyncMembersResult {
+  const payload = parsePayload(raw);
+
+  const signature = payloadSignature(payload);
+  if (payload.requestId !== undefined) {
+    const cached = idempotencyCache.get(payload.requestId);
+    if (cached !== undefined) {
+      if (cached.signature !== signature) {
+        throw new MemberSyncError(
+          'CONFLICT',
+          `requestId ${payload.requestId} reused with different payload`,
+        );
+      }
+      return { ...cached.result, replayed: true };
+    }
+  }
+
+  const timestamp = payload.now ?? deps.now?.() ?? Date.now();
+  const incoming = new Map(payload.members.map((m) => [m.memberId, m]));
+
+  const added: string[] = [];
+  const updated: string[] = [];
+  const unchanged: string[] = [];
+
+  for (const [memberId, m] of incoming) {
+    const role: MemberRole = m.role ?? 'member';
+    const existing = deps.repo.get(payload.groupId, memberId);
+    if (existing === undefined) {
+      deps.repo.upsert({
+        groupId: payload.groupId,
+        memberId,
+        externalId: m.externalId,
+        role,
+        updatedAt: timestamp,
+      });
+      added.push(memberId);
+      continue;
+    }
+    if (existing.role === role && existing.externalId === m.externalId) {
+      unchanged.push(memberId);
+      continue;
+    }
+    deps.repo.upsert({
+      groupId: payload.groupId,
+      memberId,
+      externalId: m.externalId,
+      role,
+      updatedAt: timestamp,
+    });
+    updated.push(memberId);
+  }
+
+  const removed: string[] = [];
+  for (const existing of deps.repo.listByGroup(payload.groupId)) {
+    if (!incoming.has(existing.memberId)) {
+      deps.repo.remove(payload.groupId, existing.memberId);
+      removed.push(existing.memberId);
+    }
+  }
+
+  const result: SyncMembersResult = {
+    groupId: payload.groupId,
+    added: added.sort(),
+    updated: updated.sort(),
+    removed: removed.sort(),
+    unchanged: unchanged.sort(),
+    total: deps.repo.listByGroup(payload.groupId).length,
+    replayed: false,
+  };
+
+  if (payload.requestId !== undefined) {
+    idempotencyCache.set(payload.requestId, { signature, result });
+  }
+  return result;
 }

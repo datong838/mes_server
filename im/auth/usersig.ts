@@ -149,3 +149,39 @@ export function verifyUserSig(userSig: string, o: { identifier: string; sdkAppId
 
   return { userSig, identifier: o.identifier, sdkAppId: o.sdkAppId, issuedAt: time, expireAt: time + expire };
 }
+
+/* ==================================================================== */
+/* 便捷签发入口（send/api 等上层用它，不关心 tenantId / 凭据来源）        */
+/* ==================================================================== */
+
+export interface GenerateUserSigOptions {
+  /** 租户标识（仅用于审计/多租户路由，签名算法本身不含它） */
+  tenantId?: string;
+  /** IM 账号（identifier） */
+  identifier: string;
+  expireSeconds?: number;
+  /** 缺省取 process.env.IM_SDKAPPID */
+  sdkAppId?: number;
+  /** 缺省取 process.env.IM_SECRETKEY；只在服务端内存中出现 */
+  secretKey?: string;
+  now?: number;
+}
+
+/**
+ * 签发 UserSig 的便捷包装：凭据可显式注入，也可从服务端环境变量取。
+ * 第二个参数保留为租户标识（与旧调用点 `sign(opts, tenantId)` 兼容）。
+ */
+export function generateUserSig(o: GenerateUserSigOptions, tenantId?: string): IssuedUserSig {
+  const sdkAppId = o.sdkAppId ?? Number(process.env.IM_SDKAPPID ?? 0);
+  const secretKey = o.secretKey ?? process.env.IM_SECRETKEY ?? '';
+  const opts: IssueOptions = {
+    identifier: o.identifier,
+    sdkAppId,
+    secretKey,
+    ...(o.expireSeconds !== undefined ? { expireSeconds: o.expireSeconds } : {}),
+    ...(o.now !== undefined ? { now: o.now } : {}),
+  };
+  // tenantId 目前不参与签名；保留参数以便多租户灰度时按租户取不同密钥。
+  void (tenantId ?? o.tenantId);
+  return issueUserSig(opts);
+}
