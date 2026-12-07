@@ -4,11 +4,13 @@
  * 为什么必须自己在服务端签：SecretKey 只允许存在于服务端内存（见 cloud/im/env.md）。
  * 桌面端只拿到 SDKAppID 与服务端签好的 UserSig；SecretKey 一步都不出服务端。
  *
- * 算法（腾讯云官方 TLSSigAPIv2，v2.0）：
- *   1. 待签串 = `TLS.ver=2.0\nTLS.identifier=<userId>\nTLS.sdkappid=<num>\nTLS.time=<now>\nTLS.expire=<sec>\n`
- *   2. sig = base64(HMAC-SHA256(secretKey, 待签串))
- *   3. 完整串 = 待签串 + `TLS.sig=<sig>\n`
- *   4. userSig = base64URL(完整串)（去掉 `=` 填充，`+`→`-`、`/`→`_`）
+ * 算法（腾讯云官方 TLSSigAPIv2，v2.0；2026-12-07 按官方示例对齐）：
+ *   1. doc = {"TLS.ver":"2.0","TLS.identifier":<id>,"TLS.sdkappid":<num>,"TLS.expire":<sec>,"TLS.time":<now>}
+ *   2. sig = base64(HMAC-SHA256(secretKey, JSON.stringify(doc)))   ← 对**原始 JSON** 签名
+ *   3. doc["TLS.sig"] = sig，再 base64(JSON.stringify(doc))
+ *   4. 输出把 `+`→`*`、`/`→`-`、去掉 `=`（腾讯约定，不是标准 base64url）
+ *
+ * 实测教训：四段式 `appid.identifier.expire.sig` 与行式 `TLS.ver=2.0\n...` 都会被判 70003。
  *
  * 本文件只做纯函数 + 明确的错误类型，方便单测；不读 .env（由 registry 注入凭据）。
  */
@@ -56,8 +58,35 @@ export interface IssuedUserSig {
   expireAt: number;
 }
 
-function b64url(input: Buffer): string {
-  return input.toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+/** 腾讯约定的编码：base64 后 `+`→`*`、`/`→`-`、去掉 `=`（不是标准 base64url）。 */
+function tencentBase64(input: Buffer): string {
+  return input
+    .toString('base64')
+    .replace(/\+/g, '*')
+    .replace(/\//g, '-')
+    .replace(/=+$/, '');
+}
+
+/** 反解腾讯约定编码；补齐 base64 填充。 */
+function tencentBase64Decode(value: string): string {
+  const normalized = value.replace(/\*/g, '+').replace(/-/g, '/');
+  const padded = normalized + '='.repeat((4 - (normalized.length % 4)) % 4);
+  return Buffer.from(padded, 'base64').toString('utf8');
+}
+
+/** 待签名 JSON（键顺序固定，校验时按同一顺序重建）。 */
+function signDoc(identifier: string, sdkAppId: number, expire: number, time: number): Record<string, string | number> {
+  return {
+    'TLS.ver': '2.0',
+    'TLS.identifier': identifier,
+    'TLS.sdkappid': sdkAppId,
+    'TLS.expire': expire,
+    'TLS.time': time,
+  };
+}
+
+function hmacBase64(secretKey: string, raw: string): string {
+  return createHmac('sha256', secretKey).update(raw, 'utf8').digest('base64');
 }
 
 function assertIdentifier(identifier: string): void {
@@ -78,8 +107,8 @@ export function issueUserSig(o: IssueOptions): IssuedUserSig {
   if (!Number.isInteger(o.sdkAppId) || o.sdkAppId <= 0) {
     throw new UserSigError('INVALID_ARGUMENT', 'sdkAppId 必须是正整数');
   }
-  if (typeof o.secretKey !== 'string' || o.secretKey.length < 16) {
-    // 占位符也在这里被拦住（`replace_with_secretkey_from_console` 长度够，故另判前缀）
+  if (typeof o.secretKey !== 'string' || o.secretKey.length < 8) {
+    // 占位符在下面单独拦（`replace_with_secretkey_from_console` 长度够，故另判前缀）
     throw new UserSigError('INVALID_SECRET', 'secretKey 缺失或长度不足');
   }
   if (o.secretKey.startsWith('replace_with_')) {
@@ -91,17 +120,12 @@ export function issueUserSig(o: IssueOptions): IssuedUserSig {
   }
 
   const now = o.now ?? Math.floor(Date.now() / 1000);
-  const plain =
-    `TLS.ver=2.0\n` +
-    `TLS.identifier=${o.identifier}\n` +
-    `TLS.sdkappid=${o.sdkAppId}\n` +
-    `TLS.time=${now}\n` +
-    `TLS.expire=${expire}\n`;
-  const sig = createHmac('sha256', o.secretKey).update(plain, 'utf8').digest('base64');
-  const full = `${plain}TLS.sig=${sig}\n`;
+  const doc = signDoc(o.identifier, o.sdkAppId, expire, now);
+  const sig = hmacBase64(o.secretKey, JSON.stringify(doc));
+  const signed = { ...doc, 'TLS.sig': sig };
 
   return {
-    userSig: b64url(Buffer.from(full, 'utf8')),
+    userSig: tencentBase64(Buffer.from(JSON.stringify(signed), 'utf8')),
     identifier: o.identifier,
     sdkAppId: o.sdkAppId,
     issuedAt: now,
@@ -117,31 +141,31 @@ export function verifyUserSig(userSig: string, o: { identifier: string; sdkAppId
   if (typeof userSig !== 'string' || userSig.length === 0) {
     throw new UserSigError('INVALID_ARGUMENT', 'userSig 不能为空');
   }
-  const padded = userSig.replace(/-/g, '+').replace(/_/g, '/');
-  const plain = Buffer.from(padded, 'base64').toString('utf8');
 
-  const grab = (key: string): string | undefined => {
-    const m = new RegExp(`^${key}=(.*)$`, 'm').exec(plain);
-    return m?.[1];
-  };
-  if (grab('TLS.ver') !== '2.0') throw new UserSigError('INVALID_USERSIG', '版本不是 2.0');
-  if (grab('TLS.identifier') !== o.identifier) throw new UserSigError('INVALID_USERSIG', 'identifier 不匹配');
-  if (grab('TLS.sdkappid') !== String(o.sdkAppId)) throw new UserSigError('INVALID_USERSIG', 'sdkappid 不匹配');
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(tencentBase64Decode(userSig));
+  } catch {
+    throw new UserSigError('INVALID_USERSIG', 'userSig 不是合法 JSON');
+  }
+  if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new UserSigError('INVALID_USERSIG', 'userSig 结构不是对象');
+  }
+  const doc = parsed as Record<string, unknown>;
 
-  const time = Number(grab('TLS.time'));
-  const expire = Number(grab('TLS.expire'));
-  const sig = grab('TLS.sig');
-  if (!sig || !Number.isFinite(time) || !Number.isFinite(expire)) {
+  if (doc['TLS.ver'] !== '2.0') throw new UserSigError('INVALID_USERSIG', '版本不是 2.0');
+  if (doc['TLS.identifier'] !== o.identifier) throw new UserSigError('INVALID_USERSIG', 'identifier 不匹配');
+  if (doc['TLS.sdkappid'] !== o.sdkAppId) throw new UserSigError('INVALID_USERSIG', 'sdkappid 不匹配');
+
+  const time = Number(doc['TLS.time']);
+  const expire = Number(doc['TLS.expire']);
+  const sig = doc['TLS.sig'];
+  if (typeof sig !== 'string' || sig.length === 0 || !Number.isFinite(time) || !Number.isFinite(expire)) {
     throw new UserSigError('INVALID_USERSIG', '缺少 TLS.time / TLS.expire / TLS.sig');
   }
 
-  const plainForSign =
-    `TLS.ver=2.0\n` +
-    `TLS.identifier=${o.identifier}\n` +
-    `TLS.sdkappid=${o.sdkAppId}\n` +
-    `TLS.time=${time}\n` +
-    `TLS.expire=${expire}\n`;
-  const expect = createHmac('sha256', o.secretKey).update(plainForSign, 'utf8').digest('base64');
+  // 按签发时的键顺序重建待签 JSON，再算 HMAC 比对
+  const expect = hmacBase64(o.secretKey, JSON.stringify(signDoc(o.identifier, o.sdkAppId, expire, time)));
   if (expect !== sig) throw new UserSigError('INVALID_USERSIG', '签名不匹配（被篡改或密钥不对）');
 
   const now = o.now ?? Math.floor(Date.now() / 1000);

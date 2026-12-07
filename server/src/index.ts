@@ -25,6 +25,7 @@ import { createRegistry } from './http/registry.js';
 import { currentTenantId } from './http/request-context.js';
 import { AuthService } from './auth/service.js';
 import { createAuthRoutes } from './auth/routes.js';
+import { createImBridge } from './im/bridge.js';
 import { CUSTOMER_CONFIRM_PAGES, createCustomerConfirmHandlers } from './page/customer-confirm.page.js';
 import { RULE_DRAFTS_PAGES, createRuleDraftsHandlers } from './page/rule-drafts.page.js';
 import { WAREHOUSE_RECEIVING_PAGES, createWarehouseReceivingHandlers } from './page/warehouse-receiving.page.js';
@@ -190,6 +191,11 @@ async function main(): Promise<void> {
       authProblem = `连库失败：${(e as Error).message}`;
     }
   }
+
+  // ── IM 端点（/api/im/*，独立前缀，不进 594 契约）────────────────────
+  // cloud/im 是独立 TS 工程，运行期动态加载；失败不阻塞起服，但日志显性提示。
+  const imBridge = await createImBridge(CLOUD_ROOT);
+  const imRoutes = imBridge.routes;
 
   // ── registry（M3 接线：有库则 43 条 NEEDS_REPOSITORY 变真可打）──────────
   // pgRepoDeps 工厂在**请求期**被调用：tenantId 从 ALS 取（会话租户），
@@ -398,7 +404,11 @@ async function main(): Promise<void> {
 
   const api = createApiServer({
     table, handlers, contractsDir, port,
-    beforeRoute: authRoutes ? (req, res, path) => authRoutes!.handle(req, res, path) : undefined,
+    beforeRoute: async (req, res, path) => {
+      if (authRoutes && (await authRoutes.handle(req, res, path))) return true;
+      if (imRoutes && (await imRoutes.handle(req, res, path))) return true;
+      return false;
+    },
     authorize,
   });
   const actual = await api.listen(port);
@@ -409,6 +419,11 @@ async function main(): Promise<void> {
     console.log(`  鉴权：/api/auth/{login,refresh,logout,whoami}（业务路由校验：${authMode === 'on' ? '开' : '关'}）`);
   } else {
     console.log('  鉴权：未启用（无 MES_DATABASE_URL）—— 内存模式，保留 M2 行为');
+  }
+  if (imRoutes) {
+    console.log(`  IM：/api/im/{health,usersig,send,scan,archive/status}（加载自 ${imBridge.loadedFrom ?? 'cloud/im'}）`);
+  } else {
+    console.log(`  IM：未加载 —— ${imBridge.problem ?? '未知原因'}`);
   }
 
   const shutdown = (): void => {

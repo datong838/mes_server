@@ -1,6 +1,7 @@
 import { createHmac, randomUUID } from 'node:crypto';
 import { request as httpsRequest } from 'node:https';
 import { URL } from 'node:url';
+import { issueUserSig } from '../auth/usersig.js';
 
 export const IM_CONSOLE_HOST = 'console.tim.qq.com';
 export const GROUP_EVENT_PATH = '/v4/group_open_http_svc/get_group_event';
@@ -148,12 +149,26 @@ function hmacSha256Base64Url(key: string, payload: string): string {
 }
 
 /**
- * 生成管理员 UserSig。
+ * 生成**真实可用**的 UserSig（腾讯云 TLSSigAPIv2，v2.0）。
+ *
+ * 2026-12-07 实测教训：四段式 `appid.identifier.expire.sig` 会被判 70003
+ * 「The UserSig in use is illegal」；必须用 auth/usersig.ts 的 TLSSig 实现
+ * （HMAC over JSON + `+`→`*` / `/`→`-`）。此处唯一来源，避免两套签名漂移。
+ */
+function buildRealUserSig(creds: ImAppCredentials, expireSeconds: number): string {
+  return issueUserSig({
+    identifier: creds.adminIdentifier,
+    sdkAppId: creds.sdkAppId,
+    secretKey: creds.secretKey,
+    expireSeconds,
+  }).userSig;
+}
+
+/**
+ * 轻量签名助手（**非**腾讯原生格式，仅用于测试/排障比对）。
  *
  * 契约（poll/fetch.test.ts）：返回 `appid.identifier.expire.signature` 四段，
- * 其中 expire 是**绝对过期时刻**（秒级），signature 为 HMAC-SHA256 的 base64url。
- * 说明：这是本项目对 TLS 签名串的工程化封装（便于断言与排障），与腾讯云原生
- * base64(TLSSig) 的差异由 `auth/usersig.ts` 负责；此处只保证 REST 轮询可用且可测。
+ * expire 为绝对过期时刻（秒级）。真实调用请用 buildRealUserSig（内部已切换）。
  */
 export function genAdminUserSig(creds: ImAppCredentials, expireSeconds = 3600): string {
   if (creds == null || typeof creds !== 'object') {
@@ -189,7 +204,7 @@ function validateCredentials(creds: ImAppCredentials): void {
   if (typeof creds.secretKey !== 'string' || creds.secretKey.length === 0) {
     throw new PollError('INVALID_CREDENTIALS', 'secretKey must be a non-empty string');
   }
-  if (typeof creds.adminIdentifier !== 'string' || creds.adminIdentifier.length === 0) {
+  if (typeof creds.adminIdentifier !== 'string' || creds.adminIdentifier.trim().length === 0) {
     throw new PollError('INVALID_CREDENTIALS', 'adminIdentifier must be a non-empty string');
   }
 }
@@ -303,7 +318,8 @@ export async function fetchGroupEvents(
   validateCredentials(creds);
   const { fromSeq, limit, timeoutMs } = validateOptions(options);
 
-  const userSig = genAdminUserSig(creds);
+  // 真实调用必须用 TLSSig（四段式会被腾讯云判 70003），见 buildRealUserSig 注释。
+  const userSig = buildRealUserSig(creds, 3600);
   const random = Math.floor(Math.random() * 4294967296);
   const url = buildUrl(creds, userSig, random);
   const body = JSON.stringify({ Seq: fromSeq, ReqMsgNumber: limit });

@@ -26,8 +26,12 @@ export function isCursorError<T>(value: T | CursorError): value is CursorError {
   return value instanceof CursorError;
 }
 
+/**
+ * 初始游标：必须是**确定性**值（updatedAt=0 表示"从未写过"）。
+ * 原先用 Date.now()，导致「无文件 → readCursor() 与 initialCursor() 跨毫秒比较」偶发不等。
+ */
 export function initialCursor(): CursorState {
-  return { seq: 0, updatedAt: Date.now() };
+  return { seq: 0, updatedAt: 0 };
 }
 
 function assertPath(filePath: string): void {
