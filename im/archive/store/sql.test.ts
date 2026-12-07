@@ -100,8 +100,8 @@ describe('PgArchiveStore', () => {
     const insert = pool.calls.find((c) => c.text.includes('INSERT INTO'))!;
     expect(insert.params).toHaveLength(20);
     expect(insert.text).toContain('ON CONFLICT DO NOTHING');
-    // payload 走 JSONB，文本内容在 payload.text 里（扫描依赖这个键）
-    expect(insert.params[7]).toBe(JSON.stringify({ a: 1 }));
+    // payload 走 JSONB，且显式带上归一化文本（扫描依赖 payload->>'text'）
+    expect(insert.params[7]).toBe(JSON.stringify({ a: 1, text: 'a' }));
   });
 
   it('listByGroup 映射成扫描用的消息结构', async () => {

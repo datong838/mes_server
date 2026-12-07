@@ -132,7 +132,9 @@ export class PgArchiveStore {
         m.msgId,
         m.senderId,
         m.msgType,
-        JSON.stringify(m.raw ?? {}),
+        // payload 里显式带上归一化文本：扫描按 payload->>'text' 取文，
+        // 上游原文（可能没有 text 字段）一并保留在 raw 的其它键里。
+        JSON.stringify({ ...(m.raw ?? {}), text: m.text ?? '' }),
         m.eventTime,
         now,
       );
