@@ -159,6 +159,8 @@ function bearerOf(req: IncomingMessage): string | null {
 
 async function main(): Promise<void> {
   const port = Number(arg('--port', '8080'));
+  // 默认只绑本机；局域网联调显式传 --host 0.0.0.0（无鉴权模式请勿在不可信网络使用）
+  const host = arg('--host', process.env.MES_HOST ?? '127.0.0.1');
   const contractsDir = join(CLOUD_ROOT, 'contracts', 'schemas');
   const designIndex = join(CLOUD_ROOT, 'contracts', 'INDEX.json');
   const restMap = join(HERE, 'http', 'rest-map.json');
@@ -413,7 +415,7 @@ async function main(): Promise<void> {
   };
 
   const api = createApiServer({
-    table, handlers, contractsDir, port,
+    table, handlers, contractsDir, port, host,
     beforeRoute: async (req, res, path) => {
       if (authRoutes && (await authRoutes.handle(req, res, path))) return true;
       if (imRoutes && (await imRoutes.handle(req, res, path))) return true;
@@ -422,7 +424,7 @@ async function main(): Promise<void> {
     authorize,
   });
   const actual = await api.listen(port);
-  console.log(`\n✓ 监听 http://127.0.0.1:${actual}（只绑本地）`);
+  console.log(`\n✓ 监听 http://${host}:${actual}${host === '127.0.0.1' ? '（只绑本地）' : '（局域网可访问，无鉴权，注意网络环境）'}`);
   console.log(`  契约入口：POST/GET /api/cmd/<api_id>（594 条；${routeable} 条可打 + ${needsRepo.length} 条 501 NEEDS_REPOSITORY + ${table.stats.contract - routeable - needsRepo.length} 条 501 NOT_IMPLEMENTED）`);
   console.log(`  REST 入口：/api/tnet/*（239 条全部四态错误，M4 映射后翻绿）`);
   if (authService) {
