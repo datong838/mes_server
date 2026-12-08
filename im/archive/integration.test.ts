@@ -65,20 +65,15 @@ afterEach(() => {
 
 describe('存档链路联调', () => {
   it('拉取 → 落库 → 对账 → 扫描，全链路贯通', async () => {
-    // 上游两页：第一页 3 条（含 1 条违规），第二页 1 条
-    let call = 0;
-    setHttpTransport(async () => {
-      call += 1;
-      if (call === 1) {
-        return makeReply([
-          textMsg(1, 'm_1001', '今天天气不错'),
-          textMsg(2, 'm_1002', '内部报价单别外传'),
-          textMsg(3, 'agent_qa_assistant', '已收到，稍后确认'),
-        ]);
-      }
-      if (call === 2) return makeReply([textMsg(4, 'm_1001', '好的')]);
-      return makeReply([]);
-    });
+    // 上游行为对齐真实接口：每次只回「最新 N 条」（4 条，含 1 条违规）
+    setHttpTransport(async () =>
+      makeReply([
+        textMsg(1, 'm_1001', '今天天气不错'),
+        textMsg(2, 'm_1002', '内部报价单别外传'),
+        textMsg(3, 'agent_qa_assistant', '已收到，稍后确认'),
+        textMsg(4, 'm_1001', '好的'),
+      ]),
+    );
 
     const store = makeMemoryStore();
     const summary = await runArchivePull(
@@ -129,7 +124,6 @@ describe('存档链路联调', () => {
     expect(alerts).toEqual(['cost-quote-leak']);
 
     // 重复跑：幂等，不重复落库、不重复告警
-    call = 0;
     const again = await runArchivePull(
       {
         pull: {

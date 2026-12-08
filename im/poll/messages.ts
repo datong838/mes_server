@@ -95,10 +95,15 @@ function normalizeMessage(groupId: string, raw: unknown): NormalizedMessage | nu
   const randomRaw = raw['MsgRandom'];
   const msgRandom = typeof randomRaw === 'number' ? randomRaw : Number(randomRaw);
 
-  const msgTypeRaw = typeof raw['MsgType'] === 'string' ? raw['MsgType'] : '';
+  // 群消息的元素类型在 MsgBody[0].MsgType 里，顶层常常没有 MsgType
+  const bodyRaw = raw['MsgBody'];
+  const firstElem = Array.isArray(bodyRaw) && isRecord(bodyRaw[0]) ? (bodyRaw[0] as Record<string, unknown>) : undefined;
+  const elemType = typeof firstElem?.['MsgType'] === 'string' ? (firstElem['MsgType'] as string) : '';
+  const msgTypeRaw = typeof raw['MsgType'] === 'string' ? raw['MsgType'] : elemType;
   const msgType = MSG_TYPE_MAP[msgTypeRaw] ?? (msgTypeRaw === '' ? 'unknown' : msgTypeRaw);
 
-  const timeRaw = raw['MsgTime'];
+  // 实测字段名是 MsgTimeStamp（不是文档示例里的 MsgTime），两者都兼容
+  const timeRaw = raw['MsgTimeStamp'] ?? raw['MsgTime'];
   const timeNum = typeof timeRaw === 'number' ? timeRaw : Number(timeRaw);
   const eventTime = Number.isFinite(timeNum) ? Math.floor(timeNum > 1e12 ? timeNum : timeNum * 1000) : Date.now();
 
@@ -219,7 +224,8 @@ export async function fetchGroupMessages(
     );
   }
 
-  const list = parsed['MsgList'];
+  // 实测：该接口返回 RspMsgList（文档示例写 MsgList），两者都兼容
+  const list = parsed['RspMsgList'] ?? parsed['MsgList'];
   const messages: NormalizedMessage[] = [];
   if (Array.isArray(list)) {
     for (const item of list) {
@@ -230,7 +236,7 @@ export async function fetchGroupMessages(
       }
     }
   } else if (list !== undefined && list !== null) {
-    throw new PollError('PARSE_ERROR', 'MsgList must be an array');
+    throw new PollError('PARSE_ERROR', 'RspMsgList must be an array');
   }
 
   messages.sort((a, b) => a.seq - b.seq);
@@ -240,5 +246,8 @@ export async function fetchGroupMessages(
     if (message.seq > maxSeq) maxSeq = message.seq;
   }
 
-  return { messages, lastSeq: maxSeq, hasMore: messages.length >= count };
+  // 该接口只返回"最新 N 条"，LastMsgSeq/LastMsgTime 实测不生效（无回溯能力）。
+  // 因此按"每次拉最新一页 + seq 去重"设计：不声明 hasMore，避免上层死循环翻页；
+  // 缺口由存档层按已有 SEQ 检测并如实报 unresolved。
+  return { messages, lastSeq: maxSeq, hasMore: false };
 }

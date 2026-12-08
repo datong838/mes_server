@@ -4,17 +4,26 @@
  * 为什么必须自己在服务端签：SecretKey 只允许存在于服务端内存（见 cloud/im/env.md）。
  * 桌面端只拿到 SDKAppID 与服务端签好的 UserSig；SecretKey 一步都不出服务端。
  *
- * 算法（腾讯云官方 TLSSigAPIv2，v2.0；2026-12-07 按官方示例对齐）：
- *   1. doc = {"TLS.ver":"2.0","TLS.identifier":<id>,"TLS.sdkappid":<num>,"TLS.expire":<sec>,"TLS.time":<now>}
- *   2. sig = base64(HMAC-SHA256(secretKey, JSON.stringify(doc)))   ← 对**原始 JSON** 签名
- *   3. doc["TLS.sig"] = sig，再 base64(JSON.stringify(doc))
- *   4. 输出把 `+`→`*`、`/`→`-`、去掉 `=`（腾讯约定，不是标准 base64url）
+ * 算法（**以官方 npm 包 tls-sig-api-v2 为准，2026-12-08 逐行对拍**）：
+ *   1. 待签串（注意是 `:` 分隔 + 换行，不含 TLS.ver）：
+ *        TLS.identifier:<id>\n
+ *        TLS.sdkappid:<num>\n
+ *        TLS.time:<now>\n
+ *        TLS.expire:<expire>\n
+ *   2. sig = base64(HMAC-SHA256(secretKey, 待签串))
+ *   3. doc = { "TLS.ver":"2.0", "TLS.identifier", "TLS.sdkappid", "TLS.time", "TLS.expire", "TLS.sig" }
+ *   4. userSig = escape(base64( **zlib.deflate(JSON.stringify(doc))** ))
+ *         escape: `+`→`*`、`/`→`-`、`=`→`_`
  *
- * 实测教训：四段式 `appid.identifier.expire.sig` 与行式 `TLS.ver=2.0\n...` 都会被判 70003。
+ * 踩过的坑（全部实测 70003）：
+ *   - HMAC over JSON（少一层行式串）
+ *   - 不做 zlib 压缩（服务端 inflate 失败 → 判"非法/解析失败"）
+ *   - 把 `=` 直接删掉而不是换成 `_`
  *
  * 本文件只做纯函数 + 明确的错误类型，方便单测；不读 .env（由 registry 注入凭据）。
  */
 import { createHmac } from 'node:crypto';
+import { deflateSync, inflateSync } from 'node:zlib';
 
 export class UserSigError extends Error {
   readonly code:
@@ -58,35 +67,45 @@ export interface IssuedUserSig {
   expireAt: number;
 }
 
-/** 腾讯约定的编码：base64 后 `+`→`*`、`/`→`-`、去掉 `=`（不是标准 base64url）。 */
-function tencentBase64(input: Buffer): string {
-  return input
-    .toString('base64')
-    .replace(/\+/g, '*')
-    .replace(/\//g, '-')
-    .replace(/=+$/, '');
+/** 腾讯约定的转义：`+`→`*`、`/`→`-`、`=`→`_`（注意是下划线，不是删除）。 */
+function tencentEscape(input: string): string {
+  return input.replace(/\+/g, '*').replace(/\//g, '-').replace(/=/g, '_');
 }
 
-/** 反解腾讯约定编码；补齐 base64 填充。 */
-function tencentBase64Decode(value: string): string {
-  const normalized = value.replace(/\*/g, '+').replace(/-/g, '/');
-  const padded = normalized + '='.repeat((4 - (normalized.length % 4)) % 4);
-  return Buffer.from(padded, 'base64').toString('utf8');
+/** 反解腾讯约定转义。 */
+function tencentUnescape(value: string): string {
+  return value.replace(/\*/g, '+').replace(/-/g, '/').replace(/_/g, '=');
 }
 
-/** 待签名 JSON（键顺序固定，校验时按同一顺序重建）。 */
-function signDoc(identifier: string, sdkAppId: number, expire: number, time: number): Record<string, string | number> {
-  return {
-    'TLS.ver': '2.0',
-    'TLS.identifier': identifier,
-    'TLS.sdkappid': sdkAppId,
-    'TLS.expire': expire,
-    'TLS.time': time,
-  };
+/** 待签名串（与官方 _hmacsha256 完全一致：`:` 分隔、每行结尾换行、不含 TLS.ver）。 */
+function contentToBeSigned(identifier: string, sdkAppId: number, time: number, expire: number): string {
+  let s = `TLS.identifier:${identifier}\n`;
+  s += `TLS.sdkappid:${sdkAppId}\n`;
+  s += `TLS.time:${time}\n`;
+  s += `TLS.expire:${expire}\n`;
+  return s;
 }
 
 function hmacBase64(secretKey: string, raw: string): string {
   return createHmac('sha256', secretKey).update(raw, 'utf8').digest('base64');
+}
+
+/** 组装 sigDoc（键顺序与官方一致：ver → identifier → sdkappid → time → expire → sig）。 */
+function buildDoc(
+  identifier: string,
+  sdkAppId: number,
+  time: number,
+  expire: number,
+  sig: string,
+): Record<string, string | number> {
+  return {
+    'TLS.ver': '2.0',
+    'TLS.identifier': identifier,
+    'TLS.sdkappid': sdkAppId,
+    'TLS.time': time,
+    'TLS.expire': expire,
+    'TLS.sig': sig,
+  };
 }
 
 function assertIdentifier(identifier: string): void {
@@ -120,12 +139,12 @@ export function issueUserSig(o: IssueOptions): IssuedUserSig {
   }
 
   const now = o.now ?? Math.floor(Date.now() / 1000);
-  const doc = signDoc(o.identifier, o.sdkAppId, expire, now);
-  const sig = hmacBase64(o.secretKey, JSON.stringify(doc));
-  const signed = { ...doc, 'TLS.sig': sig };
+  const sig = hmacBase64(o.secretKey, contentToBeSigned(o.identifier, o.sdkAppId, now, expire));
+  const doc = buildDoc(o.identifier, o.sdkAppId, now, expire, sig);
+  const userSig = tencentEscape(deflateSync(Buffer.from(JSON.stringify(doc), 'utf8')).toString('base64'));
 
   return {
-    userSig: tencentBase64(Buffer.from(JSON.stringify(signed), 'utf8')),
+    userSig,
     identifier: o.identifier,
     sdkAppId: o.sdkAppId,
     issuedAt: now,
@@ -144,9 +163,10 @@ export function verifyUserSig(userSig: string, o: { identifier: string; sdkAppId
 
   let parsed: unknown;
   try {
-    parsed = JSON.parse(tencentBase64Decode(userSig));
+    const compressed = Buffer.from(tencentUnescape(userSig), 'base64');
+    parsed = JSON.parse(inflateSync(compressed).toString('utf8'));
   } catch {
-    throw new UserSigError('INVALID_USERSIG', 'userSig 不是合法 JSON');
+    throw new UserSigError('INVALID_USERSIG', 'userSig 解压/解析失败');
   }
   if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
     throw new UserSigError('INVALID_USERSIG', 'userSig 结构不是对象');
@@ -164,8 +184,8 @@ export function verifyUserSig(userSig: string, o: { identifier: string; sdkAppId
     throw new UserSigError('INVALID_USERSIG', '缺少 TLS.time / TLS.expire / TLS.sig');
   }
 
-  // 按签发时的键顺序重建待签 JSON，再算 HMAC 比对
-  const expect = hmacBase64(o.secretKey, JSON.stringify(signDoc(o.identifier, o.sdkAppId, expire, time)));
+  // 按官方行式串重建待签内容，再算 HMAC 比对
+  const expect = hmacBase64(o.secretKey, contentToBeSigned(o.identifier, o.sdkAppId, time, expire));
   if (expect !== sig) throw new UserSigError('INVALID_USERSIG', '签名不匹配（被篡改或密钥不对）');
 
   const now = o.now ?? Math.floor(Date.now() / 1000);

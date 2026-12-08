@@ -90,6 +90,35 @@ describe('fetchGroupMessages', () => {
     expect(result.messages[0]?.text).toBe('');
   });
 
+  it('兼容实测字段 RspMsgList / MsgTimeStamp（与文档示例不同）', async () => {
+    setHttpTransport(async () => ({
+      statusCode: 200,
+      body: JSON.stringify({
+        ActionStatus: 'OK',
+        ErrorCode: 0,
+        GroupId: 'g-1',
+        IsFinished: 1,
+        RspMsgList: [
+          {
+            From_Account: 'administrator',
+            MsgSeq: 3,
+            MsgRandom: 20261210,
+            MsgTimeStamp: 1796690379,
+            MsgBody: [{ MsgType: 'TIMTextElem', MsgContent: { Text: '内部报价 测试三' } }],
+          },
+        ],
+      }),
+    }));
+
+    const result = await fetchGroupMessages(creds, 'g-1', { lastSeq: 0, count: 20 });
+    expect(result.messages).toHaveLength(1);
+    expect(result.messages[0]?.seq).toBe(3);
+    expect(result.messages[0]?.text).toBe('内部报价 测试三');
+    expect(result.messages[0]?.eventTime).toBe(1796690379000);
+    // 群消息顶层没有 MsgType，类型取自 MsgBody[0]
+    expect(result.messages[0]?.msgType).toBe('text');
+  });
+
   it('参数非法与上游失败都映射成 PollError', async () => {
     setHttpTransport(async () => reply([]));
 
