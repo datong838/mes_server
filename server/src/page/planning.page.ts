@@ -93,6 +93,45 @@ async function processDict(pool: Pool): Promise<{ byCode: Map<string, string>; b
 }
 
 /** 产能（工序×日完工）+ 需求（gyPath 工序链上的订货量）。 */
+/**
+ * F29/P8：每工序熟练人选（statWorkerDaily 近 90 天口径）。
+ * 为什么不用 statWorkerMonthly.topProcesses：那是「月度工时 top 工序」列表——工序 25 近 3 月
+ * 仅 8 人出现且基本单月（T258 单月 eff=7.67 会拉爆均值），作人选面不可行。
+ * daily.processes 逐日全量：近 90 天 11,328 行 / 237 人；工序 25 参与即 70 人。
+ * 排序 = 总分钟（稳定投入）；同报天数与日均分钟一起返回，口径透明。
+ */
+async function skilledWorkersByProcess(pool: Pool): Promise<Map<string, Array<{
+  workerCode: string; workerName: string; days: number; totalMinutes: number; avgMinutesPerDay: number;
+}>>> {
+  const rows = await pool.query<{
+    proc: string; wc: string; wn: string | null; days: string; total: string;
+  }>(
+    `with w as (
+       select (tp->>'code') as proc, r.doc->>'workerCode' as wc, r.doc->>'workerName' as wn,
+              (tp->>'minutes')::numeric as mins
+         from records_data r,
+              jsonb_array_elements(r.doc->'processes') tp
+        where r.tenant_id=$1 and r.kind='statWorkerDaily'
+          and r.doc->>'date' >= to_char(now() - interval '90 days', 'YYYY-MM-DD')
+     ), agg as (
+       select proc, wc, max(wn) as wn, count(*) as days, sum(mins) as total
+         from w group by 1, 2
+     )
+     select proc, wc, wn, days::text, total::text from agg`,
+    [currentTenantId()],
+  );
+  const byProc = new Map<string, Array<{ workerCode: string; workerName: string; days: number; totalMinutes: number; avgMinutesPerDay: number }>>();
+  for (const r of rows.rows) {
+    const days = Number(r.days);
+    const total = Number(r.total);
+    const list = byProc.get(r.proc) ?? [];
+    list.push({ workerCode: r.wc, workerName: r.wn ?? '', days, totalMinutes: total, avgMinutesPerDay: days > 0 ? Math.round(total / days) : 0 });
+    byProc.set(r.proc, list);
+  }
+  for (const list of byProc.values()) list.sort((a, b) => b.totalMinutes - a.totalMinutes);
+  return byProc;
+}
+
 async function processLoads(pool: Pool): Promise<{ loads: ProcessLoad[]; unmatchedNames: string[]; gyPathGroups: number }> {
   const caps = await pool.query<{
     gydm: string; days: string; fin: string; avg: string; peak: string; low: string;
@@ -169,9 +208,14 @@ export function createPlanningHandlers(pool: Pool): Map<string, HandlerFn> {
     const page = Math.max(1, num(query?.page, 1));
     const pageSize = Math.min(200, num(query?.pageSize, 20));
     const wantStatus = str(query?.status);
+    // F29：'all' 是前端默认全集语义，不是实状态值（59 条候选默认 pending；
+    // 传 status=all 时按 0 条过滤是端点把语义值当实值的老 bug，一并修掉）
+    const statusFilter = wantStatus && wantStatus !== 'all' ? wantStatus : '';
     const kw = str(query?.keyword)?.toLowerCase();
 
     const { loads, unmatchedNames, gyPathGroups } = await processLoads(pool);
+    // F29/P8：每工序熟练人选（近 90 天 daily 口径；无匹配工序返回空数组——工序码域 46/59 交集，如实）
+    const skilled = await skilledWorkersByProcess(pool);
     const store = storeOf();
     const decisions = await store.list<Record<string, unknown>>(KIND_SCHEDULE_DECISION, { limit: 2000 });
     const dMap = new Map(decisions.map((r) => [r.key, r.doc]));
@@ -179,6 +223,11 @@ export function createPlanningHandlers(pool: Pool): Map<string, HandlerFn> {
 
     const items = loads.map((l) => {
       const d = dMap.get(l.gydm);
+      const sk = skilled.get(l.gydm) ?? [];
+      const skTop = sk.slice(0, 5);
+      const skStats = sk.length
+        ? { workers: sk.length, days: sk.reduce((a, b) => a + b.days, 0), totalMinutes: sk.reduce((a, b) => a + b.totalMinutes, 0) }
+        : null;
       return {
         id: l.gydm,
         planName: `${l.name || l.gydm} 工序产能方案`,
@@ -198,9 +247,12 @@ export function createPlanningHandlers(pool: Pool): Map<string, HandlerFn> {
           demandKg: l.demandKg,
           demandOrders: l.demandOrders,
           estimatedDays: l.avgPerDay > 0 ? round2(l.demandKg / l.avgPerDay) : null,
+          /** F29/P8：本工序熟练人选（近 90 天 daily 总工时 top5；无匹配为空数组） */
+          skilledWorkers: skTop,
+          processSkillStats: skStats,
         },
       };
-    }).filter((x) => (wantStatus ? x.status === wantStatus : true))
+    }).filter((x) => (statusFilter ? x.status === statusFilter : true))
       .filter((x) => (kw ? `${x.planName}${x.detail.processCode}${x.detail.processName}`.toLowerCase().includes(kw) : true));
 
     const start = (page - 1) * pageSize;
@@ -373,6 +425,9 @@ export function createPlanningHandlers(pool: Pool): Map<string, HandlerFn> {
     const page = Math.max(1, num(query?.page, 1));
     const pageSize = Math.min(200, num(query?.pageSize, 20));
     const wantStatus = str(query?.status);
+    // F29：'all' 是前端默认全集语义，不是实状态值（59 条候选默认 pending；
+    // 传 status=all 时按 0 条过滤是端点把语义值当实值的老 bug，一并修掉）
+    const statusFilter = wantStatus && wantStatus !== 'all' ? wantStatus : '';
     const kw = str(query?.keyword);
     const { loads } = await processLoads(pool);
     const items = loads.map((l) => {
@@ -497,6 +552,9 @@ export function createPlanningHandlers(pool: Pool): Map<string, HandlerFn> {
     const page = Math.max(1, num(query?.page, 1));
     const pageSize = Math.min(200, num(query?.pageSize, 20));
     const wantStatus = str(query?.status);
+    // F29：'all' 是前端默认全集语义，不是实状态值（59 条候选默认 pending；
+    // 传 status=all 时按 0 条过滤是端点把语义值当实值的老 bug，一并修掉）
+    const statusFilter = wantStatus && wantStatus !== 'all' ? wantStatus : '';
     const r = await pool.query<{ key: string; doc: Record<string, unknown> }>(
       `select key, doc from records_data
         where tenant_id=$1 and kind='legacy.full.pubBankAccount'
@@ -521,7 +579,7 @@ export function createPlanningHandlers(pool: Pool): Map<string, HandlerFn> {
       verifiedAt: null,
       createdAt: '',
       };
-    }).filter((x) => (wantStatus ? x.status === wantStatus : true));
+    }).filter((x) => (statusFilter ? x.status === statusFilter : true));
     const start = (page - 1) * pageSize;
     return {
       items: items.slice(start, start + pageSize),
