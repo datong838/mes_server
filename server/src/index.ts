@@ -153,6 +153,7 @@ import { OPENING_STOCK_PAGES, createOpeningStockHandlers } from './page/opening-
 import { AUX_LEDGER_PAGES, createAuxLedgerHandlers } from './page/aux-ledger.page.js';
 import { MATERIAL_REQUISITION_PAGES, createMaterialRequisitionHandlers } from './page/material-requisition.page.js';
 import { ENGINEERING_ROUTE_SOURCE_PAGES, createEngineeringRouteSourceHandlers } from './page/engineering-route-source.page.js';
+import { AI_REVIEW_PAGES, createAiReviewHandlers } from './page/ai-review.page.js';
 import { PROCESS_STANDARD_PAGES, createProcessStandardHandlers } from './page/product-process-standard.page.js';
 import { ORDER_TRANSFER_PAGES, createOrderTransferHandlers } from './page/order-transfer.page.js';
 import { JOB_FACTOR_PAGES, createJobFactorHandlers } from './page/job-factor.page.js';
@@ -599,6 +600,8 @@ async function main(): Promise<void> {
       // 物料需求申请（内部要料）：三表已迁，补读端点（2026-12-09）
       { defs: MATERIAL_REQUISITION_PAGES, make: createMaterialRequisitionHandlers },
       { defs: ENGINEERING_ROUTE_SOURCE_PAGES, make: createEngineeringRouteSourceHandlers },
+      // F28：AI 辅助核对真执行（可插拔增值模块——无 .env 时 503 AI_MODULE_DISABLED）
+      { defs: AI_REVIEW_PAGES, make: (poolArg: Pool) => createAiReviewHandlers(poolArg, CLOUD_ROOT) },
       { defs: PROCESS_STANDARD_PAGES, make: createProcessStandardHandlers },
       { defs: ORDER_TRANSFER_PAGES, make: createOrderTransferHandlers },
       { defs: JOB_FACTOR_PAGES, make: createJobFactorHandlers },
