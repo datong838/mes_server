@@ -95,7 +95,9 @@ async function moldUsageMap(pool: Pool): Promise<Map<string, {
             max(coalesce(doc->>'cldm','')) mat,
             max(coalesce(doc->>'mjzt','')) st
        from records_data where tenant_id=$1 and kind='legacy.full.mjsyjl'
-      group by 1`, [currentTenantId()]);
+      group by 1
+      -- F26/P6：最近使用的模具在前（原先无排序，库返回顺序=老数据优先）
+      order by max(coalesce(doc->>'zdrq','')) desc nulls last`, [currentTenantId()]);
   return new Map(r.rows.map((x) => [x.mjbh, {
     uses: Number(x.uses), shots: Number(x.shots), tons: Number(x.tons),
     first: x.first, last: x.last, material: x.mat, stateRaw: x.st,

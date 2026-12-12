@@ -488,7 +488,10 @@ export function createP2GapHandlers(pool: Pool): Map<string, HandlerFn> {
               min(coalesce(doc->>'pmno','')) pmno
          from records_data where tenant_id=$1 and kind='legacy.full.khddPmDetails'
           and btrim(coalesce(doc->>'prjNo','')) <> ''
-        group by 1`, [tenantId]);
+        group by 1
+        -- F26/P6：时间倒序，最新完成的项目排最前（原先无排序，首屏是老数据）
+        order by max(left(coalesce(doc->>'finishedPmDate',''),10)) desc nulls last`,
+      [tenantId]);
 
     // 完工侧：按 prjNo 汇总（实际量 weight、行数、最早完工日）
     const done = await pool.query<{ prj: string; actualw: string; n: string; fdate: string }>(
