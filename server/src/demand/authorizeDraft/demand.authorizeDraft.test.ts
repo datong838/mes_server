@@ -1,133 +1,113 @@
-import { describe, it, expect } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import {
-  InMemoryDemandRepo,
-  AuthorizeDraftService,
-  AuthorizeDraftHandler,
-  createAuthorizeDraftHandler,
-  validateRequest,
-  type DemandRecord,
-  type AuthorizeDraftRequest,
+  DEMAND_AUTHORIZE_DRAFT_COMMAND_CODE,
+  createDemandAuthorizeDraftHandler,
+  handleDemandAuthorizeDraft,
+  resetDemandAuthorizeDraftStore,
 } from './demand.authorizeDraft.handler.js';
 
-function seedRecord(overrides?: Partial<DemandRecord>): DemandRecord {
+/** 契约形状测试（2026-12-10 重写）。原测试测的是普通 DTO + Service/Handler 分层，已废弃。 */
+const DOC = { refId: 'urn:test:doc:1', refType: 'document', schemaVersion: 'v1' };
+const GUARD_WITH_APPROVAL = { refId: 'urn:test:guard:1', refType: 'guard', approvalRef: 'APR-2026-001' };
+
+function buildRequest(overrides: Record<string, unknown> = {}): Record<string, unknown> {
   return {
-    demandId: 'D-1001',
-    tenantId: 'T-1',
-    status: 'draft',
-    authorizedBy: null,
-    authorizedAt: null,
-    version: 1,
+    schemaVersion: 'u22-sales-engineering-plan.design.1',
+    commandCode: DEMAND_AUTHORIZE_DRAFT_COMMAND_CODE,
+    businessIntent: DOC,
+    source: DOC,
+    guard: GUARD_WITH_APPROVAL,
+    nativeRequest: { idempotencyKey: 'auth-1', draftId: 'draft-A' },
     ...overrides,
   };
 }
 
-function validRequest(overrides?: Partial<AuthorizeDraftRequest>): AuthorizeDraftRequest {
-  return {
-    demandId: 'D-1001',
-    tenantId: 'T-1',
-    operatorId: 'U-9',
-    idempotencyKey: 'idem-1',
-    ...overrides,
-  };
-}
+beforeEach(() => {
+  resetDemandAuthorizeDraftStore();
+});
 
-describe('demand.authorizeDraft validateRequest', () => {
-  it('accepts a valid request', () => {
-    const res = validateRequest(validRequest());
-    expect(res.ok).toBe(true);
-    if (res.ok) {
-      expect(res.value.demandId).toBe('D-1001');
-      expect(res.value.tenantId).toBe('T-1');
-    }
+describe('demand.authorizeDraft · 校验', () => {
+  it('空对象 → INVALID_REQUEST 指到 $.schemaVersion', async () => {
+    const r = await handleDemandAuthorizeDraft({});
+    expect(r.ok).toBe(false);
+    if (r.ok) return;
+    expect(r.error.code).toBe('DEMAND_AUTHORIZE_DRAFT_INVALID_REQUEST');
+    expect(r.error.path).toBe('$.schemaVersion');
   });
 
-  it('rejects non-object input', () => {
-    const res = validateRequest(null);
-    expect(res.ok).toBe(false);
-    if (!res.ok) {
-      expect(res.code).toBe('INVALID_ARGUMENT');
-    }
+  it('commandCode 不对 → 拒绝', async () => {
+    const r = await handleDemandAuthorizeDraft(buildRequest({ commandCode: 'demand.reviseDraft' }));
+    expect(r.ok).toBe(false);
   });
 
-  it('rejects missing idempotencyKey', () => {
-    const res = validateRequest({ demandId: 'D-1', tenantId: 'T-1', operatorId: 'U-1' });
-    expect(res.ok).toBe(false);
-    if (!res.ok) {
-      expect(res.code).toBe('INVALID_ARGUMENT');
-      expect(res.message).toContain('idempotencyKey');
-    }
+  it('未知字段 → 拒绝', async () => {
+    const r = await handleDemandAuthorizeDraft(buildRequest({ extra: 1 }));
+    expect(r.ok).toBe(false);
   });
 });
 
-describe('demand.authorizeDraft service', () => {
-  it('authorizes a draft demand', async () => {
-    const repo = new InMemoryDemandRepo([seedRecord()]);
-    const service = new AuthorizeDraftService(repo, () => '2024-01-01T00:00:00.000Z');
-    const res = await service.authorize(validRequest());
-    expect(res.ok).toBe(true);
-    if (res.ok) {
-      expect(res.data.status).toBe('authorized');
-      expect(res.data.authorizedBy).toBe('U-9');
-      expect(res.data.authorizedAt).toBe('2024-01-01T00:00:00.000Z');
-      expect(res.data.version).toBe(2);
-      expect(res.data.idempotentReplay).toBe(false);
-    }
+describe('demand.authorizeDraft · 行为', () => {
+  it('响应只有六字段（没有 draftContent，别抄 createDraft）', async () => {
+    const r = await handleDemandAuthorizeDraft(buildRequest());
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(Object.keys(r.value.response).sort()).toEqual(
+      ['commandCode', 'diagnostic', 'effectDecision', 'nativeResponse', 'schemaVersion', 'sourceUsed'],
+    );
+    expect('draftContent' in r.value.response).toBe(false);
   });
 
-  it('returns NOT_FOUND for unknown demand', async () => {
-    const repo = new InMemoryDemandRepo([]);
-    const service = new AuthorizeDraftService(repo);
-    const res = await service.authorize(validRequest({ demandId: 'D-missing' }));
-    expect(res.ok).toBe(false);
-    if (!res.ok) {
-      expect(res.code).toBe('NOT_FOUND');
-    }
+  it('草稿 + 批准依据齐全 → DEMAND_AUTHORIZED，给出 formalDemandRef 与映射摘要', async () => {
+    const r = await handleDemandAuthorizeDraft(buildRequest());
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    const nr = r.value.response.nativeResponse as Record<string, unknown>;
+    expect(nr.status).toBe('DEMAND_AUTHORIZED');
+    expect(String(nr.formalDemandRef)).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+    expect(String(nr.authorizeDigest)).toHaveLength(64);
+    expect(String(nr.draftToDemandMappingDigest)).toHaveLength(64);
+    expect(nr.approvalRef).toBe('APR-2026-001');
+    expect(r.value.response.diagnostic).toBeNull();
   });
 
-  it('replays idempotent result on duplicate submission', async () => {
-    const repo = new InMemoryDemandRepo([seedRecord()]);
-    const service = new AuthorizeDraftService(repo, () => '2024-01-01T00:00:00.000Z');
-    const first = await service.authorize(validRequest());
-    expect(first.ok).toBe(true);
-    const second = await service.authorize(validRequest());
-    expect(second.ok).toBe(true);
-    if (first.ok && second.ok) {
-      expect(second.data.idempotentReplay).toBe(true);
-      expect(second.data.version).toBe(first.data.version);
-      expect(second.data.authorizedAt).toBe(first.data.authorizedAt);
-    }
-  });
-});
-
-describe('demand.authorizeDraft handler', () => {
-  it('returns 200 on success', async () => {
-    const repo = new InMemoryDemandRepo([seedRecord()]);
-    const handler = createAuthorizeDraftHandler(repo, () => '2024-02-02T00:00:00.000Z');
-    const res = await handler.handle(validRequest(), { requestId: 'req-1' });
-    expect(res.status).toBe(200);
-    expect(res.body.ok).toBe(true);
-    const data = res.body.data as Record<string, unknown>;
-    expect(data.status).toBe('authorized');
-    expect(res.body.requestId).toBe('req-1');
+  it('缺批准依据 → 带 diagnostic，且 status 标成 AUTHORIZED_WITH_DIAGNOSTIC（不假装完整授权）', async () => {
+    const r = await handleDemandAuthorizeDraft(buildRequest({ guard: { refId: 'urn:test:guard:2', refType: 'guard' } }));
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    const nr = r.value.response.nativeResponse as Record<string, unknown>;
+    expect(nr.status).toBe('AUTHORIZED_WITH_DIAGNOSTIC');
+    expect((r.value.response.diagnostic as Record<string, unknown>).code).toBe('AUTHORIZE_BASIS_INCOMPLETE');
   });
 
-  it('returns 400 on invalid input', async () => {
-    const repo = new InMemoryDemandRepo([seedRecord()]);
-    const handler = new AuthorizeDraftHandler(repo);
-    const res = await handler.handle({ demandId: 'D-1001' });
-    expect(res.status).toBe(400);
-    expect(res.body.ok).toBe(false);
-    expect(res.body.code).toBe('INVALID_ARGUMENT');
+  it('换批准依据 → formalDemandRef 变（不是同一份授权结果）', async () => {
+    const a = await handleDemandAuthorizeDraft(buildRequest());
+    const b = await handleDemandAuthorizeDraft(
+      buildRequest({
+        guard: { refId: 'urn:test:guard:3', refType: 'guard', approvalRef: 'APR-2026-002' },
+        nativeRequest: { idempotencyKey: 'auth-2', draftId: 'draft-A' },
+      }),
+    );
+    expect(a.ok && b.ok).toBe(true);
+    if (!a.ok || !b.ok) return;
+    expect((b.value.response.nativeResponse as Record<string, unknown>).formalDemandRef)
+      .not.toBe((a.value.response.nativeResponse as Record<string, unknown>).formalDemandRef);
   });
 
-  it('returns 200 with idempotentReplay on duplicate submission', async () => {
-    const repo = new InMemoryDemandRepo([seedRecord()]);
-    const handler = createAuthorizeDraftHandler(repo, () => '2024-03-03T00:00:00.000Z');
-    const first = await handler.handle(validRequest());
-    expect(first.status).toBe(200);
-    const second = await handler.handle(validRequest());
-    expect(second.status).toBe(200);
-    const data = second.body.data as Record<string, unknown>;
-    expect(data.idempotentReplay).toBe(true);
+  it('同键同载荷 → 重放；同键不同载荷 → 冲突', async () => {
+    const a = await handleDemandAuthorizeDraft(buildRequest());
+    const b = await handleDemandAuthorizeDraft(buildRequest());
+    expect(a.ok && b.ok).toBe(true);
+    if (a.ok && b.ok) expect(b.value.replayed).toBe(true);
+
+    const c = await handleDemandAuthorizeDraft(
+      buildRequest({ nativeRequest: { idempotencyKey: 'auth-1', draftId: 'draft-B' } }),
+    );
+    expect(c.ok).toBe(false);
+    if (!c.ok) expect(c.error.code).toBe('DEMAND_AUTHORIZE_DRAFT_IDEMPOTENCY_CONFLICT');
+  });
+
+  it('工厂可调用', async () => {
+    const h = createDemandAuthorizeDraftHandler();
+    expect((await h(buildRequest())).ok).toBe(true);
   });
 });

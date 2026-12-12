@@ -628,16 +628,58 @@ export function createRouteAliasHandlers(pool: Pool): Map<string, HandlerFn> {
         group by 1 order by abs(coalesce(sum(nullif(doc->>'quantity','')::numeric),0)) desc
         limit $${str(query?.sku) ? 3 : 2} offset $${str(query?.sku) ? 4 : 3}`,
       str(query?.sku) ? [tenantId, str(query?.sku), pageSize, (page - 1) * pageSize] : [tenantId, pageSize, (page - 1) * pageSize]);
+    // ── 四列自动派生（2026-12-09 DEV-2，用户决策②：自动派生，不建人工维护表）──
+    // 仅取产品代码维度（XD- 开头）的品种；物料代码维度的采购/出库与结存不同体系，不参与。
+    // 1) 在途 = 采购订单明细(cgsl − shsl) 未到货部分
+    const transit = await pool.query<{ sku: string; q: string }>(
+      `select doc->>'cldm' sku,
+              sum(coalesce(nullif(doc->>'cgsl','')::numeric,0) - coalesce(nullif(doc->>'shsl','')::numeric,0))::text q
+         from records_data
+        where tenant_id=$1 and kind='legacy.full.cljhcgdnr'
+          and coalesce(doc->>'cldm','') like 'XD-%'
+        group by 1`, [tenantId]);
+    const transitMap = new Map(transit.rows.map((x) => [x.sku, round2(Number(x.q))]));
+
+    // 2) 在外（外发未回）：**暂不可算**，如实返回 null。
+    //    实测两表 iQuantity 口径不一致，不能相减：
+    //      全库 outDoCk(外发) 3,972,190 / outDoRk(回厂) 5,199,917 —— 回厂总量反而大于外发；
+    //      按 djbh 配对后同单对比：648 vs 6630、1141 vs 84、2667 vs 2642，差异达数量级。
+    //    口径未确认前不估算（不拿负数或差额冒充「在外」）。
+
+    // 材质：产品代码 → 合金牌号（khddnr.clcz，实测 XD-33-0006 → 6063）
+    const matRows = await pool.query<{ sku: string; mat: string }>(
+      `select coalesce(doc->>'cpdm','') sku, min(coalesce(nullif(doc->>'clcz',''),'')) mat
+         from records_data
+        where tenant_id=$1 and kind='legacy.full.khddnr' and coalesce(doc->>'cpdm','') like 'XD-%'
+        group by 1`, [tenantId]);
+    const matMap = new Map(matRows.rows.map((x) => [x.sku, x.mat]));
+
+    // 3) 未产需棒：未产需求折棒量依赖单支重，单支重表空 → null（不编）
+    // 4) 安全库存推荐值：需产品维度出库消耗；实测出库表 clckdnr 全部是物料代码（0 行为 XD-），
+    //    与结存（产品代码）不同体系 → 无法计算，返回 null，不用估算值冒充。
+
     const items = r.rows.map((x) => {
       const qty = round2(Number(x.qty));
       // 现货估值 = 在制结存(kg) / 1000 × 当日铝价(元/吨)
       const value = round2((qty / 1000) * latestPrice);
+      const sku = String(x.sku ?? '').replace(/^:/, '');
       return {
-        symbol: x.sku,
+        symbol: sku,
         currency: 'CNY',
         available: qty,
         frozen: 0,
         total: qty,
+        /** 在途 = 采购已下未到（cgsl − shsl）；无采购记录返回 0 */
+        inTransit: transitMap.get(sku) ?? 0,
+        /** 材质（合金牌号），取不到为空串 → 页面显示 — */
+        material: matMap.get(sku) || '',
+        /** 在外：外发/回厂口径不一致，暂不可算 */
+        outsourced: null as number | null,
+        /** 未产需棒：单支重未建档，暂不可算 */
+        pendingBars: null as number | null,
+        /** 安全库存：出库与结存编码体系不同，产品维度算不出 */
+        safetyStock: null as number | null,
+        safetyStockBasis: null as string | null,
         estimatedValue: value,
         priceDate: String(price.rows[0]?.d ?? ''),
         updatedAt: '',

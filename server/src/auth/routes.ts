@@ -121,7 +121,22 @@ export function createAuthRoutes(auth: AuthService): AuthRoutes {
       if (action === 'whoami' && method === 'GET') {
         req.resume();
         const token = bearer(req);
-        if (!token) { send(res, 401, { code: 'TOKEN_INVALID', message: 'missing bearer token' }); return true; }
+        if (!token) {
+          // AUTH_MODE=off（开发/演练）：未登录也给展示身份（租户名），不含任何权限；
+          // 这样顶栏能显示真实经营主体，而不是写死"一厂"。AUTH_MODE=on 时仍然 401。
+          const mode = (process.env.AUTH_MODE ?? 'off').toLowerCase();
+          if (mode !== 'on') {
+            const g = await auth.guestIdentity();
+            send(res, 200, {
+              userId: null, username: '(未登录)', roles: [],
+              tenantId: g.tenantId, tenantName: g.tenantName, actorName: null, authMode: 'off',
+              staffActive: g.staffActive, staffTotal: g.staffTotal,
+            });
+            return true;
+          }
+          send(res, 401, { code: 'TOKEN_INVALID', message: 'missing bearer token' });
+          return true;
+        }
         const r = await auth.whoami(token);
         if (!r.ok) { send(res, STATUS[r.error.code], r.error); return true; }
         send(res, 200, r.value);

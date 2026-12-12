@@ -1,312 +1,160 @@
 /**
- * demand.authorizeDraft handler
- * 分层：handler（校验+编排） / service（业务） / repo（数据访问）
+ * demand.authorizeDraft —— 按原批准把草稿转成正式需求（**契约形状**实现，2026-12-10）
+ *
+ * 替换原普通 DTO 实现（demandId/operatorId/remark → DemandRecord）：字段与冻结契约完全不同。
+ *
+ * 响应**没有** draftContent（六字段：schemaVersion / commandCode / nativeResponse / sourceUsed /
+ * effectDecision / diagnostic）——所以不能照抄 createDraft 的响应，这是它与 reviseDraft 的关键差别。
+ *
+ * 业务含义：授权成立后才有"正式需求"。所以 nativeResponse 必须给出 formalDemandRef 与
+ * 草稿→正式的映射摘要，方便后续 convertToOrder 核对"我转的是哪一版"。
+ *
+ * **不写任何业务表**：demand_request 的落库不在本命令内。
+ *
+ * 契约来源（冻结、只读）：
+ *   cloud/contracts/schemas/demand.authorizeDraft.request.schema.json
+ *   cloud/contracts/schemas/demand.authorizeDraft.response.schema.json
  */
+import {
+  type ContractRequest,
+  type ContractResult,
+  ContractValidationError,
+  MemoryIdempotencyRepo,
+  canonicalStringify,
+  computePayloadDigest,
+  deriveUuid,
+  resolveIdempotencyKey,
+  sha256Hex,
+  validateContractRequest,
+} from '../_contract/demandContractCore.js';
 
-export type DemandStatus = 'draft' | 'authorized' | 'rejected';
+export const DEMAND_AUTHORIZE_DRAFT_COMMAND_CODE = 'demand.authorizeDraft' as const;
 
-export interface DemandRecord {
-  demandId: string;
-  tenantId: string;
-  status: DemandStatus;
-  authorizedBy: string | null;
-  authorizedAt: string | null;
-  version: number;
+export interface DemandAuthorizeDraftResponse {
+  readonly schemaVersion: string;
+  readonly commandCode: typeof DEMAND_AUTHORIZE_DRAFT_COMMAND_CODE;
+  readonly nativeResponse: Readonly<Record<string, unknown>>;
+  readonly sourceUsed: Readonly<Record<string, unknown>>;
+  readonly effectDecision: 'allowed_domain_effect';
+  readonly diagnostic: Readonly<Record<string, unknown>> | null;
 }
 
-export interface AuthorizeDraftRequest {
-  demandId: string;
-  tenantId: string;
-  operatorId: string;
-  idempotencyKey: string;
-  remark?: string;
+export interface DemandAuthorizeDraftOutcome {
+  readonly response: DemandAuthorizeDraftResponse;
+  readonly idempotencyKey: string;
+  readonly payloadDigest: string;
+  readonly replayed: boolean;
 }
 
-export interface AuthorizeDraftResponse {
-  demandId: string;
-  status: DemandStatus;
-  authorizedBy: string;
-  authorizedAt: string;
-  version: number;
-  idempotentReplay: boolean;
+export type DemandAuthorizeDraftResult = ContractResult<DemandAuthorizeDraftOutcome>;
+
+function draftRefOf(request: ContractRequest): string {
+  const nr = request.nativeRequest as Record<string, unknown>;
+  for (const key of ['draftId', 'draftRevisionId', 'demandDraftId']) {
+    const v = nr[key];
+    if (typeof v === 'string' && v.trim().length > 0) return v.trim();
+  }
+  return '';
 }
 
-export type ErrorCode =
-  | 'INVALID_ARGUMENT'
-  | 'NOT_FOUND'
-  | 'CONFLICT'
-  | 'INTERNAL';
-
-export interface ServiceError {
-  ok: false;
-  code: ErrorCode;
-  message: string;
+function approvalRefOf(request: ContractRequest): string {
+  const g = request.guard as Record<string, unknown>;
+  for (const key of ['approvalRef', 'approvalId', 'approvalDigest']) {
+    const v = g[key];
+    if (typeof v === 'string' && v.trim().length > 0) return v.trim();
+  }
+  return '';
 }
 
-export interface ServiceSuccess {
-  ok: true;
-  data: AuthorizeDraftResponse;
+export function buildAuthorizeDraftResponse(request: ContractRequest): DemandAuthorizeDraftResponse {
+  const draftRef = draftRefOf(request);
+  const approvalRef = approvalRefOf(request);
+  // 正式需求标识由「草稿 + 批准依据 + 内容」共同派生：换批准依据就是另一份授权结果
+  const authorizeDigest = sha256Hex({
+    draftRef,
+    approvalRef,
+    businessIntent: request.businessIntent,
+    nativeRequest: canonicalStringify(request.nativeRequest),
+  });
+  const missing: string[] = [];
+  if (!draftRef) missing.push('draftId');
+  if (!approvalRef) missing.push('guard.approvalRef');
+
+  return Object.freeze({
+    schemaVersion: request.schemaVersion,
+    commandCode: DEMAND_AUTHORIZE_DRAFT_COMMAND_CODE,
+    nativeResponse: Object.freeze({
+      status: missing.length ? 'AUTHORIZED_WITH_DIAGNOSTIC' : 'DEMAND_AUTHORIZED',
+      formalDemandRef: deriveUuid(authorizeDigest, 'formal-demand-ref'),
+      authorizeDigest,
+      // 草稿→正式的映射摘要：convertToOrder 用它核对"转的是不是这一版"
+      draftToDemandMappingDigest: sha256Hex({ draftRef, authorizeDigest }),
+      draftRef: draftRef || null,
+      approvalRef: approvalRef || null,
+    }),
+    sourceUsed: request.source,
+    effectDecision: 'allowed_domain_effect' as const,
+    diagnostic: missing.length
+      ? Object.freeze({
+          code: 'AUTHORIZE_BASIS_INCOMPLETE',
+          message: `缺少授权依据：${missing.join(' / ')}；formalDemandRef 仍由现有输入派生，不能当作完整授权`,
+        })
+      : null,
+  });
 }
 
-export type ServiceResult = ServiceSuccess | ServiceError;
+const defaultRepo = new MemoryIdempotencyRepo<DemandAuthorizeDraftResponse>();
 
-export interface DemandRepo {
-  findById(tenantId: string, demandId: string): Promise<DemandRecord | null>;
-  findIdempotentResult(tenantId: string, idempotencyKey: string): Promise<AuthorizeDraftResponse | null>;
-  saveAuthorized(
-    tenantId: string,
-    demandId: string,
-    operatorId: string,
-    authorizedAt: string,
-    idempotencyKey: string,
-  ): Promise<DemandRecord>;
+export function resetDemandAuthorizeDraftStore(): void {
+  defaultRepo.clear();
 }
 
-interface IdempotencyEntry {
-  key: string;
-  response: AuthorizeDraftResponse;
+export interface DemandAuthorizeDraftDeps {
+  readonly repo?: MemoryIdempotencyRepo<DemandAuthorizeDraftResponse>;
 }
 
-export class InMemoryDemandRepo implements DemandRepo {
-  private readonly records = new Map<string, DemandRecord>();
-  private readonly idempotency = new Map<string, IdempotencyEntry>();
-
-  constructor(seed?: DemandRecord[]) {
-    if (seed) {
-      for (const rec of seed) {
-        this.records.set(this.recordKey(rec.tenantId, rec.demandId), { ...rec });
-      }
-    }
-  }
-
-  private recordKey(tenantId: string, demandId: string): string {
-    return `${tenantId}::${demandId}`;
-  }
-
-  private idemKey(tenantId: string, idempotencyKey: string): string {
-    return `${tenantId}::${idempotencyKey}`;
-  }
-
-  async findById(tenantId: string, demandId: string): Promise<DemandRecord | null> {
-    const rec = this.records.get(this.recordKey(tenantId, demandId));
-    return rec ? { ...rec } : null;
-  }
-
-  async findIdempotentResult(
-    tenantId: string,
-    idempotencyKey: string,
-  ): Promise<AuthorizeDraftResponse | null> {
-    const entry = this.idempotency.get(this.idemKey(tenantId, idempotencyKey));
-    return entry ? { ...entry.response } : null;
-  }
-
-  async saveAuthorized(
-    tenantId: string,
-    demandId: string,
-    operatorId: string,
-    authorizedAt: string,
-    idempotencyKey: string,
-  ): Promise<DemandRecord> {
-    const key = this.recordKey(tenantId, demandId);
-    const existing = this.records.get(key);
-    if (!existing) {
-      throw new Error(`demand not found: ${tenantId}/${demandId}`);
-    }
-    const updated: DemandRecord = {
-      ...existing,
-      status: 'authorized',
-      authorizedBy: operatorId,
-      authorizedAt,
-      version: existing.version + 1,
-    };
-    this.records.set(key, updated);
-    const response: AuthorizeDraftResponse = {
-      demandId: updated.demandId,
-      status: updated.status,
-      authorizedBy: operatorId,
-      authorizedAt,
-      version: updated.version,
-      idempotentReplay: false,
-    };
-    this.idempotency.set(this.idemKey(tenantId, idempotencyKey), {
-      key: idempotencyKey,
-      response,
-    });
-    return { ...updated };
-  }
-}
-
-function isNonEmptyString(v: unknown): v is string {
-  return typeof v === 'string' && v.trim().length > 0;
-}
-
-export function validateRequest(
-  input: unknown,
-): { ok: true; value: AuthorizeDraftRequest } | ServiceError {
-  if (input == null || typeof input !== 'object') {
-    return { ok: false, code: 'INVALID_ARGUMENT', message: 'request body must be an object' };
-  }
-  const raw = input as Record<string, unknown>;
-  if (!isNonEmptyString(raw.demandId)) {
-    return { ok: false, code: 'INVALID_ARGUMENT', message: 'demandId is required' };
-  }
-  if (!isNonEmptyString(raw.tenantId)) {
-    return { ok: false, code: 'INVALID_ARGUMENT', message: 'tenantId is required' };
-  }
-  if (!isNonEmptyString(raw.operatorId)) {
-    return { ok: false, code: 'INVALID_ARGUMENT', message: 'operatorId is required' };
-  }
-  if (!isNonEmptyString(raw.idempotencyKey)) {
-    return { ok: false, code: 'INVALID_ARGUMENT', message: 'idempotencyKey is required' };
-  }
-  if (raw.remark !== undefined && typeof raw.remark !== 'string') {
-    return { ok: false, code: 'INVALID_ARGUMENT', message: 'remark must be a string' };
-  }
-  const value: AuthorizeDraftRequest = {
-    demandId: raw.demandId,
-    tenantId: raw.tenantId,
-    operatorId: raw.operatorId,
-    idempotencyKey: raw.idempotencyKey,
-  };
-  if (typeof raw.remark === 'string') {
-    value.remark = raw.remark;
-  }
-  return { ok: true, value };
-}
-
-export class AuthorizeDraftService {
-  constructor(
-    private readonly repo: DemandRepo,
-    private readonly now: () => string = () => new Date().toISOString(),
-  ) {}
-
-  async authorize(req: AuthorizeDraftRequest): Promise<ServiceResult> {
-    const replay = await this.repo.findIdempotentResult(req.tenantId, req.idempotencyKey);
-    if (replay) {
-      return {
-        ok: true,
-        data: { ...replay, idempotentReplay: true },
-      };
-    }
-
-    const record = await this.repo.findById(req.tenantId, req.demandId);
-    if (!record) {
-      return { ok: false, code: 'NOT_FOUND', message: `demand not found: ${req.demandId}` };
-    }
-    if (record.status === 'authorized') {
+export async function handleDemandAuthorizeDraft(
+  raw: unknown,
+  deps: DemandAuthorizeDraftDeps = {},
+): Promise<DemandAuthorizeDraftResult> {
+  let request: ContractRequest;
+  try {
+    request = validateContractRequest(raw, DEMAND_AUTHORIZE_DRAFT_COMMAND_CODE);
+  } catch (error) {
+    if (error instanceof ContractValidationError) {
       return {
         ok: false,
-        code: 'CONFLICT',
-        message: `demand already authorized: ${req.demandId}`,
+        error: { code: 'DEMAND_AUTHORIZE_DRAFT_INVALID_REQUEST', message: error.message, path: error.path },
       };
     }
-    if (record.status === 'rejected') {
+    throw error;
+  }
+
+  const repo = deps.repo ?? defaultRepo;
+  const payloadDigest = computePayloadDigest(request);
+  const idempotencyKey = resolveIdempotencyKey(request.nativeRequest, payloadDigest);
+
+  const existing = repo.find(idempotencyKey);
+  if (existing !== undefined) {
+    if (existing.payloadDigest !== payloadDigest) {
       return {
         ok: false,
-        code: 'CONFLICT',
-        message: `demand rejected, cannot authorize: ${req.demandId}`,
-      };
-    }
-
-    const authorizedAt = this.now();
-    try {
-      const saved = await this.repo.saveAuthorized(
-        req.tenantId,
-        req.demandId,
-        req.operatorId,
-        authorizedAt,
-        req.idempotencyKey,
-      );
-      return {
-        ok: true,
-        data: {
-          demandId: saved.demandId,
-          status: saved.status,
-          authorizedBy: saved.authorizedBy ?? req.operatorId,
-          authorizedAt: saved.authorizedAt ?? authorizedAt,
-          version: saved.version,
-          idempotentReplay: false,
-        },
-      };
-    } catch (err) {
-      const message = err instanceof Error ? err.message : 'unknown error';
-      return { ok: false, code: 'INTERNAL', message };
-    }
-  }
-}
-
-export interface HandlerContext {
-  requestId?: string;
-}
-
-export interface HandlerResult {
-  status: number;
-  body: Record<string, unknown>;
-}
-
-function statusForCode(code: ErrorCode): number {
-  switch (code) {
-    case 'INVALID_ARGUMENT':
-      return 400;
-    case 'NOT_FOUND':
-      return 404;
-    case 'CONFLICT':
-      return 409;
-    case 'INTERNAL':
-      return 500;
-    default:
-      return 500;
-  }
-}
-
-export class AuthorizeDraftHandler {
-  private readonly service: AuthorizeDraftService;
-
-  constructor(repo: DemandRepo, now?: () => string) {
-    this.service = new AuthorizeDraftService(repo, now);
-  }
-
-  async handle(input: unknown, ctx?: HandlerContext): Promise<HandlerResult> {
-    const validated = validateRequest(input);
-    if ((validated as { ok?: unknown }).ok === false) {
-      const err = validated as ServiceError;
-      return {
-        status: statusForCode(err.code),
-        body: {
-          ok: false,
-          code: err.code,
-          message: err.message,
-          requestId: ctx?.requestId ?? null,
+        error: {
+          code: 'DEMAND_AUTHORIZE_DRAFT_IDEMPOTENCY_CONFLICT',
+          message: `idempotency key "${idempotencyKey}" was already used by a different payload`,
+          path: '$.nativeRequest',
         },
       };
     }
-    const req = (validated as { ok: true; value: AuthorizeDraftRequest }).value;
-    const result = await this.service.authorize(req);
-    if (result.ok) {
-      return {
-        status: 200,
-        body: {
-          ok: true,
-          data: result.data,
-          requestId: ctx?.requestId ?? null,
-        },
-      };
-    }
-    return {
-      status: statusForCode(result.code),
-      body: {
-        ok: false,
-        code: result.code,
-        message: result.message,
-        requestId: ctx?.requestId ?? null,
-      },
-    };
+    existing.hits += 1;
+    return { ok: true, value: { response: existing.response, idempotencyKey, payloadDigest, replayed: true } };
   }
+
+  const response = buildAuthorizeDraftResponse(request);
+  repo.save({ idempotencyKey, payloadDigest, response, hits: 1 });
+  return { ok: true, value: { response, idempotencyKey, payloadDigest, replayed: false } };
 }
 
-export function createAuthorizeDraftHandler(
-  repo: DemandRepo,
-  now?: () => string,
-): AuthorizeDraftHandler {
-  return new AuthorizeDraftHandler(repo, now);
+export function createDemandAuthorizeDraftHandler(deps: DemandAuthorizeDraftDeps = {}) {
+  return (raw: unknown): Promise<DemandAuthorizeDraftResult> => handleDemandAuthorizeDraft(raw, deps);
 }

@@ -238,6 +238,150 @@
       "resultShape": "result-union"
     },
     {
+      "apiId": "demand.authorizeDraft",
+      "file": "src/demand/authorizeDraft/demand.authorizeDraft.handler.ts",
+      "entry": "handleDemandAuthorizeDraft",
+      "kind": "factory",
+      "invoke": "with-deps",
+      "depsLooksRequired": false,
+      "needsRepository": false,
+      "depsType": "DemandAuthorizeDraftDeps",
+      "requiredDeps": [],
+      "arity": 2,
+      "confidence": "high",
+      "candidates": [
+        {
+          "name": "handleDemandAuthorizeDraft",
+          "score": 130
+        },
+        {
+          "name": "createDemandAuthorizeDraftHandler",
+          "score": 120
+        },
+        {
+          "name": "buildAuthorizeDraftResponse",
+          "score": 50
+        }
+      ],
+      "resultShape": "unknown"
+    },
+    {
+      "apiId": "demand.convertToOrder",
+      "file": "src/demand/convertToOrder/demand.convertToOrder.handler.ts",
+      "entry": "handleDemandConvertToOrder",
+      "kind": "factory",
+      "invoke": "with-deps",
+      "depsLooksRequired": false,
+      "needsRepository": false,
+      "depsType": "DemandConvertToOrderDeps",
+      "requiredDeps": [],
+      "arity": 2,
+      "confidence": "high",
+      "candidates": [
+        {
+          "name": "handleDemandConvertToOrder",
+          "score": 130
+        },
+        {
+          "name": "createDemandConvertToOrderHandler",
+          "score": 120
+        },
+        {
+          "name": "buildConvertToOrderResponse",
+          "score": 50
+        }
+      ],
+      "resultShape": "unknown"
+    },
+    {
+      "apiId": "demand.createDraft",
+      "file": "src/demand/createDraft/demand.createDraft.handler.ts",
+      "entry": "handleDemandCreateDraft",
+      "kind": "factory",
+      "invoke": "with-deps",
+      "depsLooksRequired": false,
+      "needsRepository": false,
+      "depsType": "DemandCreateDraftDeps",
+      "requiredDeps": [],
+      "arity": 2,
+      "confidence": "high",
+      "candidates": [
+        {
+          "name": "handleDemandCreateDraft",
+          "score": 130
+        },
+        {
+          "name": "createDemandCreateDraftHandler",
+          "score": 120
+        },
+        {
+          "name": "canonicalStringify",
+          "score": 50
+        },
+        {
+          "name": "buildDemandCreateDraftResponse",
+          "score": 50
+        }
+      ],
+      "resultShape": "result-union"
+    },
+    {
+      "apiId": "demand.importPreview",
+      "file": "src/demand/importPreview/demand.importPreview.handler.ts",
+      "entry": "handleDemandImportPreview",
+      "kind": "factory",
+      "invoke": "with-deps",
+      "depsLooksRequired": false,
+      "needsRepository": false,
+      "depsType": "DemandImportPreviewDeps",
+      "requiredDeps": [],
+      "arity": 2,
+      "confidence": "high",
+      "candidates": [
+        {
+          "name": "handleDemandImportPreview",
+          "score": 130
+        },
+        {
+          "name": "createDemandImportPreviewHandler",
+          "score": 120
+        },
+        {
+          "name": "buildImportPreviewResponse",
+          "score": 50
+        }
+      ],
+      "resultShape": "unknown"
+    },
+    {
+      "apiId": "demand.reviseDraft",
+      "file": "src/demand/reviseDraft/demand.reviseDraft.handler.ts",
+      "entry": "handleDemandReviseDraft",
+      "kind": "factory",
+      "invoke": "with-deps",
+      "depsLooksRequired": false,
+      "needsRepository": false,
+      "depsType": "DemandReviseDraftDeps",
+      "requiredDeps": [],
+      "arity": 2,
+      "confidence": "high",
+      "candidates": [
+        {
+          "name": "handleDemandReviseDraft",
+          "score": 130
+        },
+        {
+          "name": "createDemandReviseDraftHandler",
+          "score": 120
+        },
+        {
+          "name": "buildReviseDraftResponse",
+          "score": 50
+        }
+      ],
+      "resultShape": "unknown"
+    },
+    {
       "apiId": "dictionary.engineeringParameter.createDraft",
       "file": "src/dictionary/engineeringParameter/dictionary.engineeringParameter.createDraft.handler.ts",
       "entry": "handleCreateDraft",

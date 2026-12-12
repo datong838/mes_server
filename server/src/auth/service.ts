@@ -63,6 +63,10 @@ export interface Whoami {
   username: string;
   roles: string[];
   tenantId: string;
+  /** 员工真实姓名（需 auth_credential.staff_id 绑定员工档案）；未绑定为 null */
+  actorName?: string | null;
+  /** 租户/工厂名称；取不到为 null */
+  tenantName?: string | null;
 }
 
 export interface AuthServiceDeps {
@@ -95,6 +99,7 @@ interface CredentialRow {
   role: string;
   status: 'active' | 'disabled' | 'locked';
   failed_attempts: number;
+  staff_id?: string | null;
 }
 
 interface SessionRow {
@@ -143,7 +148,7 @@ export class AuthService {
     if (!tenant) return fail('TENANT_NOT_FOUND', 'tenant not found');
 
     const { rows } = await this.pool.query<CredentialRow>(
-      `select credential_id, tenant_id, username, password_hash, role, status, failed_attempts
+      `select credential_id, tenant_id, username, password_hash, role, status, failed_attempts, staff_id
          from auth.auth_credential
         where tenant_id = $1 and username = $2`,
       [tenant, username],
@@ -287,11 +292,55 @@ export class AuthService {
     };
   }
 
+  /**
+   * 未登录时（AUTH_MODE=off）的展示身份：只给经营主体名，不含任何权限。
+   * 顶栏「工厂范围」用它显示真实租户名，而不是写死「一厂」。
+   */
+  async guestIdentity(): Promise<{
+    tenantId: string | null; tenantName: string | null;
+    staffActive: number | null; staffTotal: number | null;
+  }> {
+    const id = process.env.DEV_TENANT_ID ?? null;
+    if (!id) return { tenantId: null, tenantName: null, staffActive: null, staffTotal: null };
+    try {
+      const t = await this.pool.query<{ name: string }>(
+        `select name from public.tenant where id = $1`, [id]);
+      // 在册人数取**新库员工主档** employee（active 3,460 / left 570 / 共 4,030），
+      // 不是老库 pubygxx（1,026 条岗位记录）—— 两个口径差 3 倍，混用会让顶栏少报一大截。
+      const e = await this.pool.query<{ active: string; total: string }>(
+        `select count(*) filter (where status = 'active')::text active, count(*)::text total
+           from public.employee where tenant_id = $1`, [id]).catch(() => null);
+      return {
+        tenantId: id,
+        tenantName: t.rows[0]?.name ?? null,
+        staffActive: e ? Number(e.rows[0]?.active ?? 0) : null,
+        staffTotal: e ? Number(e.rows[0]?.total ?? 0) : null,
+      };
+    } catch {
+      return { tenantId: id, tenantName: null, staffActive: null, staffTotal: null };
+    }
+  }
+
   async whoami(accessToken: string): Promise<Res<Whoami>> {
     const p = await this.verifyAccess(accessToken);
     if (!p.ok) return p;
     const cred = await this.findCredential(p.value.credentialId);
     if (!cred) return fail('TOKEN_INVALID', 'credential no longer exists');
+    // 姓名与租户名：员工档案绑定（staff_id）才有姓名；租户名直接取 tenant.name
+    let actorName: string | null = null;
+    let tenantName: string | null = null;
+    try {
+      if (cred.staff_id) {
+        const e = await this.pool.query<{ name: string }>(
+          `select name from public.employee where id = $1`, [cred.staff_id]);
+        actorName = e.rows[0]?.name ?? null;
+      }
+      const t = await this.pool.query<{ name: string }>(
+        `select name from public.tenant where id = $1`, [cred.tenant_id]);
+      tenantName = t.rows[0]?.name ?? null;
+    } catch {
+      // 取不到名字不影响鉴权本身：保持 null，调用方显示账号名
+    }
     return {
       ok: true,
       value: {
@@ -299,6 +348,8 @@ export class AuthService {
         username: cred.username,
         roles: [cred.role],
         tenantId: cred.tenant_id,
+        actorName,
+        tenantName,
       },
     };
   }

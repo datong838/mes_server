@@ -53,6 +53,12 @@ export interface LegacyQueryOptions {
    * 作用在 SQL 里（不是取回内存再筛），否则分页与 total 都会错。
    */
   exclude?: { field: string; values: readonly string[] };
+  /**
+   * 调用方**写死的常量 SQL 片段**（只有 `$n` 占位符 + values，绝不拼用户输入）。
+   * 用于等值过滤表达不了的区间/组合条件，例如「合同 90 天内到期」。
+   * 片段里的占位符从 $1 起编，本函数按 values 在参数列表中的实际位置重写。
+   */
+  rawWhere?: { sql: string; values: readonly unknown[] };
 }
 
 export interface LegacyPage<T> {
@@ -119,8 +125,18 @@ export async function readLegacyPage<T = Record<string, unknown>>(
 
   const whereSql = where.join(' and ');
 
+  // rawWhere：片段内 $1…$n 改写成真实序号（接在已有参数之后）
+  let finalWhereSql = whereSql;
+  let finalArgs: unknown[] = args;
+  if (o.rawWhere && o.rawWhere.values.length > 0) {
+    const offset = args.length;
+    finalArgs = [...args, ...o.rawWhere.values];
+    finalWhereSql = `${whereSql} and (${o.rawWhere.sql.replace(/\$(\d+)/g, (_m, d) => `$${Number(d) + offset}`)})`;
+  }
+  const baseLen = finalArgs.length;
+
   const totalRow = await pool.query<{ c: string }>(
-    `select count(*)::text as c from records_data where ${whereSql}`, args,
+    `select count(*)::text as c from records_data where ${finalWhereSql}`, finalArgs,
   );
 
   let orderSql = 'key asc';
@@ -133,10 +149,10 @@ export async function readLegacyPage<T = Record<string, unknown>>(
   }
 
   const rows = await pool.query<{ key: string; doc: Record<string, unknown> }>(
-    `select key, doc from records_data where ${whereSql}
+    `select key, doc from records_data where ${finalWhereSql}
       order by ${orderSql}
-      limit $${args.length + 1} offset $${args.length + 2}`,
-    [...args, o.pageSize, Math.max(0, (o.page - 1) * o.pageSize)],
+      limit $${baseLen + 1} offset $${baseLen + 2}`,
+    [...finalArgs, o.pageSize, Math.max(0, (o.page - 1) * o.pageSize)],
   );
 
   const items = rows.rows.map((r) => {
@@ -180,6 +196,61 @@ export async function sumLegacy(
        from records_data where ${where.join(' and ')}`, args,
   );
   return Number(r.rows[0]?.s ?? 0);
+}
+
+/**
+ * 老表「多列去重计数」：一次查询算全部去重口径（工作台/旅程页统计用）。
+ *
+ * 为什么需要它：旅程/工作台页的量级数字（有几个项目、几个规格、几条路线…）原本是
+ * 前端拿 `?pageSize=200` 的样本内存去重算出来的——数据一过 200 就静默低报，页面却
+ * 写「全库」。这里把口径搬到 SQL 全量上，页面直接显示后端数字。
+ *
+ * spec.fields 写多个字段时按 coalesce(nullif(a,''), nullif(b,'')) 取第一个非空，
+ * 用于「客户项目名缺失时退到客户产品代码」这类真实兜底；字段名仍走 ident 白名单校验。
+ */
+export interface DistinctSpec {
+  /** 返回给前端的键名 */
+  alias: string;
+  /** 参与 coalesce 的字段（按优先级）；至少 1 个 */
+  fields: readonly string[];
+}
+
+export async function distinctCountsLegacy(
+  pool: Pool,
+  table: string,
+  specs: readonly DistinctSpec[],
+  filters: LegacyFilter[] = [],
+  allowedFields?: readonly string[],
+): Promise<{ total: number; counts: Record<string, number> }> {
+  const t = ident(table, 'table');
+  const where: string[] = ['tenant_id = $1', 'kind = $2'];
+  const args: unknown[] = [currentTenantId(), LEGACY_PREFIX + t];
+  for (const flt of filters) {
+    if (flt.value === undefined || flt.value === '') continue;
+    const ff = ident(flt.field, 'filter.field');
+    if (allowedFields && !allowedFields.includes(ff)) {
+      throw pageFail('FIELD_NOT_ALLOWED', `${t} 不支持按 ${ff} 过滤`, 400);
+    }
+    args.push(flt.value);
+    where.push(`doc->>'${ff}' = $${args.length}`);
+  }
+  if (specs.length === 0) throw pageFail('INVALID_FIELD', 'distinctCountsLegacy 至少需要一个字段', 400);
+  const parts = specs.map((s) => {
+    const cols = s.fields.map((f) => ident(f, 'distinct.field'));
+    if (cols.length === 0) throw pageFail('INVALID_FIELD', 'distinct.fields 不能为空', 400);
+    const expr = cols.length === 1
+      ? `nullif(doc->>'${cols[0]}','')`
+      : `coalesce(${cols.map((c) => `nullif(doc->>'${c}','')`).join(', ')})`;
+    return `count(distinct ${expr})::text as "${ident(s.alias, 'distinct.alias')}"`;
+  });
+  const r = await pool.query<Record<string, string>>(
+    `select count(*)::text as __total, ${parts.join(', ')}
+       from records_data where ${where.join(' and ')}`, args,
+  );
+  const row = r.rows[0] ?? {};
+  const counts: Record<string, number> = {};
+  for (const s of specs) counts[s.alias] = Number(row[s.alias] ?? 0);
+  return { total: Number(row.__total ?? 0), counts };
 }
 
 /** 老表按某列分组计数（看板/统计用）。 */

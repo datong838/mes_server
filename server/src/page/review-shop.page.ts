@@ -749,6 +749,41 @@ export function createReviewShopHandlers(pool: Pool): Map<string, HandlerFn> {
       cur.outQty = round2(Number(r.qty));
       cur.outOrders = Number(r.cnt);
     }
+    // 材质维度：结存 wlGyStore 是「型材号+工序」，型材号→合金牌号取自 khddnr.clcz（同一型材取订单最多的那个牌号）。
+    // 这是老库唯一能拿到的桥：材料码(clrkdnr/clckdnr)里没有合金牌号，型材号里有（间接）。
+    // 因此材质级只能给「期末在制」，投入棒/产出/废料/成品率四列无源 —— 前端显示 —，不补零。
+    const alloyR = await pool.query<{ alloy: string; kg: string; n: string }>(
+      `with mp as (
+         select cpdm, clcz from (
+           select btrim(doc->>'cpdm') cpdm,
+                  upper(coalesce(nullif(btrim(doc->>'clcz'),''),'未标牌号')) clcz,
+                  row_number() over (partition by btrim(doc->>'cpdm') order by count(*) desc) rn
+             from records_data
+            where tenant_id=$1 and kind='legacy.full.khddnr'
+              and coalesce(btrim(doc->>'cpdm'),'') <> ''
+            group by 1,2) x where rn=1),
+       st as (
+         select btrim(doc->>'wlxh') wlxh,
+                coalesce(nullif(doc->>'quantity','')::numeric,0) q
+           from records_data
+          where tenant_id=$1 and kind='legacy.full.wlGyStore')
+       select coalesce(mp.clcz,'未标牌号') alloy,
+              coalesce(sum(st.q),0)::text kg,
+              count(*)::text n
+         from st left join mp on mp.cpdm = st.wlxh
+        group by 1 order by 2 desc`, [tenantId]);
+    const byAlloy = alloyR.rows.map((r) => ({
+      alloy: r.alloy,
+      skuRows: Number(r.n),
+      closingT: round2(Number(r.kg) / 1000),
+      openingT: null as number | null,
+      inputT: null as number | null,
+      outputT: null as number | null,
+      scrapT: null as number | null,
+      yieldRate: null as number | null,
+      diffT: null as number | null,
+    }));
+
     const months = [...monthMap.entries()]
       .sort((a, b) => (a[0] < b[0] ? 1 : -1))
       .map(([month, v]) => ({
@@ -777,9 +812,13 @@ export function createReviewShopHandlers(pool: Pool): Map<string, HandlerFn> {
         monthCount: months.length,
       },
       months,
+      byAlloy,
       page: Math.max(1, num(query?.page, 1)), pageSize: 20,
       note: '期初由 期末-入+出 反推（老库无期初快照）。入库按材料代码、结存按型材型号，两套编码无桥接键，'
-        + '故只给全库与月度，不做"按物料"平衡表。',
+        + '故只给全库与月度，不做"按物料"平衡表。'
+        + 'byAlloy 只有「期末在制」一列有源（型材号→合金牌号取自订单明细 clcz）；'
+        + '投入棒（领料按材料码，无合金牌号）、废料（wasteAlRk/wasteOut 只有表结构无数据）、'
+        + '成品率（缺投入侧）均无源，故返回 null。',
     };
   });
 
@@ -1157,29 +1196,109 @@ export function createReviewShopHandlers(pool: Pool): Map<string, HandlerFn> {
     const { query } = asPageInput(input);
     const tenantId = currentTenantId();
     const page = Math.max(1, num(query?.page, 1));
-    const pageSize = Math.min(200, num(query?.pageSize, 20));
+    const pageSize = Math.min(2000, num(query?.pageSize, 20)); // 全库 1,462 张，页面一次取完才能算全库合计
     const keyword = String(query?.keyword ?? '').trim();
-    // 关键字只过滤作业令号：这批报工明细里除 sourceDjbh 外没有可搜的业务字段
-    const kwSql = keyword ? ` and coalesce(doc->>'sourceDjbh','') ilike $2` : '';
+    // 2026-12-09 扩字段（第三版）：
+    //   产品名 ← khddnr.cpdm→khcpmc（625 个型材码 563 个有，90%）
+    //   车间名 ← pubbmxx.bmdm→bmmc（报工行 6 个部门码 6 个有，100%）
+    //   工序名 ← temp_pmPricePass.gydm→gymc（71 个工序码 34 个有，48%；其余显示码）
+    //   订单/客户/交期仍无源：报工行 wfddbh、ddhc 307,199 行全为空
+    const kwSql = keyword ? ` where (dj ilike $2 or coalesce(name,'') ilike $2 or coalesce(dept_name,'') ilike $2) ` : ' ';
     const kwArgs = keyword ? [`%${keyword}%`] : [];
     const limIdx = kwArgs.length + 2;
     const offIdx = kwArgs.length + 3;
-    const r = await pool.query<{ dj: string; cnt: string; kg: string }>(
-      `select coalesce(doc->>'sourceDjbh','') dj, count(*)::text cnt,
-              coalesce(sum(nullif(doc->>'weight','')::numeric),0)::text kg
-         from records_data where tenant_id=$1 and kind='legacy.full.produceFinishDetails'
-          and coalesce(doc->>'sourceDjbh','') <> ''${kwSql}
-        group by 1 order by 3 desc, 1 asc
+    const r = await pool.query<{
+      dj: string; kg: string; qty: string; cnt: string; ops: string; depts: string;
+      qa: string; dept: string; dept_name: string | null; wl: string; name: string | null;
+      proc_names: string | null; proc_missing: string;
+    }>(
+      `with nm as (
+         select doc->>'cpdm' as code, min(doc->>'khcpmc') as name
+           from records_data
+          where kind = 'legacy.full.khddnr' and coalesce(doc->>'khcpmc','') <> ''
+          group by 1
+       ), bm as (
+         select doc->>'bmdm' as code, min(doc->>'bmmc') as name
+           from records_data
+          where kind = 'legacy.full.pubbmxx' and coalesce(doc->>'bmmc','') <> ''
+          group by 1
+       ), gy as (
+         select doc->>'gydm' as code, min(doc->>'gymc') as name
+           from records_data
+          where kind = 'legacy.full.temp_pmPricePass' and coalesce(doc->>'gymc','') <> ''
+          group by 1
+       ), agg as (
+         select coalesce(doc->>'sourceDjbh','') as dj,
+                coalesce(sum(nullif(doc->>'weight','')::numeric),0) as kg,
+                coalesce(sum(nullif(doc->>'quantity','')::numeric),0) as qty,
+                count(*)::int as cnt,
+                count(distinct doc->>'gydm')::int as ops,
+                count(distinct doc->>'cataOutputBmdm')::int as depts,
+                min(doc->>'qaState') as qa,
+                min(doc->>'cataOutputBmdm') as dept,
+                min(doc->>'wldm') as wl,
+                array_agg(distinct doc->>'gydm') as gys
+           from records_data
+          where tenant_id = $1 and kind = 'legacy.full.produceFinishDetails'
+            and coalesce(doc->>'sourceDjbh','') <> ''
+          group by 1
+       ), joined as (
+         select agg.*, nm.name, bm.name as dept_name,
+                (select string_agg(coalesce(gy.name, g.code), '、' order by coalesce(gy.name, g.code))
+                   from unnest(agg.gys) as g(code) left join gy on gy.code = g.code) as proc_names,
+                (select count(*)::int from unnest(agg.gys) as g(code) left join gy on gy.code = g.code where gy.name is null) as proc_missing
+           from agg
+           left join nm on nm.code = agg.wl
+           left join bm on bm.code = agg.dept
+       )
+       select * from joined
+         ${kwSql}
+        order by kg desc, dj asc
         limit $${limIdx} offset $${offIdx}`,
       [tenantId, ...kwArgs, pageSize, (page - 1) * pageSize]);
     const totalR = await pool.query<{ c: string }>(
-      `select count(distinct coalesce(doc->>'sourceDjbh',''))::text c from records_data
-        where tenant_id=$1 and kind='legacy.full.produceFinishDetails' and coalesce(doc->>'sourceDjbh','')<>''${kwSql}`,
+      `with nm as (
+         select doc->>'cpdm' as code, min(doc->>'khcpmc') as name
+           from records_data where kind = 'legacy.full.khddnr' and coalesce(doc->>'khcpmc','') <> '' group by 1
+       ), bm as (
+         select doc->>'bmdm' as code, min(doc->>'bmmc') as name
+           from records_data where kind = 'legacy.full.pubbmxx' and coalesce(doc->>'bmmc','') <> '' group by 1
+       ), agg as (
+         select coalesce(doc->>'sourceDjbh','') as dj, min(doc->>'wldm') as wl, min(doc->>'cataOutputBmdm') as dept
+           from records_data where tenant_id = $1 and kind = 'legacy.full.produceFinishDetails'
+            and coalesce(doc->>'sourceDjbh','') <> '' group by 1
+       ), joined as (
+         select agg.dj, nm.name, bm.name as dept_name from agg
+           left join nm on nm.code = agg.wl left join bm on bm.code = agg.dept
+       )
+       select count(*)::text c from joined ${kwSql}`,
       [tenantId, ...kwArgs]);
+    const QA: Record<string, string> = { '0': '质检码 0', '1': '质检码 1', '2': '质检码 2' };
     return {
-      items: r.rows.map((x) => ({ id: x.dj, workOrderNo: x.dj, outputKg: round2(Number(x.kg)), recordCount: Number(x.cnt) })),
+      items: r.rows.map((x) => ({
+        id: x.dj, workOrderNo: x.dj,
+        outputKg: round2(Number(x.kg)),
+        quantity: round2(Number(x.qty)),
+        recordCount: Number(x.cnt),
+        processCount: Number(x.ops),
+        processNames: x.proc_names || null,
+        processMissing: Number(x.proc_missing ?? 0),
+        deptCount: Number(x.depts),
+        deptCode: x.dept || null,
+        deptName: x.dept_name || null,
+        productCode: x.wl || null,
+        productName: x.name || null,
+        qaCode: x.qa,
+        qaLabel: QA[String(x.qa)] || (x.qa == null ? null : `质检码 ${x.qa}`),
+      })),
       total: Number(totalR.rows[0]?.c ?? 0),
       page, pageSize,
+      note: '产出=报工重量合计（kg），支数=quantity 合计；产品名取 khddnr.cpdm→khcpmc（90%）、车间名取 pubbmxx.bmdm→bmmc（100%）、'
+        + '工序名取 temp_pmPricePass.gydm→gymc（71 个工序码命中 34 个，其余显示码）。'
+        + '订单号/客户/交期无源：报工行 wfddbh、ddhc 两列 307,199 行全为空。',
+      dictionaries: {
+        dept: Object.fromEntries(r.rows.filter((x) => x.dept && x.dept_name).map((x) => [x.dept as string, x.dept_name as string])),
+      },
     };
   });
 
@@ -1209,6 +1328,47 @@ export function createReviewShopHandlers(pool: Pool): Map<string, HandlerFn> {
   //   upcoming（默认）交期 ≥ 今天    overdue 交期 < 今天    all 全部
   routes.set('GET page/task-preparation', async (input) => {
     const { query } = asPageInput(input);
+    // 单项核对模式（2026-12-10 加）：`?orderNo=2026110604`
+    // 页面「生产任务准备情况」问的是**这一单**的资料/设备/人员是否备齐，
+    // 而列表模式只给「哪些单还没开工」。这里按单号返回三项真实计数：
+    //   资料 = 订单明细行数 + 已排产工艺行数（工艺 0 道 = 还没排产，正是「待备产」的原因）
+    //   设备 = pubsbxx 在用台数 / 总台数
+    //   人员 = employee 在职人数
+    const orderNo = (str(query?.orderNo) ?? '').trim();
+    if (orderNo) {
+      const tn = currentTenantId();
+      const one = await pool.query<{ lines: string; qty: string; due: string }>(
+        `select count(*)::text lines,
+                coalesce(sum(nullif(doc->>'dhsl','')::numeric),0)::text qty,
+                max(coalesce(doc->>'jhsj','')) due
+           from records_data where tenant_id=$1 and kind='legacy.full.khddnr'
+            and btrim(coalesce(doc->>'wfddbh',''))=$2`, [tn, orderNo]);
+      const gy = await pool.query<{ c: string }>(
+        `select count(*)::text c from records_data
+          where tenant_id=$1 and kind='legacy.full.khddcpzpgxb'
+            and btrim(coalesce(doc->>'wfddbh',''))=$2`, [tn, orderNo]);
+      const eq = await pool.query<{ eq_on: string; eq_all: string }>(
+        `select count(*) filter (where coalesce(doc->>'syzt','')<>'0')::text eq_on,
+                count(*)::text eq_all
+           from records_data where tenant_id=$1 and kind='legacy.full.pubsbxx'`, [tn]);
+      const st = await pool.query<{ c: string }>(
+        `select count(*)::text c from public.employee where tenant_id=$1 and status='active'`, [tn]);
+      const lines = Number(one.rows[0]?.lines ?? 0);
+      const routeSteps = Number(gy.rows[0]?.c ?? 0);
+      return {
+        orderNo,
+        orderLines: lines,
+        plannedQty: round2(Number(one.rows[0]?.qty ?? 0)),
+        dueOn: left_date(String(one.rows[0]?.due ?? '')),
+        routeSteps,
+        docReady: lines > 0 && routeSteps > 0,
+        equipOn: Number(eq.rows[0]?.eq_on ?? 0),
+        equipAll: Number(eq.rows[0]?.eq_all ?? 0),
+        staffActive: Number(st.rows[0]?.c ?? 0),
+        note: '资料齐 = 订单明细有行**且**已排产工艺有行；工艺 0 道说明还没排产，这正是本单「待备产」的原因。'
+          + '设备/人员是全局真实计数（pubsbxx 在用台数、employee 在职人数），不是这一单的专属占用。',
+      };
+    }
     const page = Math.max(1, num(query?.page, 1));
     const pageSize = Math.min(200, num(query?.pageSize, 20));
     const tenantId = currentTenantId();
@@ -1285,9 +1445,22 @@ export function createReviewShopHandlers(pool: Pool): Map<string, HandlerFn> {
       `select count(*)::text c from records_data
         where tenant_id=$1 and kind='legacy.full.materialNeedDetails' and coalesce(doc->>'iState','')='01'`,
       [tenantId]);
+    // 物料单重（code_kind='item'）：型材吨 = 支数 × 单重 ÷ 1000 需要它。
+    // 表当前 0 行 → 返回 null，页面显示 —，不估算、不拿规格尺寸硬算。
+    const iwRows = await pool.query<{ code: string; kg: string }>(
+      `select distinct on (product_code) product_code code, unit_weight_kg::text kg
+         from product_unit_weight
+        where tenant_id=$1 and code_kind='item' and status='active' and effective_from <= current_date
+        order by product_code, effective_from desc`, [tenantId]);
+    const iwMap = new Map(iwRows.rows.map((x) => [x.code, Number(x.kg)]));
     return {
       items: r.rows.map((x) => {
         const d = x.doc;
+        const cldm = String(d.cldm ?? '');
+        const unitKg = iwMap.get(cldm) ?? null;
+        const bars = n(d.rolCount);
+        // 型材吨：支数与单重都有效才算；否则 null（页面显示 —）
+        const ton = unitKg !== null && bars > 0 ? Math.round(bars * unitKg / 1000 * 1000) / 1000 : null;
         return {
           id: x.key,
           demandNo: String(d.sqdh ?? ''),
@@ -1295,7 +1468,11 @@ export function createReviewShopHandlers(pool: Pool): Map<string, HandlerFn> {
           spec: String(d.wlgg ?? ''),
           grade: String(d.ph ?? ''),
           category: String(d.cllbdm ?? ''),
-          barCount: n(d.rolCount),
+          barCount: bars,
+          unitWeightKg: unitKg,
+          formTon: ton,
+          standardRate: null as number | null,   // 物料需求行没有产品关联，取不到产品标准成品率
+          foldedBars: null as number | null,     // 折棒量 = 型材吨 ÷ 成品率，依赖上两项，无源
           needQty: round2(n(d.needQuantity)),
           needDate: String(d.needDate ?? '').slice(0, 10),
           reason: String(d.needReason ?? d.needBusiReason ?? ''),

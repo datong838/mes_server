@@ -116,6 +116,29 @@ export function createHrDesignHandlers(pool: Pool): Map<string, HandlerFn> {
     const { query } = asPageInput(input);
     const page = Math.max(1, num(query?.page, 1));
     const pageSize = Math.min(200, num(query?.pageSize, 20));
+    const tenantId = currentTenantId();
+    const today = new Date().toISOString().slice(0, 10);
+    const in90 = addDays(today, 90);
+    // 部门名里带「离职」的算已离职（老库没有独立的在职标志，页面同口径）
+    const depts = await deptMap();
+    const leftCodes = [...depts.entries()].filter(([, name]) => /离职/.test(String(name))).map(([code]) => code);
+
+    // 状态筛选下推到 SQL：'在职' / '待续签' / '已离职'。这是「区间 + 否定」条件，
+    // 等值过滤表达不了，所以用常量片段（片段内 $1 起编，见 legacy-query rawWhere）。
+    const wantStatus = str(query?.status);
+    const CE = `coalesce(doc->>'contractEndDate','')`;
+    let rawWhere: { sql: string; values: readonly unknown[] } | undefined;
+    if (wantStatus === '待续签') {
+      rawWhere = { sql: `${CE} >= $1 and ${CE} <= $2`, values: [today, in90] };
+    } else if (wantStatus === '已离职') {
+      rawWhere = { sql: `doc->>'bmdm' = any($1::text[])`, values: [leftCodes] };
+    } else if (wantStatus === '在职') {
+      rawWhere = {
+        sql: `not (doc->>'bmdm' = any($1::text[])) and not (${CE} >= $2 and ${CE} <= $3)`,
+        values: [leftCodes, today, in90],
+      };
+    }
+
     const r = await readLegacyPage<Record<string, unknown>>(pool, {
       table: 'pubygxx',
       filters: [{ field: 'bmdm', value: str(query?.departmentCode) }],
@@ -123,18 +146,35 @@ export function createHrDesignHandlers(pool: Pool): Map<string, HandlerFn> {
       keyword: { fields: ['ygdm', 'ygxm', 'zw'], value: str(query?.keyword) },
       orderBy: { field: 'ygdm' },
       page, pageSize,
+      rawWhere,
     });
     // 工资档按真实 baseWages 分位切（不是编的档位）
     const band = await pool.query<{ p25: string; p50: string; p75: string }>(
       `select percentile_cont(0.25) within group (order by coalesce(nullif(doc->>'baseWages','')::numeric,0))::text p25,
               percentile_cont(0.5)  within group (order by coalesce(nullif(doc->>'baseWages','')::numeric,0))::text p50,
               percentile_cont(0.75) within group (order by coalesce(nullif(doc->>'baseWages','')::numeric,0))::text p75
-         from records_data where tenant_id=$1 and kind='legacy.full.pubygxx'`, [currentTenantId()]);
+         from records_data where tenant_id=$1 and kind='legacy.full.pubygxx'`, [tenantId]);
     const p25 = Number(band.rows[0]?.p25 ?? 0);
     const p50 = Number(band.rows[0]?.p50 ?? 0);
     const p75 = Number(band.rows[0]?.p75 ?? 0);
-    const depts = await deptMap();
-    const today = new Date().toISOString().slice(0, 10);
+    // 全量口径：页面「员工档案 N 人 / 合同待续签 N 人 / 在职 N 人」必须是全库数
+    const EXP2 = `coalesce(doc->>'contractEndDate','') >= $2 and coalesce(doc->>'contractEndDate','') <= $3`;
+    const LEFT2 = `doc->>'bmdm' = any($4::text[])`;
+    const statR = await pool.query<{ total: string; expiring: string; left: string; injob: string; bands: string; zero_pay: string; ce_filled: string }>(
+      `select count(*)::text total,
+              count(*) filter (where ${EXP2})::text expiring,
+              count(*) filter (where ${LEFT2})::text left,
+              count(*) filter (where not (${LEFT2}) and not (${EXP2}))::text injob,
+              count(distinct (case
+                 when coalesce(nullif(doc->>'baseWages','')::numeric,0) >= $5 then 'B4'
+                 when coalesce(nullif(doc->>'baseWages','')::numeric,0) >= $6 then 'B3'
+                 when coalesce(nullif(doc->>'baseWages','')::numeric,0) >= $7 then 'B2' else 'B1' end))::text bands,
+              count(*) filter (where coalesce(nullif(doc->>'baseWages','')::numeric,0) = 0)::text zero_pay,
+              count(*) filter (where coalesce(doc->>'contractEndDate','') <> '')::text ce_filled
+         from records_data where tenant_id=$1 and kind='legacy.full.pubygxx'`,
+      [tenantId, today, in90, leftCodes, p75, p50, p25],
+    );
+    const st = statR.rows[0];
     const items = r.items.map((e) => {
       const sal = n(e.baseWages);
       const contractEnd = String(e.contractEndDate ?? '').slice(0, 10);
@@ -147,13 +187,23 @@ export function createHrDesignHandlers(pool: Pool): Map<string, HandlerFn> {
         currentSalary: round2(sal),
         hireDate: String(e.gzsj ?? '').slice(0, 10),
         contractEndDate: contractEnd || null,
-        contractExpiring: Boolean(contractEnd && contractEnd >= today && contractEnd <= addDays(today, 90)),
+        contractExpiring: Boolean(contractEnd && contractEnd >= today && contractEnd <= in90),
         nextReviewDate: contractEnd || null,
         inJob: String(e.yesornotinjob ?? '1') === '1',
       };
     });
     return {
       items, total: r.total, page, pageSize,
+      stats: {
+        total: Number(st?.total ?? 0),
+        expiring: Number(st?.expiring ?? 0),
+        left: Number(st?.left ?? 0),
+        inJob: Number(st?.injob ?? 0),
+        bands: Number(st?.bands ?? 0),
+        // 数据完整度：薪资 0 值人数 / 合同到期日已填人数（页面要说明，不能只显示 0）
+        zeroPay: Number(st?.zero_pay ?? 0),
+        contractFilled: Number(st?.ce_filled ?? 0),
+      },
       bands: { p25: round2(p25), p50: round2(p50), p75: round2(p75) },
       note: 'salaryBand 按真实 baseWages 的 P25/P50/P75 切分，不是固定档位表',
     };
@@ -1043,7 +1093,25 @@ export function createHrDesignHandlers(pool: Pool): Map<string, HandlerFn> {
          having coalesce(sum(nullif(doc->>'dhsl','')::numeric),0) > coalesce(sum(nullif(doc->>'sjfhsl','')::numeric),0)
        ) t`,
       kw ? [tenantId, `%${kw}%`] : [tenantId]);
-    return { items, total: Number(totalR.rows[0]?.c ?? 0), page, pageSize };
+    // 全量未发合计：页面写「未发合计 X 吨」不能拿当页 200 张去加（6,366 张只加到 200 张）。
+    const statR = await pool.query<{ remain: string }>(
+      `select coalesce(sum(ordered - shipped), 0)::text remain from (
+         select coalesce(sum(nullif(doc->>'dhsl','')::numeric),0) ordered,
+                coalesce(sum(nullif(doc->>'sjfhsl','')::numeric),0) shipped
+           from records_data where tenant_id=$1 and kind='legacy.full.khddnr'
+            ${kw ? "and coalesce(doc->>'wfddbh','') ilike $2" : ''}
+          group by btrim(coalesce(doc->>'wfddbh',''))
+         having coalesce(sum(nullif(doc->>'dhsl','')::numeric),0) > coalesce(sum(nullif(doc->>'sjfhsl','')::numeric),0)
+       ) t`,
+      kw ? [tenantId, `%${kw}%`] : [tenantId]);
+    const total = Number(totalR.rows[0]?.c ?? 0);
+    return {
+      items,
+      total,
+      page,
+      pageSize,
+      stats: { remainKg: round2(Number(statR.rows[0]?.remain ?? 0)), orders: total },
+    };
   };
   routes.set('GET page/salesTaskRoute', salesTask);
   routes.set('GET page/salesTaskRoute/list', salesTask);

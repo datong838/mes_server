@@ -72,6 +72,42 @@ export function createP1GapHandlers(pool: Pool): Map<string, HandlerFn> {
     const raw = str(query?.period);
     const tenantId = currentTenantId();
 
+    /**
+     * 期间清单模式（2026-12-10 加）：`?list=periods`
+     * 页面「查看历史期间成本」要的是「有哪些期间可看」，而原接口一次只给一个期间。
+     * 清单口径 = 盘点明细 clpdbnr 里**真有行**的期间（实测只有 202407 / 202408 两期），
+     * 期间起止取自 kjqj；金额仍是 price×hssl 的材料成本，不掺别的。
+     */
+    if (str(query?.list) === 'periods') {
+      const g = await pool.query(
+        `select doc->>'kjqj' qj, count(*)::int lines,
+                coalesce(sum(nullif(doc->>'price','')::numeric * nullif(doc->>'hssl','')::numeric),0) amt
+           from records_data
+          where tenant_id=$1 and kind='legacy.full.clpdbnr' and coalesce(doc->>'kjqj','')<>''
+          group by 1 order by 1 desc`, [tenantId]);
+      const dates = await pool.query<{ qj: string; ksrq: string; jsrq: string }>(
+        `select coalesce(doc->>'qj','') qj, coalesce(doc->>'ksrq','') ksrq, coalesce(doc->>'jsrq','') jsrq
+           from records_data where tenant_id=$1 and kind='legacy.full.kjqj'`, [tenantId]);
+      const dmap = new Map(dates.rows.map((x) => [x.qj, x]));
+      return {
+        periods: g.rows.map((x: any) => {
+          const qj = String(x.qj ?? '');
+          const d = dmap.get(qj);
+          return {
+            period: `${qj.slice(0, 4)}-${qj.slice(4, 6)}`,
+            label: `${qj.slice(0, 4)} 年 ${Number(qj.slice(4, 6))} 月`,
+            startDate: (d?.ksrq ?? '').slice(0, 10),
+            endDate: (d?.jsrq ?? '').slice(0, 10),
+            countLines: Number(x.lines ?? 0),
+            materialCents: Math.round(Number(x.amt ?? 0) * 100),
+            currency: 'CNY',
+          };
+        }),
+        note: '期间清单只列「盘点明细真有行」的期间（老库 clpdbnr 仅 202407/202408 两期有数据）；'
+          + '材料成本 = price×hssl；人工成本老库只有工时没有工价，不计入。',
+      };
+    }
+
     // period 支持 '2024-08' 与 '202408' 两种写法；为空时取「最近一期有盘点数据」的期间
     let qj = '';
     if (raw) {

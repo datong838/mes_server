@@ -48,6 +48,75 @@ import { SHIPMENT_PAGES, createShipmentHandlers } from './page/shipment.page.js'
 import { PURCHASE_ORDER_PAGES, createPurchaseOrderHandlers } from './page/purchase-order.page.js';
 import { MATERIAL_INBOUND_PAGES, createMaterialInboundHandlers } from './page/material-inbound.page.js';
 import { MATERIAL_OUTBOUND_PAGES, createMaterialOutboundHandlers } from './page/material-outbound.page.js';
+import { MATERIAL_OUTBOUND_LIST_PAGES, createMaterialOutboundListHandlers } from './page/material-outbound-list.page.js';
+import { SUBCONTRACT_BILL_PAGES, createSubcontractBillHandlers } from './page/subcontract-bill.page.js';
+import { ACCOUNT_BALANCE_PAGES, createAccountBalanceHandlers } from './page/account-balance.page.js';
+import { PARTNER_LIST_PAGES, createPartnerListHandlers } from './page/partner-list.page.js';
+import { ORDER_LIFECYCLE_SUMMARY_PAGES, createOrderLifecycleSummaryHandlers } from './page/order-lifecycle-summary.page.js';
+import { PRICE_MASTER_SUMMARY_PAGES, createPriceMasterSummaryHandlers } from './page/price-master-summary.page.js';
+import { EMPLOYEE_ROSTER_PAGES, createEmployeeRosterHandlers } from './page/employee-roster.page.js';
+import { ROLE_WORKBENCH_PAGES, createRoleWorkbenchHandlers } from './page/role-workbench-summary.page.js';
+import { ORG_CATALOG_PAGES, createOrgCatalogHandlers } from './page/org-catalog.page.js';
+import { ENERGY_SUMMARY_PAGES, createEnergySummaryHandlers } from './page/energy-summary.page.js';
+import { FINANCE_REALITY_PAGES, createFinanceRealityHandlers } from './page/finance-reality.page.js';
+import { MOLD_TRIAL_SUMMARY_PAGES, createMoldTrialSummaryHandlers } from './page/mold-trial-summary.page.js';
+import { QUALITY_REALITY_PAGES, createQualityRealityHandlers } from './page/quality-reality.page.js';
+import { EQUIPMENT_REALITY_PAGES, createEquipmentRealityHandlers } from './page/equipment-reality.page.js';
+import { CUSTOMER_PARTNERS_PAGES, createCustomerPartnersHandlers } from './page/customer-partners.page.js';
+import { SUPPLIER_DELIVERY_FOLLOWUP_PAGES, createSupplierDeliveryFollowupHandlers } from './page/supplier-delivery-followup.page.js';
+import { SUBCONTRACT_REALITY_PAGES, createSubcontractRealityHandlers } from './page/subcontract-reality.page.js';
+import { REPORT_CORRECTION_REALITY_PAGES, createReportCorrectionRealityHandlers } from './page/report-correction-reality.page.js';
+import { SCHEDULE_REALITY_PAGES, createScheduleRealityHandlers } from './page/schedule-reality.page.js';
+import { PERIOD_CLOSE_SUMMARY_PAGES, createPeriodCloseSummaryHandlers } from './page/period-close-summary.page.js';
+import { CORRECTION_RECOVERY_SUMMARY_PAGES, createCorrectionRecoverySummaryHandlers } from './page/correction-recovery-summary.page.js';
+import { ACCOUNT_ACCESS_SUMMARY_PAGES, createAccountAccessSummaryHandlers } from './page/account-access-summary.page.js';
+import { CONFIG_GOVERNANCE_SUMMARY_PAGES, createConfigGovernanceSummaryHandlers } from './page/config-governance-summary.page.js';
+import { QUALITY_CASE_SUMMARY_PAGES, createQualityCaseSummaryHandlers } from './page/quality-case-summary.page.js';
+import { ENGINEERING_CHANGE_SUMMARY_PAGES, createEngineeringChangeSummaryHandlers } from './page/engineering-change-summary.page.js';
+import { EXECUTION_SUMMARY_PAGES, createExecutionSummaryHandlers } from './page/execution-summary.page.js';
+import { SALES_SETTLEMENT_SUMMARY_PAGES, createSalesSettlementSummaryHandlers } from './page/sales-settlement-summary.page.js';
+import { SETTLEMENT_SOURCES_PAGES, createSettlementSourcesHandlers } from './page/settlement-sources.page.js';
+import { EXPENSES_SUMMARY_PAGES, createExpensesSummaryHandlers } from './page/expenses-summary.page.js';
+import { PRODUCTION_SOURCES_SUMMARY_PAGES, createProductionSourcesSummaryHandlers } from './page/production-sources-summary.page.js';
+import { TERMINAL_GOVERNANCE_SUMMARY_PAGES, createTerminalGovernanceSummaryHandlers } from './page/terminal-governance-summary.page.js';
+import { INVOICING_SUMMARY_PAGES, createInvoicingSummaryHandlers } from './page/invoicing-summary.page.js';
+import { TRANSPORT_DELIVERY_SUMMARY_PAGES, createTransportDeliverySummaryHandlers } from './page/transport-delivery-summary.page.js';
+import { DOMAIN_SUMMARIES_PAGES, createDomainSummariesHandlers } from './page/domain-summaries.page.js';
+import { SMALL_PAGES_SUMMARIES, createSmallPagesSummariesHandlers } from './page/small-pages-summary.page.js';
+import { MASTER_IMPORTS_SUMMARY_PAGES, createMasterImportsSummaryHandlers } from './page/master-imports-summary.page.js';
+import { MASTER_IMPORTS_BOARD_PAGES, createMasterImportsBoardHandlers } from './page/master-imports-board.page.js';
+import { JOB_STATION_PAGES, createJobStationHandlers } from './page/job-station.page.js';
+import { MATERIAL_INBOUND_LIST_PAGES, createMaterialInboundListHandlers } from './page/material-inbound-list.page.js';
+import { INVENTORY_LOTS_PAGES, createInventoryLotsHandlers } from './page/inventory-lots.page.js';
+import { COST_ALLOCATION_PAGES, createCostAllocationHandlers } from './page/cost-allocation-reality.page.js';
+import { QUALITY_SCOPE_PAGES, createQualityScopeHandlers } from './page/quality-scope-reality.page.js';
+import { PAYMENT_ALLOCATION_REALITY_PAGES, createPaymentAllocationRealityHandlers } from './page/payment-allocation-reality.page.js';
+import { MOBILE_TASKS_PAGES, createMobileTasksHandlers } from './page/mobile-tasks-reality.page.js';
+import { INVENTORY_RESERVATION_REALITY_PAGES, createInventoryReservationRealityHandlers } from './page/inventory-reservation-reality.page.js';
+import { INSPECTION_SAMPLES_PAGES, createInspectionSamplesHandlers } from './page/inspection-samples-reality.page.js';
+import { INCOMING_HANDOFF_PAGES, createIncomingHandoffHandlers } from './page/incoming-handoff-reality.page.js';
+import { FUND_PLAN_PREVIEW_PAGES, createFundPlanPreviewHandlers } from './page/fund-plan-preview-reality.page.js';
+import { COST_COMPARISON_PAGES, createCostComparisonHandlers } from './page/cost-comparison-reality.page.js';
+import { MANAGEMENT_OVERVIEW_PAGES, createManagementOverviewHandlers } from './page/management-overview-reality.page.js';
+import { QUALITY_DISPOSITION_PAGES, createQualityDispositionHandlers } from './page/quality-disposition-reality.page.js';
+import { COLLABORATION_HANDOFF_PAGES, createCollaborationHandoffHandlers } from './page/collaboration-handoff-reality.page.js';
+import { SHIPPING_NOTICE_REALITY_PAGES, createShippingNoticeRealityHandlers } from './page/shipping-notice-reality.page.js';
+import { DISPATCH_COMMITMENT_PAGES, createDispatchCommitmentHandlers } from './page/dispatch-commitment-reality.page.js';
+import { TRANSPORT_RETURN_PAGES, createTransportReturnHandlers } from './page/transport-return-reality.page.js';
+import { ENERGY_QUALIFICATION_PAGES, createEnergyQualificationHandlers } from './page/energy-qualification-reality.page.js';
+import { PRODUCTION_SOURCE_REALITY_PAGES, createProductionSourceRealityHandlers } from './page/production-source-reality.page.js';
+import { QUALITY_POLICY_MATERIALS_REALITY_PAGES, createQualityPolicyMaterialsRealityHandlers } from './page/quality-policy-materials-reality.page.js';
+import { CALENDAR_REALITY_PAGES, createCalendarRealityHandlers } from './page/calendar-reality.page.js';
+import { FUTURES_BOOK_REALITY_PAGES, createFuturesBookRealityHandlers } from './page/futures-book-reality.page.js';
+import { PRODUCTION_REMAINDER_REALITY_PAGES, createProductionRemainderRealityHandlers } from './page/production-remainder-reality.page.js';
+import { DOCUMENT_REVISION_REALITY_PAGES, createDocumentRevisionRealityHandlers } from './page/document-revision-reality.page.js';
+import { KNOWLEDGE_REALITY_PAGES, createKnowledgeRealityHandlers } from './page/knowledge-reality.page.js';
+import { EQUIPMENT_MAINTENANCE_REALITY_PAGES, createEquipmentMaintenanceRealityHandlers } from './page/equipment-maintenance-reality.page.js';
+import { EQUIPMENT_CARE_REALITY_PAGES, createEquipmentCareRealityHandlers } from './page/equipment-care-reality.page.js';
+import { PEOPLE_REALITY_PAGES, createPeopleRealityHandlers } from './page/people-reality.page.js';
+import { SPEC_MASTERS_PAGES, createSpecMastersHandlers } from './page/spec-masters.page.js';
+import { DOCUMENT_JOURNEY_SUMMARY_PAGES, createDocumentJourneySummaryHandlers } from './page/document-journey-summary.page.js';
+import { IMPROVEMENT_SUMMARY_PAGES, createImprovementSummaryHandlers } from './page/improvement-summary.page.js';
 import { MOLD_PAGES, createMoldHandlers } from './page/mold.page.js';
 import { PRODUCTION_PAGES, createProductionHandlers } from './page/production.page.js';
 import { MATERIAL_REQUIREMENT_PAGES, createMaterialRequirementHandlers } from './page/material-requirement.page.js';
@@ -75,6 +144,24 @@ import { PURCHASE_EDIT_PAGES, createPurchaseEditHandlers } from './page/purchase
 import { SETTLE_INVOICE_PAGES, createSettleInvoiceHandlers } from './page/settle-invoice.page.js';
 import { LEDGER_EXTRAS_PAGES, createLedgerExtrasHandlers } from './page/ledger-extras.page.js';
 import { PAGE_AGGREGATES_PAGES, createPageAggregateHandlers } from './page/page-aggregates.page.js';
+import { PURCHASE_ORDERS_PAGES, createPurchaseOrdersHandlers } from './page/purchase-orders.page.js';
+import { MATERIAL_CONSUMPTION_V2_PAGES, createMaterialConsumptionV2Handlers } from './page/material-consumption.page.js';
+import { COST_MONTHLY_PAGES, createCostMonthlyHandlers } from './page/cost-monthly.page.js';
+import { STOCK_LEDGER_PAGES, createStockLedgerHandlers } from './page/stock-ledger.page.js';
+import { LOCATION_MASTER_PAGES, createLocationMasterHandlers } from './page/location-master.page.js';
+import { OPENING_STOCK_PAGES, createOpeningStockHandlers } from './page/opening-stock.page.js';
+import { AUX_LEDGER_PAGES, createAuxLedgerHandlers } from './page/aux-ledger.page.js';
+import { MATERIAL_REQUISITION_PAGES, createMaterialRequisitionHandlers } from './page/material-requisition.page.js';
+import { PROCESS_STANDARD_PAGES, createProcessStandardHandlers } from './page/product-process-standard.page.js';
+import { ORDER_TRANSFER_PAGES, createOrderTransferHandlers } from './page/order-transfer.page.js';
+import { JOB_FACTOR_PAGES, createJobFactorHandlers } from './page/job-factor.page.js';
+import { ALLOY_STATS_PAGES, createAlloyStatsHandlers } from './page/alloy-stats.page.js';
+import { MESSAGE_CENTER_PAGES, createMessageCenterHandlers } from './page/message-center.page.js';
+import { INSPECTION_STANDARDS_PAGES, createInspectionStandardsHandlers } from './page/inspection-standards.page.js';
+import { GAP_5_PAGES, createGap5Handlers } from './page/gap-5pages.page.js';
+import { LABOR_DRAFT_PAGES, createLaborDraftHandlers } from './page/labor-entry-draft.page.js';
+import { SPEC_VERSION_PAGES, createSpecVersionHandlers } from './page/customer-spec-versions.page.js';
+import { PURCHASE_NEED_PAGES, createPurchaseNeedHandlers } from './page/purchase-need-coverage.page.js';
 import { PURCHASE_FLOW_PAGES, createPurchaseFlowHandlers } from './page/purchase-flow.page.js';
 import { MOLD_TOOLING_PAGES, createMoldToolingHandlers } from './page/mold-tooling.page.js';
 import { SHIPPING_PAGES, createShippingHandlers } from './page/shipping.page.js';
@@ -331,6 +418,140 @@ async function main(): Promise<void> {
       { defs: MATERIAL_INBOUND_PAGES, make: createMaterialInboundHandlers },
       // 材料出库：复合键（单号@部门）+ cklx 字典；申请核销实测全空，属新增能力
       { defs: MATERIAL_OUTBOUND_PAGES, make: createMaterialOutboundHandlers },
+      // 老库材料出库单列表（clckdml 8,482 单，只读；与上面新表 CRUD 区分）2026-12-10
+      { defs: MATERIAL_OUTBOUND_LIST_PAGES, make: createMaterialOutboundListHandlers },
+      // 委外加工单（老库 outDoBillDet 6,134 行 / 1,296 单，只读）2026-12-10
+      { defs: SUBCONTRACT_BILL_PAGES, make: createSubcontractBillHandlers },
+      // 客户往来余额台账（老库 temp_yfkqc 844 行 / 6,373 万，只读）2026-12-10
+      { defs: ACCOUNT_BALANCE_PAGES, make: createAccountBalanceHandlers },
+      { defs: PARTNER_LIST_PAGES, make: createPartnerListHandlers },
+      { defs: ORDER_LIFECYCLE_SUMMARY_PAGES, make: createOrderLifecycleSummaryHandlers },
+      { defs: PRICE_MASTER_SUMMARY_PAGES, make: createPriceMasterSummaryHandlers },
+      // 人员名册真库口径（Q58：28 人写死名册在 employee 表 0 命中）2026-12-10
+      { defs: EMPLOYEE_ROSTER_PAGES, make: createEmployeeRosterHandlers },
+      // 岗位工作台真值口径（F10：待办无源，只给岗位/在岗人数/部门分布）2026-12-12
+      { defs: ROLE_WORKBENCH_PAGES, make: createRoleWorkbenchHandlers },
+      // 组织目录（部门 46 / 岗位 80 / 岗位→角色族）2026-12-12 F11
+      { defs: ORG_CATALOG_PAGES, make: createOrgCatalogHandlers },
+      // 能源计量口径（Q61：只有 1 条 LEGACY 占位表、绑定 0）2026-12-10
+      { defs: ENERGY_SUMMARY_PAGES, make: createEnergySummaryHandlers },
+      // 资金/报价/税务/工资真实动作口径（全 0 行，Q68）2026-12-10
+      { defs: FINANCE_REALITY_PAGES, make: createFinanceRealityHandlers },
+      // 模具试模/资格真口径（模具 10,924 副全 pending_qualification，试模记录 0）2026-12-10
+      { defs: MOLD_TRIAL_SUMMARY_PAGES, make: createMoldTrialSummaryHandlers },
+      // 质量域真口径（无独立检验单，检验在报工 qaState 上）2026-12-10
+      { defs: QUALITY_REALITY_PAGES, make: createQualityRealityHandlers },
+      // 设备域真口径（台账 102 全 active，停机/保养/派工全 0）2026-12-10
+      { defs: EQUIPMENT_REALITY_PAGES, make: createEquipmentRealityHandlers },
+      // 客户主数据列表（business_partner customer_enabled 34 家）2026-12-10
+      { defs: CUSTOMER_PARTNERS_PAGES, make: createCustomerPartnersHandlers },
+      // 采购单到货进度（订购量 vs 收货行实收量）2026-12-10
+      { defs: SUPPLIER_DELIVERY_FOLLOWUP_PAGES, make: createSupplierDeliveryFollowupHandlers },
+      // 委外域真口径（委外单 2,030 / 协议版本 0 / 派工 0）2026-12-10
+      { defs: SUBCONTRACT_REALITY_PAGES, make: createSubcontractRealityHandlers },
+      // 报工更正域真口径（报工 290,635 / 更正申请 0）2026-12-10
+      { defs: REPORT_CORRECTION_REALITY_PAGES, make: createReportCorrectionRealityHandlers },
+      // 排产域真口径（候选/派工/变更/关闭全 0）2026-12-10
+      { defs: SCHEDULE_REALITY_PAGES, make: createScheduleRealityHandlers },
+      // 期间关账真实口径（新库契约表全 0 次关账 / 老库 84 期间全未结账）2026-12-10
+      { defs: PERIOD_CLOSE_SUMMARY_PAGES, make: createPeriodCloseSummaryHandlers },
+      // 更正与恢复真实口径（14 张契约表全 0 行，老库无更正单表）2026-12-10
+      { defs: CORRECTION_RECOVERY_SUMMARY_PAGES, make: createCorrectionRecoverySummaryHandlers },
+      // 账号与权限真实口径（账号 466 / 权限 162 有，角色发布派任委托 0）2026-12-10
+      { defs: ACCOUNT_ACCESS_SUMMARY_PAGES, make: createAccountAccessSummaryHandlers },
+      // 规则与配置治理真实口径（规则定义 1 / 版本 1 / 绑定 0，标签模板 53）2026-12-10
+      { defs: CONFIG_GOVERNANCE_SUMMARY_PAGES, make: createConfigGovernanceSummaryHandlers },
+      // 客诉与质量案件真实口径（案件/措施/处置/验证全 0，老库检验台账仅 1 行探针）2026-12-10
+      { defs: QUALITY_CASE_SUMMARY_PAGES, make: createQualityCaseSummaryHandlers },
+      // 工程变更真实口径（变更计划/目标/包转换/订单变更全 0，可变更底数 spec 10,473 / 路线 16,661）2026-12-10
+      { defs: ENGINEERING_CHANGE_SUMMARY_PAGES, make: createEngineeringChangeSummaryHandlers },
+      // 现场执行真实口径（工单 39,035 / 报工 290,635 真，排产占用与阶段投影 0）2026-12-10
+      { defs: EXECUTION_SUMMARY_PAGES, make: createExecutionSummaryHandlers },
+      // 销售结算真实口径（新结算 0 条、老结算单 2 张，账单明细 102,699 为真）2026-12-10
+      { defs: SALES_SETTLEMENT_SUMMARY_PAGES, make: createSalesSettlementSummaryHandlers },
+      // 结算来源 8 类真源读取（F14）：5 类有真行 / 3 类无承载表，historyComplete 一律 false
+      { defs: SETTLEMENT_SOURCES_PAGES, make: createSettlementSourcesHandlers },
+      // 费用与报销真实口径（费用域 6 张表全 0，老库费用目录仅探针）2026-12-10
+      { defs: EXPENSES_SUMMARY_PAGES, make: createExpensesSummaryHandlers },
+      // 需求齐套与生产来源真实口径（工单 39,035 真，来源追溯与占用处置 0）2026-12-10
+      { defs: PRODUCTION_SOURCES_SUMMARY_PAGES, make: createProductionSourcesSummaryHandlers },
+      // 终端与设备来源真实口径（终端身份/绑定全 0，老库设备台账 100 台）2026-12-10
+      { defs: TERMINAL_GOVERNANCE_SUMMARY_PAGES, make: createTerminalGovernanceSummaryHandlers },
+      // 税票登记与期间审核真实口径（税票 0 张，账单明细 102,699 为真）2026-12-10
+      { defs: INVOICING_SUMMARY_PAGES, make: createInvoicingSummaryHandlers },
+      // 运输签收退回与费用真实口径（发货 7,359 张真，运输/签收/退回/运费 0）2026-12-10
+      { defs: TRANSPORT_DELIVERY_SUMMARY_PAGES, make: createTransportDeliverySummaryHandlers },
+      // 模具生命周期 / 报表输出 / 售后退回 三域真实口径（一卡三页，2026-12-10 Q45）
+      { defs: DOMAIN_SUMMARIES_PAGES, make: createDomainSummariesHandlers },
+      // 收货 / 库存 / 工资 三域真实口径（一卡三页，2026-12-10 Q46）
+      { defs: SMALL_PAGES_SUMMARIES, make: createSmallPagesSummariesHandlers },
+      // 主资料与受控导入真实口径（法人 1 / 伙伴 648 / 导入模板 0）2026-12-10 Q47
+      { defs: MASTER_IMPORTS_SUMMARY_PAGES, make: createMasterImportsSummaryHandlers },
+      { defs: MASTER_IMPORTS_BOARD_PAGES, make: createMasterImportsBoardHandlers },
+      // 岗位目录（老库 pubJobStation 39 + employeeStation 1,276，只读）2026-12-10
+      { defs: JOB_STATION_PAGES, make: createJobStationHandlers },
+      // 老库材料入库单列表（clrkdml 4,610 单 / clrkdnr 9,808 行，只读；与新表 CRUD 区分）2026-12-10
+      { defs: MATERIAL_INBOUND_LIST_PAGES, make: createMaterialInboundListHandlers },
+      // 库存批次档案（material_lot 6,413 批只读；库位/账面数量未承接，端点每次实测缺口）2026-12-10
+      { defs: INVENTORY_LOTS_PAGES, make: createInventoryLotsHandlers },
+      // 材料费用归属真数底（成本表全 0 / 生产单 39,035 张真）2026-12-10
+      { defs: COST_ALLOCATION_PAGES, make: createCostAllocationHandlers },
+      // 免检范围 / 件质量记录真数底（免检与检验记录全 0，完工明细 307,199 行）2026-12-10
+      { defs: QUALITY_SCOPE_PAGES, make: createQualityScopeHandlers },
+      // 收款核销真数底（payment 0 / 老库销售结算单 2 张）2026-12-10
+      { defs: PAYMENT_ALLOCATION_REALITY_PAGES, make: createPaymentAllocationRealityHandlers },
+      // 移动待办真数底（生产单 39,035 / 领用申请 4,328 / 采购单 4,070）2026-12-10
+      { defs: MOBILE_TASKS_PAGES, make: createMobileTasksHandlers },
+      // 库存预约真数底（预约/hold 转移 0 行；批次 6,413 / 库位 93 / 工单 39,035）2026-12-10
+      { defs: INVENTORY_RESERVATION_REALITY_PAGES, make: createInventoryReservationRealityHandlers },
+      // 检验样品真数底（抽样/测量全 0；收货 4,610 / 批次 6,413）2026-12-10
+      { defs: INSPECTION_SAMPLES_PAGES, make: createInspectionSamplesHandlers },
+      // 来料跨岗交接真数底（采购 4,070 / 收货 4,610 / 检验 0）2026-12-10
+      { defs: INCOMING_HANDOFF_PAGES, make: createIncomingHandoffHandlers },
+      // 期间资金计划真数底（fund_plan 0 / 客户往来余额 844 行 6,373 万）2026-12-10
+      { defs: FUND_PLAN_PREVIEW_PAGES, make: createFundPlanPreviewHandlers },
+      // 成本草算对比真数底（cost_calculation 0；盘点明细期间 2024-07/08）2026-12-10
+      { defs: COST_COMPARISON_PAGES, make: createCostComparisonHandlers },
+      // 经营总览 9 指标真数（订单未发 73kg / 完工 123,811 吨 / 往来余额 6,373 万；其余 0 或无来源）2026-12-10
+      { defs: MANAGEMENT_OVERVIEW_PAGES, make: createManagementOverviewHandlers },
+      // 隔离品处置真数底（处置/范围/证据/观察/不合格/放行 全 0；批次 6,413 全待检）2026-12-11
+      { defs: QUALITY_DISPOSITION_PAGES, make: createQualityDispositionHandlers },
+      // 跨岗交接真单底（无交接表；生产单 39,035 / 规格 10,473 / 收货 4,610 / 报价 0）2026-12-11
+      { defs: COLLABORATION_HANDOFF_PAGES, make: createCollaborationHandoffHandlers },
+      // 发货通知真数底（通知链 0 行；真实发货单 21,063 张 / 明细 55,007 行；库存 0）2026-12-11
+      { defs: SHIPPING_NOTICE_REALITY_PAGES, make: createShippingNoticeRealityHandlers },
+      // 派工承诺真数底（派工/资源分量/材料分量/资格/观察 全 0；生产单 39,035、设备 102、模具 10,924）2026-12-11
+      { defs: DISPATCH_COMMITMENT_PAGES, make: createDispatchCommitmentHandlers },
+      // 运输/退回/费用真数底（退回许可 0、真退货单 0、运输 0、核费 0、费用 0；发货单 21,063）2026-12-11
+      { defs: TRANSPORT_RETURN_PAGES, make: createTransportReturnHandlers },
+      // 设备验收与能源分摊真数底（验收/投用/维修/停机/边界/分摊 全 0；设备 102 台）2026-12-11
+      { defs: ENERGY_QUALIFICATION_PAGES, make: createEnergyQualificationHandlers },
+      // 需求齐套与生产来源真单底（工单 39,035 全 draft；来源追溯 0、用料版本 39,035 张全空）2026-12-11 Q79
+      { defs: PRODUCTION_SOURCE_REALITY_PAGES, make: createProductionSourceRealityHandlers },
+      // 质量完整材料编制真数底（本族前置来源全 0；法人 1 / 工厂 1 / 工序 87 真）2026-12-11 Q80
+      { defs: QUALITY_POLICY_MATERIALS_REALITY_PAGES, make: createQualityPolicyMaterialsRealityHandlers },
+      // 日历四页真数底（订单到期 / 报工完工 / 排产材质；真库无日产能标准）2026-12-11 Q82
+      { defs: CALENDAR_REALITY_PAGES, make: createCalendarRealityHandlers },
+      // 期货账本真数底（有效成交 0；结算 0；分摊 0）2026-12-11 Q84
+      { defs: FUTURES_BOOK_REALITY_PAGES, make: createFuturesBookRealityHandlers },
+      // 生产余量真数底（六张排程表全 0，无已派工作业）2026-12-11 Q86
+      { defs: PRODUCTION_REMAINDER_REALITY_PAGES, make: createProductionRemainderRealityHandlers },
+      // 文件修订待办真数底（document 2 行 / 非占位 1 行；DOC- 编号真库 0 命中）2026-12-11 Q88
+      { defs: DOCUMENT_REVISION_REALITY_PAGES, make: createDocumentRevisionRealityHandlers },
+      // 岗位知识真数底（kb_article 0 / kb_article_revision 0）2026-12-11 Q89
+      { defs: KNOWLEDGE_REALITY_PAGES, make: createKnowledgeRealityHandlers },
+      // 设备维修真数底（maintenance_order 仅 1 行 LEGACY 占位；维修八表全 0；equipment 102 台真）2026-12-11 Q90
+      { defs: EQUIPMENT_MAINTENANCE_REALITY_PAGES, make: createEquipmentMaintenanceRealityHandlers },
+      // 设备准备真数底（资源/容量/日历/资格/投用/验收全 0；equipment 101 台真、产能全空）2026-12-11 Q91
+      { defs: EQUIPMENT_CARE_REALITY_PAGES, make: createEquipmentCareRealityHandlers },
+      // 人事真数底（员工 4,030 / 任职 1,039 / 合同 115；工资草算仅迁移占位）2026-12-11 Q94
+      { defs: PEOPLE_REALITY_PAGES, make: createPeopleRealityHandlers },
+      // 规格页五类基础主档真数（uom 52 条 / item 6,317 / 规格 10,473 / 版本 329,493 / 伙伴 648 / 可用换算 17）2026-12-11 R1
+      { defs: SPEC_MASTERS_PAGES, make: createSpecMastersHandlers },
+      // 文件与知识跟进真数（老库 docFileDetails 22 行：待审 18 / 已审 4；kb_article 0、report_output_job 0）2026-12-11 C4
+      { defs: DOCUMENT_JOURNEY_SUMMARY_PAGES, make: createDocumentJourneySummaryHandlers },
+      // 改进事项真数（improvement_* 九表全 0、transport_trip 0）2026-12-11 C5
+      { defs: IMPROVEMENT_SUMMARY_PAGES, make: createImprovementSummaryHandlers },
       // 模具：使用批次登记 + 寿命累计（新）+ 返修台账
       { defs: MOLD_PAGES, make: createMoldHandlers },
       // 报工/完工：在制结存 + 模具产出（几何公式）+ 订单完工累计 + 工时分摊
@@ -366,6 +587,33 @@ async function main(): Promise<void> {
       { defs: LEDGER_EXTRAS_PAGES, make: createLedgerExtrasHandlers },
       // 前端已写死但后端空着的页面级聚合端点
       { defs: PAGE_AGGREGATES_PAGES, make: createPageAggregateHandlers },
+      // 采购单（数据契约卡 01）：供应商走复合键派生，价格走 purchase_commercial_revision
+      { defs: PURCHASE_ORDERS_PAGES, make: createPurchaseOrdersHandlers },
+      { defs: MATERIAL_CONSUMPTION_V2_PAGES, make: createMaterialConsumptionV2Handlers },
+      { defs: COST_MONTHLY_PAGES, make: createCostMonthlyHandlers },
+      { defs: STOCK_LEDGER_PAGES, make: createStockLedgerHandlers },
+      { defs: LOCATION_MASTER_PAGES, make: createLocationMasterHandlers },
+      { defs: OPENING_STOCK_PAGES, make: createOpeningStockHandlers },
+      { defs: AUX_LEDGER_PAGES, make: createAuxLedgerHandlers },
+      // 物料需求申请（内部要料）：三表已迁，补读端点（2026-12-09）
+      { defs: MATERIAL_REQUISITION_PAGES, make: createMaterialRequisitionHandlers },
+      { defs: PROCESS_STANDARD_PAGES, make: createProcessStandardHandlers },
+      { defs: ORDER_TRANSFER_PAGES, make: createOrderTransferHandlers },
+      { defs: JOB_FACTOR_PAGES, make: createJobFactorHandlers },
+      // 材质统计（按合金牌号看产量）：/page/material-stats 设计版专用（2026-12-09）
+      { defs: ALLOY_STATS_PAGES, make: createAlloyStatsHandlers },
+      // 消息中心：老库无消息表，聚合各域真实未完成事项（2026-12-09）
+      { defs: MESSAGE_CENTER_PAGES, make: createMessageCenterHandlers },
+      // 检验标准：老库只有 7 个检验项类型，标准表无数据（2026-12-09）
+      { defs: INSPECTION_STANDARDS_PAGES, make: createInspectionStandardsHandlers },
+      // 补 5 个「有老库数据但没端点」的页（2026-12-10）
+      { defs: GAP_5_PAGES, make: createGap5Handlers },
+      // 工时录入草稿（写通道，落 labor_entry_draft，不碰 45 万行生产表）（2026-12-10）
+      { defs: LABOR_DRAFT_PAGES, make: createLaborDraftHandlers },
+      // 客户工程资料的规格版本对照（替代接错表的 customerConfirm）（2026-12-10）
+      { defs: SPEC_VERSION_PAGES, make: createSpecVersionHandlers },
+      // 采购需求与到货覆盖（用户页面 /page/aluminium-exposure 的需求侧）（2026-12-10）
+      { defs: PURCHASE_NEED_PAGES, make: createPurchaseNeedHandlers },
       // 前置已写死路径的补齐：采购族 12 条 / 模具工装族 14 条
       { defs: PURCHASE_FLOW_PAGES, make: createPurchaseFlowHandlers },
       { defs: MOLD_TOOLING_PAGES, make: createMoldToolingHandlers },

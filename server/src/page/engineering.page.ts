@@ -23,7 +23,7 @@
 import type { Pool } from 'pg';
 import type { HandlerFn } from '../http/server.js';
 import { asPageInput, num, str } from './page-support.js';
-import { readLegacyPage } from './legacy-query.js';
+import { readLegacyPage, distinctCountsLegacy } from './legacy-query.js';
 import { currentTenantId } from '../http/request-context.js';
 
 export interface EngineeringPageDef {
@@ -43,6 +43,18 @@ export function createEngineeringHandlers(pool: Pool): Map<string, HandlerFn> {
     const { query } = asPageInput(input);
     const page = Math.max(1, num(query?.page, 1));
     const pageSize = Math.min(200, num(query?.pageSize, 20));
+
+    // 全量口径：这页是「导航 + 在制规模」，卡片上的「X 个项目 / X 个规格 / X 条路线」
+    // 必须是全库去重数。2026-12-10 前是前端拿 200 条样本内存去重算的，19,959 行只看到
+    // 200 行 → 数字严重低报（页面却写「全库」）。改为这里一次 SQL 算全量。
+    const agg = await distinctCountsLegacy(pool, 'khddnr', [
+      { alias: 'projects', fields: ['khcpmc', 'khcpdm'] },
+      { alias: 'specs', fields: ['cpdm'] },
+      { alias: 'routes', fields: ['gyPath'] },
+      { alias: 'orders', fields: ['khddbh'] },
+    ]);
+    const stats = agg.counts;
+
     const r = await readLegacyPage<{
       _key: string; khddbh?: string; cpdm?: string; khcpdm?: string; khcpmc?: string;
       mz?: string | number; zt?: string; gyPath?: string; pmno?: string; lastUpdateDate?: string; jhsj?: string;
@@ -113,7 +125,7 @@ export function createEngineeringHandlers(pool: Pool): Map<string, HandlerFn> {
         dueDate: String((h as { jhsj?: string }).jhsj ?? ''),
       };
     });
-    return { items, total: r.total, page, pageSize };
+    return { items, total: r.total, page, pageSize, stats };
   });
 
   return routes;

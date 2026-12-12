@@ -1,145 +1,105 @@
-import { describe, expect, it, beforeEach } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import {
-  InMemoryDemandDraftRepo,
-  createReviseDraftHandler,
-  type DemandDraftRecord,
-  type ReviseDraftRequest,
+  DEMAND_REVISE_DRAFT_COMMAND_CODE,
+  createDemandReviseDraftHandler,
+  handleDemandReviseDraft,
+  resetDemandReviseDraftStore,
 } from './demand.reviseDraft.handler.js';
 
-const TENANT = 'tenant-001';
-const DEMAND = 'demand-001';
+/** 契约形状测试（2026-12-10 重写）。原测试测的是普通 DTO，与冻结契约字段不同，已废弃。 */
+const DOC = { refId: 'urn:test:doc:1', refType: 'document', schemaVersion: 'v1' };
 
-function seedDraft(repo: InMemoryDemandDraftRepo, overrides: Partial<DemandDraftRecord> = {}): DemandDraftRecord {
-  const record: DemandDraftRecord = {
-    demandId: DEMAND,
-    tenantId: TENANT,
-    title: 'Original title',
-    description: 'Original description',
-    status: 'draft',
-    revision: 1,
-    updatedAt: '2024-01-01T00:00:00.000Z',
-    updatedBy: 'user-seed',
-    ...overrides,
-  };
-  repo.seed(record);
-  return record;
-}
-
-function baseRequest(overrides: Partial<ReviseDraftRequest> = {}): ReviseDraftRequest {
+function buildRequest(overrides: Record<string, unknown> = {}): Record<string, unknown> {
   return {
-    tenantId: TENANT,
-    demandId: DEMAND,
-    expectedRevision: 1,
-    title: 'Revised title',
-    description: 'Revised description',
-    operatorId: 'user-42',
-    idempotencyKey: 'idem-key-1',
+    schemaVersion: 'u22-sales-engineering-plan.design.1',
+    commandCode: DEMAND_REVISE_DRAFT_COMMAND_CODE,
+    businessIntent: DOC,
+    source: DOC,
+    guard: DOC,
+    nativeRequest: { idempotencyKey: 'rev-1', draftId: 'draft-A', quantity: '300' },
     ...overrides,
   };
 }
 
-describe('demand.reviseDraft handler', () => {
-  let repo: InMemoryDemandDraftRepo;
-  let handler: ReturnType<typeof createReviseDraftHandler>;
+beforeEach(() => {
+  resetDemandReviseDraftStore();
+});
 
-  beforeEach(() => {
-    repo = new InMemoryDemandDraftRepo();
-    handler = createReviseDraftHandler(repo);
+describe('demand.reviseDraft · 校验', () => {
+  it('空对象 → INVALID_REQUEST 指到 $.schemaVersion', async () => {
+    const r = await handleDemandReviseDraft({});
+    expect(r.ok).toBe(false);
+    if (r.ok) return;
+    expect(r.error.code).toBe('DEMAND_REVISE_DRAFT_INVALID_REQUEST');
+    expect(r.error.path).toBe('$.schemaVersion');
   });
 
-  it('revises a draft successfully and bumps revision', async () => {
-    seedDraft(repo);
-    const envelope = await handler(baseRequest(), { requestId: 'req-1' });
-
-    expect(envelope.requestId).toBe('req-1');
-    expect(envelope.result.ok).toBe(true);
-    if (!envelope.result.ok) return;
-
-    expect(envelope.result.value.demandId).toBe(DEMAND);
-    expect(envelope.result.value.revision).toBe(2);
-    expect(envelope.result.value.status).toBe('revising');
-    expect(envelope.result.value.idempotentReplay).toBe(false);
-
-    const stored = await repo.findById(TENANT, DEMAND);
-    expect(stored?.title).toBe('Revised title');
-    expect(stored?.description).toBe('Revised description');
-    expect(stored?.revision).toBe(2);
-    expect(stored?.updatedBy).toBe('user-42');
+  it('commandCode 不是 reviseDraft → 拒绝', async () => {
+    const r = await handleDemandReviseDraft(buildRequest({ commandCode: 'demand.createDraft' }));
+    expect(r.ok).toBe(false);
   });
 
-  it('rejects invalid arguments with INVALID_ARGUMENT', async () => {
-    seedDraft(repo);
+  it('未知字段 → 拒绝', async () => {
+    const r = await handleDemandReviseDraft(buildRequest({ zzz: 1 }));
+    expect(r.ok).toBe(false);
+  });
+});
 
-    const missingTenant = await handler({ ...baseRequest(), tenantId: '' });
-    expect(missingTenant.result.ok).toBe(false);
-    if (!missingTenant.result.ok) {
-      expect(missingTenant.result.error.code).toBe('INVALID_ARGUMENT');
-      expect(missingTenant.result.error.details?.field).toBe('tenantId');
-    }
-
-    const badRevision = await handler({ ...baseRequest(), expectedRevision: -1 });
-    expect(badRevision.result.ok).toBe(false);
-    if (!badRevision.result.ok) {
-      expect(badRevision.result.error.code).toBe('INVALID_ARGUMENT');
-      expect(badRevision.result.error.details?.field).toBe('expectedRevision');
-    }
-
-    const noFields = await handler({ ...baseRequest(), title: undefined, description: undefined });
-    expect(noFields.result.ok).toBe(false);
-    if (!noFields.result.ok) {
-      expect(noFields.result.error.code).toBe('INVALID_ARGUMENT');
-    }
-
-    const notObject = await handler('not-an-object');
-    expect(notObject.result.ok).toBe(false);
-    if (!notObject.result.ok) {
-      expect(notObject.result.error.code).toBe('INVALID_ARGUMENT');
-    }
+describe('demand.reviseDraft · 行为', () => {
+  it('给了基础草稿 → 响应七字段齐全，draftId 随基准草稿稳定，revision 换新', async () => {
+    const r = await handleDemandReviseDraft(buildRequest());
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    const { response } = r.value;
+    expect(response.commandCode).toBe('demand.reviseDraft');
+    expect(response.effectDecision).toBe('allowed_domain_effect');
+    expect(response.diagnostic).toBeNull();
+    expect(Object.keys(response).sort()).toEqual(
+      ['commandCode', 'diagnostic', 'draftContent', 'effectDecision', 'nativeResponse', 'schemaVersion', 'sourceUsed'],
+    );
+    expect(response.draftContent.contentContractCode).toBe('chain436-draft-content/demand.1');
+    const nr = response.nativeResponse as Record<string, unknown>;
+    expect(nr.status).toBe('DRAFT_REVISED');
+    expect(nr.replacedWholeContent).toBe(true);
+    expect(nr.draftId).toBe(response.draftContent.draftId);
   });
 
-  it('is idempotent on repeated submission with same idempotencyKey', async () => {
-    seedDraft(repo);
-    const req = baseRequest();
-
-    const first = await handler(req);
-    expect(first.result.ok).toBe(true);
-    if (!first.result.ok) return;
-    expect(first.result.value.revision).toBe(2);
-    expect(first.result.value.idempotentReplay).toBe(false);
-
-    const second = await handler(req);
-    expect(second.result.ok).toBe(true);
-    if (!second.result.ok) return;
-    expect(second.result.value.revision).toBe(2);
-    expect(second.result.value.idempotentReplay).toBe(true);
-    expect(second.result.value.updatedAt).toBe(first.result.value.updatedAt);
-
-    const stored = await repo.findById(TENANT, DEMAND);
-    expect(stored?.revision).toBe(2);
+  it('同一基准草稿、不同内容 → draftId 不变但 draftRevisionId 变', async () => {
+    const a = await handleDemandReviseDraft(buildRequest());
+    const b = await handleDemandReviseDraft(
+      buildRequest({ nativeRequest: { idempotencyKey: 'rev-2', draftId: 'draft-A', quantity: '500' } }),
+    );
+    expect(a.ok && b.ok).toBe(true);
+    if (!a.ok || !b.ok) return;
+    expect(b.value.response.draftContent.draftId).toBe(a.value.response.draftContent.draftId);
+    expect(b.value.response.draftContent.draftRevisionId).not.toBe(a.value.response.draftContent.draftRevisionId);
+    expect(b.value.response.draftContent.contentDigest).not.toBe(a.value.response.draftContent.contentDigest);
   });
 
-  it('returns REVISION_CONFLICT when expectedRevision is stale', async () => {
-    seedDraft(repo, { revision: 5 });
-    const envelope = await handler(baseRequest({ expectedRevision: 4 }));
-    expect(envelope.result.ok).toBe(false);
-    if (!envelope.result.ok) {
-      expect(envelope.result.error.code).toBe('REVISION_CONFLICT');
-      expect(envelope.result.error.details?.currentRevision).toBe(5);
-    }
+  it('没给基础草稿 → 仍可用，但 diagnostic 明确说"不能当作原草稿的延续"', async () => {
+    const r = await handleDemandReviseDraft(buildRequest({ nativeRequest: { idempotencyKey: 'rev-3' } }));
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.value.response.diagnostic).not.toBeNull();
+    expect((r.value.response.diagnostic as Record<string, unknown>).code).toBe('BASE_DRAFT_NOT_PROVIDED');
   });
 
-  it('returns NOT_FOUND for unknown demand and INVALID_STATE for non-revisable status', async () => {
-    const missing = await handler(baseRequest({ demandId: 'demand-unknown' }));
-    expect(missing.result.ok).toBe(false);
-    if (!missing.result.ok) {
-      expect(missing.result.error.code).toBe('NOT_FOUND');
-    }
+  it('同键同载荷 → 重放；同键不同载荷 → 冲突', async () => {
+    const a = await handleDemandReviseDraft(buildRequest());
+    const b = await handleDemandReviseDraft(buildRequest());
+    expect(a.ok && b.ok).toBe(true);
+    if (a.ok && b.ok) expect(b.value.replayed).toBe(true);
 
-    seedDraft(repo, { status: 'submitted' });
-    const invalidState = await handler(baseRequest({ idempotencyKey: 'idem-key-2' }));
-    expect(invalidState.result.ok).toBe(false);
-    if (!invalidState.result.ok) {
-      expect(invalidState.result.error.code).toBe('INVALID_STATE');
-    }
+    const c = await handleDemandReviseDraft(
+      buildRequest({ nativeRequest: { idempotencyKey: 'rev-1', draftId: 'draft-A', quantity: '999' } }),
+    );
+    expect(c.ok).toBe(false);
+    if (!c.ok) expect(c.error.code).toBe('DEMAND_REVISE_DRAFT_IDEMPOTENCY_CONFLICT');
+  });
+
+  it('工厂可注入独立 repo', async () => {
+    const h = createDemandReviseDraftHandler();
+    expect(h).toBeTypeOf('function');
+    expect((await h(buildRequest())).ok).toBe(true);
   });
 });

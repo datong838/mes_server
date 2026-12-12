@@ -38,12 +38,17 @@ export const P3_SKELETON_PAGES: P3RouteDef[] = [
   { path: 'page/improvement-journey/follow-up', method: 'POST', kind: 'command' },
   { path: 'energy-sharing', method: 'GET', kind: 'query' },
   { path: 'energy-sharing', method: 'POST', kind: 'command' },
+  // 2026-12-08：handler（第 512 行 makeAdvance）已注册但声明表漏了 → NO_CONTRACT 404
+  { path: 'energy-sharing/{}/confirm', method: 'POST', kind: 'command' },
   { path: 'energy/usage-drafts', method: 'GET', kind: 'query' },
   { path: 'energy/usage-drafts', method: 'POST', kind: 'command' },
   { path: 'nonconforming-disposition-drafts', method: 'GET', kind: 'query' },
   { path: 'nonconforming-disposition-drafts', method: 'POST', kind: 'command' },
   { path: 'page/shared', method: 'GET', kind: 'query' },
   { path: 'page/shared', method: 'POST', kind: 'command' },
+  // 2026-12-08：handler 早已注册（第 523 行 `routes.set('POST page/shared/{}/status')`），
+  // 但契约声明表漏了这条 → 派发层按 NO_CONTRACT 直接 404，页面「恢复」永远打不通。
+  { path: 'page/shared/{}/status', method: 'POST', kind: 'command' },
   { path: 'page/session-preview', method: 'GET', kind: 'query' },
   { path: 'page/session-preview/tasks', method: 'POST', kind: 'command' },
   { path: 'page/session-preview/advance', method: 'POST', kind: 'command' },
@@ -293,7 +298,9 @@ const SPECS: LedgerSpec[] = [
     ],
     statusField: 'status',
     statusValues: ['active', 'done', 'cancelled'],
-    transitions: { active: ['done', 'cancelled'] },
+    // 2026-12-08：页面「恢复生产任务」的语义就是把已完成/已取消的任务恢复为 active，
+    // 原转移表只有 active→done/cancelled，导致恢复按钮必然 E_BAD_TRANSITION。
+    transitions: { active: ['done', 'cancelled'], done: ['active'], cancelled: ['active'] },
     note: '恢复生产任务（共享任务）台账：给跨页面的恢复流程用，按 name 唯一。',
   },
 ];

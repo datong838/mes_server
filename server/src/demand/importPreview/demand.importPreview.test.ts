@@ -1,80 +1,92 @@
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import {
-  InMemoryImportPreviewRepo,
-  createImportPreviewHandler,
-  type ImportPreviewRequest,
+  DEMAND_IMPORT_PREVIEW_COMMAND_CODE,
+  handleDemandImportPreview,
+  resetDemandImportPreviewStore,
+  createDemandImportPreviewHandler,
 } from './demand.importPreview.handler.js';
 
-function makeRequest(overrides: Partial<ImportPreviewRequest> = {}): ImportPreviewRequest {
+/**
+ * 契约形状测试（2026-12-10 重写）。
+ * 原测试测的是普通 DTO（tenantId/fileName/rows[]），与冻结契约字段不同，已废弃。
+ */
+const DOC = { refId: 'urn:test:doc:1', refType: 'document', schemaVersion: 'v1' };
+
+function buildRequest(overrides: Record<string, unknown> = {}): Record<string, unknown> {
   return {
-    tenantId: 'tenant-1',
-    fileName: 'demand-2024.xlsx',
-    idempotencyKey: 'idem-1',
-    rows: [
-      { rowNo: 1, demandNo: 'D-001', title: 'Widget', quantity: 10, unit: 'pcs', dueDate: '2024-06-01' },
-      { rowNo: 2, demandNo: 'D-002', title: 'Gadget', quantity: 5, unit: 'box', dueDate: '2024-06-02' },
-    ],
+    schemaVersion: 'u22-sales-engineering-plan.design.1',
+    commandCode: DEMAND_IMPORT_PREVIEW_COMMAND_CODE,
+    businessIntent: DOC,
+    source: DOC,
+    guard: DOC,
+    nativeRequest: { idempotencyKey: 'imp-1', fileRef: 'MY-4ROWS-R2' },
     ...overrides,
   };
 }
 
-describe('demand.importPreview handler', () => {
-  it('returns a preview for valid rows', () => {
-    const handler = createImportPreviewHandler(new InMemoryImportPreviewRepo());
-    const result = handler(makeRequest());
-    expect(result.ok).toBe(true);
-    if (!result.ok) return;
-    expect(result.data.totalRows).toBe(2);
-    expect(result.data.validRows).toBe(2);
-    expect(result.data.invalidRows).toBe(0);
-    expect(result.data.issues).toHaveLength(0);
-    expect(result.data.accepted).toHaveLength(2);
-    expect(result.data.idempotentReplay).toBe(false);
+beforeEach(() => {
+  resetDemandImportPreviewStore();
+});
+
+describe('demand.importPreview · 校验', () => {
+  it('空对象 → 指出 $.schemaVersion', async () => {
+    const r = await handleDemandImportPreview({});
+    expect(r.ok).toBe(false);
+    if (r.ok) return;
+    expect(r.error.code).toBe('DEMAND_IMPORT_PREVIEW_INVALID_REQUEST');
+    expect(r.error.path).toBe('$.schemaVersion');
   });
 
-  it('reports row-level issues for invalid rows', () => {
-    const handler = createImportPreviewHandler(new InMemoryImportPreviewRepo());
-    const result = handler(
-      makeRequest({
-        rows: [
-          { rowNo: 1, demandNo: '', title: '', quantity: -1, unit: '', dueDate: 'bad-date' },
-          { rowNo: 2, demandNo: 'D-002', title: 'Gadget', quantity: 5, unit: 'box', dueDate: '2024-06-02' },
-        ],
-      }),
+  it('commandCode 不是 importPreview → 拒绝', async () => {
+    const r = await handleDemandImportPreview(buildRequest({ commandCode: 'demand.createDraft' }));
+    expect(r.ok).toBe(false);
+  });
+
+  it('未知字段 → 拒绝', async () => {
+    const r = await handleDemandImportPreview(buildRequest({ extra: true }));
+    expect(r.ok).toBe(false);
+  });
+});
+
+describe('demand.importPreview · 行为', () => {
+  it('合法入参 → 六字段响应，effectDecision 是 diagnostic_record_only（预览不改正式数据）', async () => {
+    const r = await handleDemandImportPreview(buildRequest());
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    const { response } = r.value;
+    expect(response.commandCode).toBe('demand.importPreview');
+    expect(response.effectDecision).toBe('diagnostic_record_only');
+    expect(response.diagnostic).toBeNull();
+    expect(Object.keys(response).sort()).toEqual(
+      ['commandCode', 'diagnostic', 'effectDecision', 'nativeResponse', 'schemaVersion', 'sourceUsed'],
     );
-    expect(result.ok).toBe(true);
-    if (!result.ok) return;
-    expect(result.data.validRows).toBe(1);
-    expect(result.data.invalidRows).toBe(1);
-    expect(result.data.issues.length).toBeGreaterThanOrEqual(5);
-    expect(result.data.accepted.map((r) => r.demandNo)).toEqual(['D-002']);
+    const nr = response.nativeResponse as Record<string, unknown>;
+    expect(nr.status).toBe('PREVIEW_GENERATED');
+    expect(nr.formalDemandCreated).toBe(false);
+    expect(String(nr.previewBatchId)).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
   });
 
-  it('rejects invalid arguments', () => {
-    const handler = createImportPreviewHandler(new InMemoryImportPreviewRepo());
-    const bad = handler({ tenantId: '', fileName: '', idempotencyKey: '', rows: [] });
-    expect(bad.ok).toBe(false);
-    if (bad.ok) return;
-    expect(bad.code).toBe('INVALID_ARGUMENT');
-
-    const notObject = handler('nope');
-    expect(notObject.ok).toBe(false);
-
-    const emptyRows = handler(makeRequest({ rows: [] }));
-    expect(emptyRows.ok).toBe(false);
-    if (emptyRows.ok) return;
-    expect(emptyRows.code).toBe('EMPTY_ROWS');
+  it('同键同载荷 → 重放，previewBatchId 不变', async () => {
+    const a = await handleDemandImportPreview(buildRequest());
+    const b = await handleDemandImportPreview(buildRequest());
+    expect(a.ok && b.ok).toBe(true);
+    if (!a.ok || !b.ok) return;
+    expect(b.value.replayed).toBe(true);
+    expect((b.value.response.nativeResponse as Record<string, unknown>).previewBatchId)
+      .toBe((a.value.response.nativeResponse as Record<string, unknown>).previewBatchId);
   });
 
-  it('replays idempotently for the same idempotency key', () => {
-    const handler = createImportPreviewHandler(new InMemoryImportPreviewRepo());
-    const first = handler(makeRequest());
-    expect(first.ok).toBe(true);
-    if (!first.ok) return;
-    const second = handler(makeRequest());
-    expect(second.ok).toBe(true);
-    if (!second.ok) return;
-    expect(second.data.previewId).toBe(first.data.previewId);
-    expect(second.data.idempotentReplay).toBe(true);
+  it('同键不同载荷 → 幂等冲突', async () => {
+    await handleDemandImportPreview(buildRequest());
+    const c = await handleDemandImportPreview(buildRequest({ nativeRequest: { idempotencyKey: 'imp-1', fileRef: 'OTHER' } }));
+    expect(c.ok).toBe(false);
+    if (c.ok) return;
+    expect(c.error.code).toBe('DEMAND_IMPORT_PREVIEW_IDEMPOTENCY_CONFLICT');
+  });
+
+  it('注入独立 repo 时互不干扰', async () => {
+    const h = createDemandImportPreviewHandler();
+    const r = await h(buildRequest());
+    expect(r.ok).toBe(true);
   });
 });

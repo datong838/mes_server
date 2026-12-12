@@ -68,6 +68,9 @@ export const P2_GAP_PAGES: P2RouteDef[] = [
   { path: 'page/tooling-design-life', method: 'GET', kind: 'query' },
   { path: 'page/tooling-design-life', method: 'POST', kind: 'command' },
   { path: 'production/demand-dispatched', method: 'GET', kind: 'query' },
+  // 2026-12-08：handler 第 898 行已注册 `POST worker-quality-record`，声明表漏了 →
+  // 派发层报 `no route`（连域名都没注册），"合格/不良品源头录入"永远打不通。
+  { path: 'worker-quality-record', method: 'POST', kind: 'command' },
 ];
 
 /** 人工定额台账（A1 决策：统计给建议值兜底，人工可改，改了用人工值） */
@@ -271,11 +274,41 @@ export function createP2GapHandlers(pool: Pool): Map<string, HandlerFn> {
       return true;
     });
     const start = (page - 1) * pageSize;
+    // 全量口径（不受分页/筛选影响）：页面顶部的张数、金额、状态分布必须来自这里，
+    // 不能拿已加载的那一页去加（1,601 张，一页最多 200）。
+    const sum = rows.reduce((acc, it) => {
+      acc.amount += it.amount;
+      if (it.status === 'SETTLED') acc.settled += 1; else acc.issued += 1;
+      // 注意：handler 里的 dueDate 其实是老库 payDate（付款日），不是票面到期日；
+      // 汇总这里也按「有付款日」统计，命名直接用 payDate 避免二次误导。
+      if (it.dueDate) {
+        acc.withPayDate += 1;
+        if (!acc.payMin || it.dueDate < acc.payMin) acc.payMin = it.dueDate;
+        if (it.dueDate > acc.payMax) acc.payMax = it.dueDate;
+      }
+      if (it.issueDate > acc.latestIssue) acc.latestIssue = it.issueDate;
+      if (it.drawer) acc.withDrawer += 1;
+      return acc;
+    }, { amount: 0, settled: 0, issued: 0, withPayDate: 0, payMin: '', payMax: '', latestIssue: '', withDrawer: 0 });
+    const summary = {
+      bills: rows.length,
+      amountTotal: Math.round(sum.amount * 100) / 100,
+      settled: sum.settled,
+      issued: sum.issued,
+      withPayDate: sum.withPayDate,
+      payDateCoveragePct: rows.length ? Math.round((sum.withPayDate / rows.length) * 1000) / 10 : 0,
+      payDateMin: sum.payMin || null,
+      payDateMax: sum.payMax || null,
+      latestIssue: sum.latestIssue || null,
+      withDrawer: sum.withDrawer,
+      payees: new Set(rows.map((x) => x.payee).filter(Boolean)).size,
+    };
     return {
       rows: filtered.slice(start, start + pageSize),
       total: filtered.length,
       page,
       pageSize,
+      summary,
       note:
         '口径：一行 = 一张票据（hkhl 货款回笼 1,601 行）。'
         + 'billNo 用的是票据ID pjid —— 老库票据号 pjhm 实测 0/1,601 全空，pjid 1,601 个唯一值。'
@@ -858,17 +891,63 @@ export function createP2GapHandlers(pool: Pool): Map<string, HandlerFn> {
     type Row = {
       id: string; lineCode: string; productCode: string; batchNo: string;
       totalCount: number; defectCount: number; yieldRate: number; exceptionReason: string;
+      /* 页面设计原样需要的 7 字段（2026-12-09 补齐）：标准成品率 / 偏差 pp / 投入吨 / 损失吨 / 判定 */
+      type: string; material: string; std: number | null; act: number | null; dev: number | null;
+      input: number; loss: number | null; level: 'normal' | 'warn' | 'bad' | 'unknown' | 'pending';
+      actualWeightKg: number | null; planWeightKg: number; pendingFinish: boolean;
     };
+
+    // 标准成品率（product_yield_standard，按产品代码取最新生效的一条）
+    const stdRows = await pool.query<{ product_code: string; standard_rate: string; tolerance_pp: string | null }>(
+      `select distinct on (product_code) product_code, standard_rate::text, tolerance_pp::text
+         from product_yield_standard
+        where tenant_id = $1 and status = 'active' and effective_from <= current_date
+        order by product_code, effective_from desc`, [tenantId]);
+    const stdMap = new Map(stdRows.rows.map((x) => [x.product_code, Number(x.standard_rate)]));
+    const tolMap = new Map(stdRows.rows.map((x) => [x.product_code,
+      x.tolerance_pp === null ? 2 : Number(x.tolerance_pp)]));
+
+    // 产品名称与材质：排产明细(khddPmDetails)只有 cpdm，名称在订单明细(khddnr)。
+    // 实测 470/519 个 cpdm 对应唯一产品名，少数对应 2–4 个（同产品多客户名）。
+    const nameRows = await pool.query<{ cpdm: string; nm: string; cnt: string; mat: string }>(
+      `select coalesce(doc->>'cpdm','') cpdm,
+              min(coalesce(nullif(doc->>'khcpmc',''),'')) nm,
+              count(distinct nullif(doc->>'khcpmc',''))::text cnt,
+              min(coalesce(nullif(doc->>'clcz',''),'')) mat
+         from records_data
+        where tenant_id=$1 and kind='legacy.full.khddnr' and coalesce(doc->>'cpdm','') <> ''
+        group by 1`, [tenantId]);
+    const nameMap = new Map(nameRows.rows.map((x) => [x.cpdm, x]));
+
     const rows: Row[] = [];
     for (const p of plan.rows) {
       const d = doneMap.get(p.prj);
       const planw = Number(p.planw);
-      const actualw = Number(d?.actualw ?? 0);
       if (planw <= 0) continue;
-      // 重量口径成品率 = 实际完工重量 / 计划重量
-      const rate = Math.round((actualw / planw) * 10000) / 100;
-      if (rate >= threshold) continue; // 高于阈值的不是异常
+      // 有完工记录才算实际率；**没有完工记录 = 尚未完工（未知），不是 0%**
+      // 实测：4778 个排产项目里 1113 个在 produceFinishDetails 无记录，
+      // 把它们当 0% 会让整页显示「实际 0.0%」，属造假。
+      const hasDone = d !== undefined && d !== null;
+      const actualw = hasDone ? Number(d.actualw) : null;
+      const rate = hasDone ? Math.round((Number(actualw) / planw) * 10000) / 100 : null;
+      if (rate !== null && rate >= threshold) continue; // 高于阈值的不是异常
+      // 尚未完工的批次保留在列表里（供「全部」查看），但不算异常
       const q = qtyMap.get(p.prj);
+      // 标准值与三项派生：无标准就返回 null（页面显示 —），不拿阈值 90 冒充标准
+      const stdPct = stdMap.get(p.cpdm) ?? null;
+      const tol = tolMap.get(p.cpdm) ?? 2;
+      const inputTon = Math.round((planw / 1000) * 1000) / 1000;   // kg → 吨
+      let dev: number | null = null;
+      let loss: number | null = null;
+      let level: Row['level'] = 'unknown';
+      // 只有「有完工记录 + 有标准值」才判偏差与损失；缺任一项都不算
+      if (stdPct !== null && rate !== null) {
+        dev = Math.round((rate - stdPct) * 100) / 100;              // 百分点 pp
+        // 损失吨 =（标准 − 实际）× 投入吨；高于标准是好事，记 0 不记负收益
+        loss = Math.round(Math.max(0, (stdPct - rate)) / 100 * inputTon * 1000) / 1000;
+        const abs = Math.abs(dev);
+        level = abs <= 1 ? 'normal' : abs <= tol ? 'warn' : 'bad';
+      }
       rows.push({
         id: p.prj,
         lineCode: '',
@@ -877,21 +956,64 @@ export function createP2GapHandlers(pool: Pool): Map<string, HandlerFn> {
         // 件数口径字段：源头录入后才有值；重量口径放进 exceptionReason 说明
         totalCount: q?.qualified ?? 0,
         defectCount: q?.defect ?? 0,
-        yieldRate: rate,
-        exceptionReason: `重量口径：完工 ${actualw} / 计划 ${planw} kg（达成 ${rate}%）。件数口径待源头录入。`,
+        yieldRate: rate ?? 0,
+        actualWeightKg: actualw,
+        planWeightKg: planw,
+        pendingFinish: !hasDone,
+        exceptionReason: hasDone
+          ? `重量口径：完工 ${actualw} / 计划 ${planw} kg（达成 ${rate}%）。件数口径待源头录入。`
+          : `尚未完工：计划压排 ${planw} kg，完工表无该项目记录，实际成品率未知（不记 0%）。`,
+        // 真实产品名与材质（来自 khddnr.khcpmc / clcz），取不到就返回空串，页面显示 —
+        type: (() => {
+          const n = nameMap.get(p.cpdm);
+          if (!n || !n.nm) return '';
+          const multi = Number(n.cnt) > 1 ? `（另有 ${Number(n.cnt) - 1} 个客户名）` : '';
+          return `${n.nm}${multi}`;
+        })(),
+        material: (() => { const n = nameMap.get(p.cpdm); return n?.mat || ''; })(),
+        std: stdPct,
+        act: rate,
+        dev,
+        input: inputTon,
+        loss,
+        level: hasDone ? level : 'pending',
       });
     }
-    rows.sort((a, b) => a.yieldRate - b.yieldRate);
+    // 排序：真异常优先（bad > warn > unknown > pending），同级按实际成品率升序。
+    // 若不这样排，「尚未完工」的批次（rate 记 0）会占满首页，把真正的低成品率批次挤到后面。
+    const rank: Record<string, number> = {bad: 0, warn: 1, unknown: 2, pending: 3, normal: 4};
+    rows.sort((a, b) => (rank[a.level] ?? 9) - (rank[b.level] ?? 9) || a.yieldRate - b.yieldRate);
+    // 2026-12-10：加后端筛选 onlyBad（bad/warn）。
+    // 必须**在分页前**过滤——页面若用前端过滤，每页 50 条里只剩几条异常，翻页就失真了。
+    const onlyBad = ['1', 'true'].includes(String(query?.onlyBad ?? ''));
+    const filtered = onlyBad ? rows.filter((r) => r.level === 'bad' || r.level === 'warn') : rows;
     const start = (page - 1) * pageSize;
+    const stdCovered = rows.filter((r) => r.std !== null).length;
+    // 各判定档的真实计数（全量，不受分页与 onlyBad 影响）：
+    // 页面上的「预警与异常 N / 全部 M」必须用这两个数，不能用当前页行数冒充。
+    const countOf = (lv: string) => rows.filter((r) => r.level === lv).length;
+    const counts = {
+      bad: countOf('bad'),
+      warn: countOf('warn'),
+      unknown: countOf('unknown'),
+      pending: countOf('pending'),
+      normal: countOf('normal'),
+    };
     return {
-      items: rows.slice(start, start + pageSize),
-      total: rows.length,
+      items: filtered.slice(start, start + pageSize),
+      total: filtered.length,
+      totalAll: rows.length,
+      counts,
+      onlyBad,
       page,
       pageSize,
+      stdCovered,
       note:
         `重量口径成品率（决策 A2）：按排产项目，实际完工重量 ÷ 计划压排重量，低于 ${threshold}% 视为异常。`
         + '**这是产量达成口径，不是质量合格口径**——件数（合格/不良支数）已建源头录入能力'
-        + '（POST worker-quality-record：按工人×日期×排产项目记合格与不良数），录入后此处件数列自动有值。',
+        + '（POST worker-quality-record：按工人×日期×排产项目记合格与不良数），录入后此处件数列自动有值。'
+        + `标准成品率来自 product_yield_standard（按产品代码取最新生效）；当前 ${rows.length} 条异常中 `
+        + `${stdCovered} 条有标准值，其余 std/dev/loss 返回 null（页面显示 —，不用阈值 90 冒充标准）。`,
     };
   });
 

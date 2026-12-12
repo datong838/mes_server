@@ -1,0 +1,129 @@
+{
+  "updatedAt": "2026-12-11T16:36:08.323Z",
+  "tenantId": "11111111-1111-4111-8111-111111111111",
+  "groups": {
+    "finance": {
+      "groupId": "@TGS#1YUGY3GV5",
+      "visualName": "财务协作群",
+      "name": "财务协作群",
+      "members": [
+        "m_211117050",
+        "m_240424011",
+        "m_210301011"
+      ]
+    },
+    "people": {
+      "groupId": "@TGS#1RWGY3GVY",
+      "visualName": "人事薪资协作群",
+      "name": "人事薪资协作群",
+      "members": [
+        "m_210219003",
+        "m_230129001",
+        "m_230501017",
+        "m_240126002",
+        "m_240401008",
+        "m_250729014",
+        "m_251226050"
+      ]
+    },
+    "sales": {
+      "groupId": "@TGS#1GYGY3GVP",
+      "visualName": "销售协作群",
+      "name": "销售协作群",
+      "members": [
+        "m_230210014",
+        "m_231204059"
+      ]
+    },
+    "purchasing": {
+      "groupId": "@TGS#1OZGY3GVY",
+      "visualName": "采购协作群",
+      "name": "采购协作群",
+      "members": [
+        "m_140101001",
+        "m_210320018"
+      ]
+    },
+    "quality": {
+      "groupId": "@TGS#1N4GY3GVQ",
+      "visualName": "质量协作群",
+      "name": "质量协作群",
+      "members": [
+        "m_140911004",
+        "m_171010005",
+        "m_201012014",
+        "m_201122016",
+        "m_221024038",
+        "m_230208010",
+        "m_250217005",
+        "m_260516022",
+        "m_260623033",
+        "m_260909060"
+      ]
+    },
+    "engineering": {
+      "groupId": "@TGS#1FTLQ4HVI",
+      "visualName": "工程协作群",
+      "name": "工程协作群",
+      "members": [
+        "m_141028007",
+        "m_220606020",
+        "m_221114042",
+        "m_260410020",
+        "m_260904057"
+      ]
+    },
+    "management": {
+      "groupId": "@TGS#1KULQ4HVO",
+      "visualName": "经营协作群",
+      "name": "经营协作群",
+      "members": [
+        "m_210301011",
+        "m_220303014"
+      ]
+    },
+    "production": {
+      "groupId": "@TGS#1JWLQ4HVP",
+      "visualName": "生产管理协作群",
+      "name": "生产管理协作群",
+      "members": [
+        "m_141005005",
+        "m_141012006",
+        "m_260108001",
+        "m_160525005",
+        "m_160221002",
+        "m_140201002",
+        "m_180502002",
+        "m_140101001"
+      ]
+    },
+    "warehouse": {
+      "groupId": "@TGS#1PXLQ4HVW",
+      "visualName": "仓库协作群",
+      "name": "仓库协作群",
+      "members": [
+        "m_180226001",
+        "m_210429027",
+        "m_210623034"
+      ]
+    },
+    "tooling": {
+      "groupId": "@TGS#16XLQ4HV3",
+      "visualName": "技术与工装协作群",
+      "name": "技术与工装协作群",
+      "members": []
+    },
+    "equipment": {
+      "groupId": "@TGS#1KYLQ4HVS",
+      "visualName": "设备能源协作群",
+      "name": "设备能源协作群",
+      "members": []
+    },
+    "document": {
+      "groupId": "@TGS#1SYLQ4HV2",
+      "visualName": "文件协作群",
+      "name": "文件协作群",
+      "members": []
+    }
+  }
+}

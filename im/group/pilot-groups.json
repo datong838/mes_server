@@ -1,0 +1,322 @@
+{
+  "note": "IM 协作群配置（2026-12-12 F12 全建 12 群）。成员来自真库 employee（在职 3,460 → 规范 9 位工号 165 → 排除车间操作工 stationId=8 → 排除 name 含冒号的锚点笔记 → 40 人），按 department 归群；tooling/equipment/document 在该厂没有对应真部门（无模具/工装/设备能源/文控岗），先建空群，端面可随时加人。visualName=视觉稿示意名（前端联动锚点，不改）；realName=真实科室名（IM 群显示名）。生成器：tasknet/治理-后续任务总排期-20261211/04-执行记录/gen-f12-groups.py",
+  "tenantId": "11111111-1111-4111-8111-111111111111",
+  "stateFile": "group-map.json",
+  "groups": [
+    {
+      "key": "finance",
+      "name": "财务协作群",
+      "dept": "0102 财务科",
+      "enabled": true,
+      "members": [
+        {
+          "identifier": "m_211117050",
+          "nick": "薛燕萍",
+          "role": "成本会计"
+        },
+        {
+          "identifier": "m_240424011",
+          "nick": "徐沁琳",
+          "role": "总账会计"
+        },
+        {
+          "identifier": "m_210301011",
+          "nick": "杨宇晴",
+          "role": "统计文员"
+        }
+      ],
+      "realName": "财务协作群"
+    },
+    {
+      "key": "people",
+      "name": "人事薪资协作群",
+      "dept": "0101 人力资源科",
+      "enabled": true,
+      "members": [
+        {
+          "identifier": "m_210219003",
+          "nick": "翁紫依",
+          "role": "人事专员"
+        },
+        {
+          "identifier": "m_230129001",
+          "nick": "龚丽萍",
+          "role": "保洁"
+        },
+        {
+          "identifier": "m_230501017",
+          "nick": "冯达江",
+          "role": "门卫"
+        },
+        {
+          "identifier": "m_240126002",
+          "nick": "坎梦志",
+          "role": "行政助理"
+        },
+        {
+          "identifier": "m_240401008",
+          "nick": "肖德明",
+          "role": "门卫"
+        },
+        {
+          "identifier": "m_250729014",
+          "nick": "高国家",
+          "role": "人事助理/行政助理"
+        },
+        {
+          "identifier": "m_251226050",
+          "nick": "韩明亮",
+          "role": "人事助理/行政助理"
+        }
+      ],
+      "realName": "人事薪资协作群"
+    },
+    {
+      "key": "sales",
+      "name": "销售协作群",
+      "dept": "0201 业务科",
+      "enabled": true,
+      "members": [
+        {
+          "identifier": "m_230210014",
+          "nick": "杨淼",
+          "role": "行销助理"
+        },
+        {
+          "identifier": "m_231204059",
+          "nick": "王亚楠",
+          "role": "行销助理"
+        }
+      ],
+      "realName": "销售协作群"
+    },
+    {
+      "key": "purchasing",
+      "name": "采购协作群",
+      "dept": "0301 采购科",
+      "enabled": true,
+      "members": [
+        {
+          "identifier": "m_140101001",
+          "nick": "刘海峰",
+          "role": "采购科主管"
+        },
+        {
+          "identifier": "m_210320018",
+          "nick": "顾春芳",
+          "role": "采购专员"
+        }
+      ],
+      "realName": "采购协作群"
+    },
+    {
+      "key": "quality",
+      "name": "质量协作群",
+      "dept": "0401 品质科",
+      "enabled": true,
+      "members": [
+        {
+          "identifier": "m_140911004",
+          "nick": "袁杰",
+          "role": "质量工程师"
+        },
+        {
+          "identifier": "m_171010005",
+          "nick": "王乾凤",
+          "role": "巡检"
+        },
+        {
+          "identifier": "m_201012014",
+          "nick": "李虹",
+          "role": "出货检验员"
+        },
+        {
+          "identifier": "m_201122016",
+          "nick": "南宛",
+          "role": "皇田驻厂"
+        },
+        {
+          "identifier": "m_221024038",
+          "nick": "王阳",
+          "role": "巡检"
+        },
+        {
+          "identifier": "m_230208010",
+          "nick": "高静",
+          "role": "巡检"
+        },
+        {
+          "identifier": "m_250217005",
+          "nick": "尹思琪",
+          "role": "巡检/出货检/驻厂检"
+        },
+        {
+          "identifier": "m_260516022",
+          "nick": "蔡彬",
+          "role": "质量工程师"
+        },
+        {
+          "identifier": "m_260623033",
+          "nick": "连文凯",
+          "role": "质量工程师"
+        },
+        {
+          "identifier": "m_260909060",
+          "nick": "钱兆夷",
+          "role": "巡检/出货检/驻厂检"
+        }
+      ],
+      "realName": "质量协作群"
+    },
+    {
+      "key": "engineering",
+      "name": "工程协作群",
+      "dept": "0501 技术科",
+      "enabled": true,
+      "members": [
+        {
+          "identifier": "m_141028007",
+          "nick": "曹海俊",
+          "role": "技术科主管"
+        },
+        {
+          "identifier": "m_220606020",
+          "nick": "周瑞",
+          "role": "项目工程师"
+        },
+        {
+          "identifier": "m_221114042",
+          "nick": "陈涛",
+          "role": "项目工程师"
+        },
+        {
+          "identifier": "m_260410020",
+          "nick": "郑柯梦",
+          "role": "技术工程师"
+        },
+        {
+          "identifier": "m_260904057",
+          "nick": "缪赋",
+          "role": "技术工程师"
+        }
+      ],
+      "realName": "工程协作群"
+    },
+    {
+      "key": "management",
+      "name": "经营协作群",
+      "dept": "总经理 / 董事长 / 统计科",
+      "enabled": true,
+      "members": [
+        {
+          "identifier": "m_210301011",
+          "nick": "杨宇晴",
+          "role": "统计文员"
+        },
+        {
+          "identifier": "m_220303014",
+          "nick": "陆敏",
+          "role": "统计文员"
+        }
+      ],
+      "realName": "经营协作群"
+    },
+    {
+      "key": "production",
+      "name": "生产管理协作群",
+      "dept": "制造科 / 制造一科(挤压) / 制造二科(加工) / 制造四科(全检)",
+      "enabled": true,
+      "members": [
+        {
+          "identifier": "m_141005005",
+          "nick": "王彦领",
+          "role": "制造一科班长"
+        },
+        {
+          "identifier": "m_141012006",
+          "nick": "于清松",
+          "role": "模具工"
+        },
+        {
+          "identifier": "m_260108001",
+          "nick": "曹伟",
+          "role": "车间班长"
+        },
+        {
+          "identifier": "m_160525005",
+          "nick": "潘年财",
+          "role": "制造二科组长"
+        },
+        {
+          "identifier": "m_160221002",
+          "nick": "庞聚兵",
+          "role": "制造三科班长"
+        },
+        {
+          "identifier": "m_140201002",
+          "nick": "肖大柱",
+          "role": "主任"
+        },
+        {
+          "identifier": "m_180502002",
+          "nick": "朱凌晨",
+          "role": "生产部经理"
+        },
+        {
+          "identifier": "m_140101001",
+          "nick": "刘海峰",
+          "role": "采购科主管"
+        }
+      ],
+      "realName": "生产管理协作群"
+    },
+    {
+      "key": "warehouse",
+      "name": "仓库协作群",
+      "dept": "仓库",
+      "enabled": true,
+      "members": [
+        {
+          "identifier": "m_180226001",
+          "nick": "徐海英",
+          "role": "仓库管理员"
+        },
+        {
+          "identifier": "m_210429027",
+          "nick": "龚丽",
+          "role": "仓库管理员"
+        },
+        {
+          "identifier": "m_210623034",
+          "nick": "侯振峰",
+          "role": "叉车工"
+        }
+      ],
+      "realName": "仓库协作群"
+    },
+    {
+      "key": "tooling",
+      "name": "技术与工装协作群",
+      "dept": "（该厂无模具/工装岗）",
+      "enabled": true,
+      "members": [],
+      "realName": "技术与工装协作群"
+    },
+    {
+      "key": "equipment",
+      "name": "设备能源协作群",
+      "dept": "（该厂无设备/能源岗）",
+      "enabled": true,
+      "members": [],
+      "realName": "设备能源协作群"
+    },
+    {
+      "key": "document",
+      "name": "文件协作群",
+      "dept": "（该厂无文控岗）",
+      "enabled": true,
+      "members": [],
+      "realName": "文件协作群"
+    }
+  ]
+}

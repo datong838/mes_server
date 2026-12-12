@@ -156,10 +156,33 @@ export function createPageAggregateHandlers(pool: Pool): Map<string, HandlerFn> 
       };
     }).filter((r) => (wantStatus && wantStatus !== 'ALL' ? r.status === wantStatus : true));
 
+    // 页面自带的两个筛选（关键字 / 欠料）必须在这里对**全量**做，否则前端只能筛当页 200 条。
+    // 这两项在 SQL 里无法表达（品名来自主数据映射、欠料是聚合后的符号），但 rows 已是全量，
+    // 在内存里过滤不影响分页正确性。
+    const q = str(query?.q)?.trim().toLowerCase();
+    const negative = str(query?.negative);
+    const filtered = rows.filter((r) => {
+      if (negative === '1' && !(r.finishedStock < 0)) return false;
+      if (negative === '0' && r.finishedStock < 0) return false;
+      if (!q) return true;
+      return `${r.sku}${r.productName}${r.warehouseName}${r.warehouseCode}`.toLowerCase().includes(q);
+    });
+
     const start = (page - 1) * pageSize;
+    // 全量口径（不受分页影响）：前端卡片上的合计必须是全量，不能用已加载的那一页去加
+    const totals = filtered.reduce((acc, r) => {
+      acc.stockKg += r.finishedStock;
+      acc.pendingKg += r.pendingDelivery;
+      if (r.finishedStock < 0) acc.negative += 1;
+      return acc;
+    }, { stockKg: 0, pendingKg: 0, negative: 0 });
     return {
-      rows: rows.slice(start, start + pageSize),
-      total: rows.length, page, pageSize,
+      rows: filtered.slice(start, start + pageSize),
+      total: filtered.length, page, pageSize,
+      totalAll: rows.length,
+      totalStockKg: round2(totals.stockKg),
+      totalPendingKg: round2(totals.pendingKg),
+      negativeCount: totals.negative,
       warehouseSource: 'bmdm',
       matchNote: `订单待发按产品编码匹配：${matched}/${agg.rows.length} 个结存键能对上订单行，其余记 0`,
     };
@@ -223,9 +246,24 @@ export function createPageAggregateHandlers(pool: Pool): Map<string, HandlerFn> 
       .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 
     const start = (page - 1) * pageSize;
+    // 全量分项：页面「在制 X 个 / 已完工 X 个 / 计划量合计 / 报工重量」必须是全库口径，
+    // 不能拿当前页 200 条算（643 条只算到 200 条）。
+    const stats = items.reduce((acc, x) => {
+      if (x.status === 'done') acc.done += 1;
+      if (x.status === 'in_progress') acc.running += 1;
+      acc.plannedQty += x.plannedQty;
+      acc.completedQty += x.completedQty;
+      return acc;
+    }, { done: 0, running: 0, plannedQty: 0, completedQty: 0 });
     return {
       items: items.slice(start, start + pageSize),
       total: items.length, page, pageSize,
+      stats: {
+        done: stats.done,
+        running: stats.running,
+        plannedQty: round2(stats.plannedQty),
+        completedQty: round2(stats.completedQty),
+      },
       note: 'plannedQty 取 khddnr.dhsl 订单订货量；completedQty 取完工明细 weight(kg)；两者单位不同时进度仅供参考',
     };
   });
@@ -259,10 +297,25 @@ export function createPageAggregateHandlers(pool: Pool): Map<string, HandlerFn> 
       processCount: Number(x.gys),
       negative: Number(x.qty) < 0,
     }));
+    // 2026-12-08 修（D-52）：原来 negativeRatio 用**当前页**算，pageSize=1 时只要首条不是负的就返回 0，
+    // 与 note 里「全库约半数」自相矛盾。改成全库按 SKU 聚合后统计。
+    const neg = await pool.query<{ c: string; neg: string }>(
+      `select count(*)::text c,
+              count(*) filter (where qty < 0)::text neg
+         from (
+           select coalesce(sum(nullif(doc->>'quantity','')::numeric),0) qty
+             from records_data
+            where tenant_id=$1 and kind='legacy.full.wlGyStore'
+            group by coalesce(doc->>'wlxh','')
+         ) t`,
+      [tenantId],
+    );
+    const negTotal = Number(neg.rows[0]?.c ?? 0);
     return {
       items, total: Number(cnt.rows[0]?.c ?? 0), page, pageSize,
-      negativeRatio: items.length ? Math.round((items.filter((x) => x.negative).length / items.length) * 100) : 0,
-      note: 'quantity 为在制结存，负数 = 欠料（实测全库 50.6% 为负），不是脏数据',
+      negativeRatio: negTotal ? Math.round((Number(neg.rows[0]?.neg ?? 0) / negTotal) * 1000) / 1000 : 0,
+      negativeSkus: Number(neg.rows[0]?.neg ?? 0),
+      note: 'quantity 为在制结存，负数 = 欠料。本比值为按 SKU 聚合后的口径（明细行口径另有约半数，两者不可混用）',
     };
   });
 
@@ -325,13 +378,97 @@ export function createPageAggregateHandlers(pool: Pool): Map<string, HandlerFn> 
     })).sort((a, b) => Math.abs(b.bookStock) - Math.abs(a.bookStock));
 
     const start = (page - 1) * pageSize;
+
+    // 订单级：老库只有「已发货」这一项是全的 —— 发货明细 xsfhdnr 有 ddbh（28,209/31,661 行，实测与
+    // khddml.wfddbh 100% 对得上，10,109 张单 / 5,545,716 kg）。「已入库」老库没有：完工报工记到
+    // 型材号+工序（produceFinishDetails.wfddbh 填充 0/307,199），排产计划的已完工回写
+    // （khddcpzpgxb.ywgzl）67,379 行全为 0 —— 所以订单级「已入库/理论结存/实际占用/差异」
+    // 无源，一律返回 null，前端显示 —，绝不拿「订单总重量-已发货」冒充理论库存。
+    const orderR = await pool.query<{
+      order_no: string; customer_order_no: string; khdm: string; customer_name: string;
+      product_names: string; shipped_kg: string; ship_docs: string; plan_kg: string;
+    }>(
+      `with sh as (
+         select btrim(doc->>'ddbh') ddbh,
+                coalesce(sum(nullif(doc->>'fhsl','')::numeric),0)::text kg,
+                count(distinct coalesce(doc->>'xsfhdh',''))::text docs
+           from records_data
+          where tenant_id=$1 and kind='legacy.full.xsfhdnr'
+            and coalesce(btrim(doc->>'ddbh'),'') <> ''
+          group by 1),
+       o as (
+         select btrim(doc->>'wfddbh') wfddbh,
+                max(coalesce(doc->>'khddbh','')) khddbh,
+                max(coalesce(doc->>'khdm','')) khdm,
+                coalesce(sum(nullif(doc->>'dhzzl','')::numeric),0)::text plan_kg
+           from records_data
+          where tenant_id=$1 and kind='legacy.full.khddml'
+          group by 1),
+       k as (
+         select doc->>'khdm' khdm,
+                coalesce(max(doc->>'khjc'), max(doc->>'khqc'), '') khmc
+           from records_data
+          where tenant_id=$1 and kind='legacy.full.pubkhxx'
+          group by 1),
+       n as (
+         select btrim(doc->>'wfddbh') wfddbh,
+                string_agg(distinct coalesce(doc->>'khcpmc',''), ' / ') names
+           from records_data
+          where tenant_id=$1 and kind='legacy.full.khddnr'
+          group by 1)
+       select sh.ddbh order_no,
+              coalesce(o.khddbh,'') customer_order_no,
+              coalesce(o.khdm,'') khdm,
+              coalesce(k.khmc,'') customer_name,
+              coalesce(n.names,'') product_names,
+              sh.kg shipped_kg, sh.docs ship_docs,
+              coalesce(o.plan_kg,'0') plan_kg
+         from sh
+         left join o on o.wfddbh = sh.ddbh
+         left join k on k.khdm = o.khdm
+         left join n on n.wfddbh = sh.ddbh
+        where ($2 = '' or sh.ddbh ilike '%' || $2 || '%'
+               or coalesce(k.khmc,'') ilike '%' || $2 || '%'
+               or coalesce(n.names,'') ilike '%' || $2 || '%')
+        order by nullif(sh.kg,'')::numeric desc
+        limit 500`, [tenantId, kw ?? '']);
+    // 全量口径（不受上面 limit 500 影响）：订单数 + 已发货合计
+    const orderTot = await pool.query<{ orders: string; kg: string }>(
+      `select count(distinct btrim(doc->>'ddbh'))::text orders,
+              coalesce(sum(nullif(doc->>'fhsl','')::numeric),0)::text kg
+         from records_data
+        where tenant_id=$1 and kind='legacy.full.xsfhdnr'
+          and coalesce(btrim(doc->>'ddbh'),'') <> ''`, [tenantId]);
+
+    const orders = orderR.rows.map((r) => ({
+      orderNo: r.order_no,
+      customerOrderNo: r.customer_order_no,
+      customerCode: r.khdm,
+      customerName: r.customer_name,
+      productName: r.product_names,
+      shippedKg: round2(Number(r.shipped_kg)),
+      shipDocs: Number(r.ship_docs),
+      orderWeightKg: round2(Number(r.plan_kg)),
+      madeKg: null as number | null,
+      theoryKg: null as number | null,
+      actualKg: null as number | null,
+      diffKg: null as number | null,
+    }));
+
     return {
       materials: materials.slice(start, start + pageSize),
       totalMaterials: materials.length,
       stockBySku: stockBySku.slice(start, start + pageSize),
       totalSkus: stockBySku.length,
+      orders,
+      totalOrders: Number(orderTot.rows[0]?.orders ?? 0),
+      totalShippedKg: round2(Number(orderTot.rows[0]?.kg ?? 0)),
+      listedOrders: orders.length,
       page, pageSize,
       alignmentNote: 'clrkdnr/clckdnr.cldm 是内部材料码、wlGyStore.wlxh 是型材号，实测重叠 0 条，无法逐项对齐；两段各自独立',
+      orderNote: '订单级只有「已发货」有源（xsfhdnr.ddbh → khddml.wfddbh，10,109 张单）。「已入库」老库不记到订单'
+        + '（produceFinishDetails.wfddbh 填充 0/307,199、khddcpzpgxb.ywgzl 全为 0），故 madeKg/theoryKg/'
+        + 'actualKg/diffKg 一律 null，不用「订单总重量-已发货」冒充理论库存。',
     };
   });
 
@@ -502,6 +639,21 @@ export function createPageAggregateHandlers(pool: Pool): Map<string, HandlerFn> 
       [tenantId, domain],
     );
 
+    // 全量分项口径：页面卡片写「入库待办 N 张 / 出库待办 N 张」必须是全库数，
+    // 不能拿当前页 200 条过滤出来数（2026-12-10 修：13,092 条只数到 200）。
+    const statR = await pool.query<{ inbound: string; outbound: string }>(
+      `select (select count(*) from records_data
+                where tenant_id=$1 and kind='legacy.full.clrkdml')::text inbound,
+              (select count(distinct (coalesce(doc->>'ckdh','') || '#' || coalesce(doc->>'ckbmdm','')))
+                 from records_data
+                where tenant_id=$1 and kind='legacy.full.clckdnr')::text outbound`,
+      [tenantId],
+    );
+    const stats = {
+      inbound: Number(statR.rows[0]?.inbound ?? 0),
+      outbound: Number(statR.rows[0]?.outbound ?? 0),
+    };
+
     return {
       items: rows.rows.map((x) => ({
         id: x.id,
@@ -519,6 +671,7 @@ export function createPageAggregateHandlers(pool: Pool): Map<string, HandlerFn> 
         done: false,
       })),
       domain,
+      stats,
       total: Number(totalR.rows[0]?.c ?? 0),
       page,
       pageSize,

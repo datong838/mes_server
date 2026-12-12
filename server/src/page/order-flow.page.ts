@@ -473,6 +473,71 @@ export function createOrderFlowHandlers(pool: Pool): Map<string, HandlerFn> {
     const page = Math.max(1, num(query?.page, 1));
     const pageSize = Math.min(200, num(query?.pageSize, 20));
     const statusFilter = str(query?.status);
+
+    /**
+     * 生成记录模式（2026-12-10 加）：
+     * 页面「查看生产日报生成记录」要的是**一张报表 = 一条记录**，不是 307,199 条报工明细。
+     * 明细按 sourceDjbh（源单据号 = 日报号）归并成 record，字段来自真实聚合：
+     *   reportNo / reportDate(max) / lines / pcs / tons / failedLines(qaState=2)
+     * 老库没有「生成状态」字段，qaState 只有 0/1/2 三个值且无字典 → 只透出计数，不编状态名。
+     * `reportNo=xxx` 时返回该张日报的明细行（页面右栏预览用）。
+     */
+    if (str(query?.groupBy) === 'report' || str(query?.reportNo)) {
+      const tn = currentTenantId();
+      const reportNo = (str(query?.reportNo) ?? '').trim();
+      if (reportNo) {
+        const det = await pool.query(
+          `select doc->>'gydm' line_code, doc->>'pmno' product_code, doc->>'iColor' product_name,
+                  coalesce(nullif(doc->>'quantity','')::numeric,0) pcs,
+                  coalesce(nullif(doc->>'weight','')::numeric,0) kg,
+                  left(doc->>'finishDate',10) finish_date, doc->>'qaState' qa_state
+             from records_data
+            where tenant_id=$1 and kind='legacy.full.produceFinishDetails'
+              and doc->>'sourceDjbh'=$2
+            order by doc->>'finishDate' desc limit 200`, [tn, reportNo]);
+        return {
+          reportNo,
+          rows: det.rows.map((x: any) => ({
+            lineCode: x.line_code ?? '', productCode: x.product_code ?? '',
+            productName: x.product_name ?? '', pcs: Number(x.pcs ?? 0),
+            kg: Number(x.kg ?? 0), finishDate: x.finish_date ?? '', qaState: x.qa_state ?? '',
+          })),
+          note: '一行 = 该张日报下的一条报工明细；qaState 原样透出（老库无字典）。',
+        };
+      }
+      const cnt = await pool.query<{ c: string }>(
+        `select count(distinct doc->>'sourceDjbh')::text c from records_data
+          where tenant_id=$1 and kind='legacy.full.produceFinishDetails'
+            and coalesce(doc->>'sourceDjbh','')<>''`, [tn]);
+      const g = await pool.query(
+        `select doc->>'sourceDjbh' report_no,
+                max(left(doc->>'finishDate',10)) report_date,
+                count(*)::int lines,
+                sum(coalesce(nullif(doc->>'quantity','')::numeric,0)) pcs,
+                sum(coalesce(nullif(doc->>'weight','')::numeric,0))/1000 tons,
+                count(*) filter (where doc->>'qaState'='2')::int failed_lines,
+                count(*) filter (where doc->>'qaState'='1')::int pending_lines
+           from records_data
+          where tenant_id=$1 and kind='legacy.full.produceFinishDetails'
+            and coalesce(doc->>'sourceDjbh','')<>''
+          group by 1 order by 2 desc nulls last limit $2 offset $3`,
+        [tn, pageSize, (page - 1) * pageSize]);
+      return {
+        reports: g.rows.map((x: any) => ({
+          reportNo: x.report_no ?? '',
+          reportDate: x.report_date ?? '',
+          lines: Number(x.lines ?? 0),
+          pcs: Number(x.pcs ?? 0),
+          tons: Math.round(Number(x.tons ?? 0) * 1000) / 1000,
+          failedLines: Number(x.failed_lines ?? 0),
+          pendingLines: Number(x.pending_lines ?? 0),
+        })),
+        totalReports: Number(cnt.rows[0]?.c ?? 0),
+        page, pageSize,
+        note: '一张日报 = 一条记录（按 sourceDjbh 归并报工明细）。老库没有「生成状态」字段，'
+          + '这里只给明细行数、支数、吨数，以及 qaState=1/2 的行数，不编「排队中/失败」这类状态。',
+      };
+    }
     const r = await readLegacyPage<FinishDetail>(pool, {
       table: 'produceFinishDetails',
       keyword: { fields: ['pmno', 'wldm', 'sourceDjbh'], value: str(query?.keyword) },

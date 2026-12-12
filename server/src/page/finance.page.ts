@@ -152,7 +152,30 @@ export function createFinanceHandlers(pool: Pool): Map<string, HandlerFn> {
         statusNote: st ? String((st as { note?: string }).note ?? '') : null,
       };
     });
-    return { items, total: r.total, page, pageSize };
+    // 全量分项：页面「收款 X 笔 / 付款 X 笔 / 经办人 X 人 / 最近期间」必须是全库口径。
+    // 2026-12-10 前是拿 200 条样本算的，1,601 笔收付款只统计到 200 笔。
+    const statR = await pool.query<{ recv: string; pay: string; handlers: string; last: string }>(
+      `select count(*) filter (where coalesce(nullif(doc->>'accType','')::numeric,0) = 1)::text recv,
+              count(*) filter (where coalesce(nullif(doc->>'accType','')::numeric,0) <> 1)::text pay,
+              count(distinct nullif(doc->>'jsr',''))::text handlers,
+              max(coalesce(doc->>'fsrq','')) last
+         from records_data
+        where tenant_id=$1 and kind='legacy.full.hkhl'`,
+      [currentTenantId()],
+    );
+    const st0 = statR.rows[0];
+    return {
+      items,
+      total: r.total,
+      page,
+      pageSize,
+      stats: {
+        receive: Number(st0?.recv ?? 0),
+        pay: Number(st0?.pay ?? 0),
+        handlers: Number(st0?.handlers ?? 0),
+        latestPeriod: String(st0?.last ?? '').slice(0, 7),
+      },
+    };
   });
 
   routes.set('POST page/financeTaskRoute/{}/status', async (input) => {
@@ -213,7 +236,19 @@ export function createFinanceHandlers(pool: Pool): Map<string, HandlerFn> {
         materialType: String(y.wllx ?? ''),
       };
     });
-    return { items, total: r.total, page, pageSize, caliber: 'adjustment = unsettledBalance - (openingBalance - paidInPeriod)' };
+    return {
+      items, total: r.total, page, pageSize,
+      caliber: 'adjustment = unsettledBalance - (openingBalance - paidInPeriod)',
+      // 2026-12-10 实测：本端点依赖的 yfkqcye 只有 90 行，且 wjsye（未结算余额）**90 行全为 0**、ykpje 全空。
+      // 因此 adjustment 恒等于 -(openingBalance - paidInPeriod)，不是真实调整额。
+      // 真实余额台账在 temp_yfkqc（844 行 / 136 客户 / 6,373.18 万），已由 page/account-balance 暴露。
+      dataCaveat: {
+        sourceTable: 'legacy.full.yfkqcye',
+        rows: 90,
+        problem: 'wjsye（未结算余额）全为 0、ykpje（已开票）全空 → adjustment 无业务含义',
+        realSource: 'page/account-balance（legacy.full.temp_yfkqc，844 行 / 余额 63,731,775.92）',
+      },
+    };
   });
 
   // ── 3) 资金计划预览（前端路径已写死：/api/tnet/fundPlan/preview?period=YYYY-MM）
@@ -615,14 +650,74 @@ export function createFinanceHandlers(pool: Pool): Map<string, HandlerFn> {
     const { query } = asPageInput(input);
     const page = Math.max(1, num(query?.page, 1));
     const pageSize = Math.min(500, num(query?.pageSize, 30));
+    // 2026-12-10：页面改服务端分页后，平台筛选必须下推；派生统计（平台清单与各平台计数、
+    // 最新有效价、数据区间）全部由 SQL 汇总返回，页面不再把 2,931 条拉回浏览器自己算。
+    const market = (str(query?.market) ?? '').trim();
     const r = await readLegacyPage<{
       _key: string; iDate?: string; topPrice?: string | number; downPrice?: string | number;
       pricePlatForm?: string | number; makePerson?: string;
     }>(pool, {
       table: 'cjAlPrice',
+      filters: [{ field: 'pricePlatForm', value: market || undefined }],
+      allowedFields: ['pricePlatForm'] as const,
       orderBy: { field: 'iDate', dir: 'desc' },
       page, pageSize,
     });
+
+    // 平台维度汇总（一次查询）：行数、日期区间、缺价条数、维护人数
+    const platR = await pool.query<{
+      plat: string; c: string; d_min: string; d_max: string; missing: string; makers: string;
+    }>(
+      `select coalesce(doc->>'pricePlatForm','') plat,
+              count(*)::text c,
+              coalesce(min(coalesce(doc->>'iDate','')), '') d_min,
+              coalesce(max(coalesce(doc->>'iDate','')), '') d_max,
+              count(*) filter (where coalesce(doc->>'topPrice','') = ''
+                                  or coalesce(doc->>'downPrice','') = '')::text missing,
+              count(distinct coalesce(doc->>'makePerson',''))::text makers
+         from records_data
+        where tenant_id = $1 and kind = 'legacy.full.cjAlPrice'
+        group by 1
+        order by 1`,
+      [currentTenantId()],
+    );
+
+    // 最新两行（跨平台按日期倒序）：页面「最新价 / 与上一行差」用它们，不再用数组下标取
+    const latestR = await pool.query<{
+      d: string; plat: string; down: string; top: string;
+    }>(
+      `select coalesce(doc->>'iDate','') d,
+              coalesce(doc->>'pricePlatForm','') plat,
+              coalesce(doc->>'downPrice','') down,
+              coalesce(doc->>'topPrice','') top
+         from records_data
+        where tenant_id = $1 and kind = 'legacy.full.cjAlPrice'
+          and coalesce(doc->>'topPrice','') <> '' and coalesce(doc->>'downPrice','') <> ''
+        order by coalesce(doc->>'iDate','') desc, key desc
+        limit 2`,
+      [currentTenantId()],
+    );
+
+    const platforms = platR.rows.map((x) => ({
+      platform: x.plat,
+      count: Number(x.c),
+      minDate: x.d_min,
+      maxDate: x.d_max,
+      missingCount: Number(x.missing),
+      makerCount: Number(x.makers),
+    }));
+    const latestTwo = latestR.rows
+      .filter((x) => x.d !== '')
+      .map((x) => ({ date: x.d, platform: x.plat, downPrice: n(x.down), topPrice: n(x.top) }));
+    const totalMissing = platforms.reduce((s2, x) => s2 + x.missingCount, 0);
+    const makers = new Set(
+      (await pool.query<{ m: string }>(
+        `select distinct coalesce(doc->>'makePerson','') m from records_data
+          where tenant_id = $1 and kind = 'legacy.full.cjAlPrice' and coalesce(doc->>'makePerson','') <> ''`,
+        [currentTenantId()],
+      )).rows.map((x) => x.m),
+    ).size;
+
     return {
       items: r.items.map((p) => ({
         id: p._key,
@@ -634,6 +729,19 @@ export function createFinanceHandlers(pool: Pool): Map<string, HandlerFn> {
         madeBy: String(p.makePerson ?? ''),
       })),
       total: r.total, page, pageSize,
+      summary: {
+        // 老库 cjAlPrice 只有「日期 + 平台编号 + 高低价 + 维护人」五列：
+        // 没有市场名称、没有版本号、没有下游引用张数。这三项在页面上如实写「来源缺失」。
+        totalAll: platforms.reduce((s2, x) => s2 + x.count, 0),
+        platforms,
+        latestTwo,
+        latestValid: latestTwo[0] ?? null,
+        missingCount: totalMissing,
+        makerCount: makers,
+        hasVersionField: false,
+        hasMarketNameField: false,
+        hasDownstreamRefField: false,
+      },
     };
   });
 

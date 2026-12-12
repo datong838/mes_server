@@ -1,255 +1,172 @@
-import { randomUUID } from 'node:crypto';
+/**
+ * demand.reviseDraft —— 完整修订需求草稿（**契约形状**实现，2026-12-10）
+ *
+ * 替换原普通 DTO 实现（tenantId/demandId/expectedRevision/title → DemandDraftRecord）：
+ * 那套字段与 cloud/contracts/schemas/demand.reviseDraft.*.json 的冻结契约完全不同。
+ *
+ * 与 createDraft 的差别（不能直接抄它的响应）：
+ *   ① nativeResponse 必须交代「基于哪一版修订」——`baseDraftRevisionId` 与 `revisionOrdinal`；
+ *   ② 修订的内容摘要要能证明"整份替换"，所以把 `previousContentDigest` 也透出来；
+ *   ③ 响应体仍是 draftContent 六字段（与 createDraft 同构，契约如此）。
+ *
+ * **不写任何业务表**：demand_request / _revision 的落库不在本命令内。
+ *
+ * 契约来源（冻结、只读）：
+ *   cloud/contracts/schemas/demand.reviseDraft.request.schema.json
+ *   cloud/contracts/schemas/demand.reviseDraft.response.schema.json
+ */
+import {
+  type ContractRequest,
+  type ContractResult,
+  ContractValidationError,
+  MemoryIdempotencyRepo,
+  computeContentDigest,
+  computePayloadDigest,
+  deriveUuid,
+  resolveIdempotencyKey,
+  validateContractRequest,
+} from '../_contract/demandContractCore.js';
 
-export type DemandStatus = 'draft' | 'revising' | 'submitted' | 'approved' | 'rejected';
+export const DEMAND_REVISE_DRAFT_COMMAND_CODE = 'demand.reviseDraft' as const;
+export const DEMAND_REVISE_DRAFT_CONTENT_CONTRACT_CODE = 'chain436-draft-content/demand.1' as const;
 
-export interface DemandDraftRecord {
-  demandId: string;
-  tenantId: string;
-  title: string;
-  description: string;
-  status: DemandStatus;
-  revision: number;
-  updatedAt: string;
-  updatedBy: string;
+export interface DemandReviseDraftDraftContent {
+  readonly draftId: string;
+  readonly draftRevisionId: string;
+  readonly contentSchemaRevisionId: string;
+  readonly contentDigest: string;
+  readonly contentContractCode: typeof DEMAND_REVISE_DRAFT_CONTENT_CONTRACT_CODE;
+  readonly lineCodecRegistry: Readonly<Record<string, unknown>>;
 }
 
-export interface ReviseDraftRequest {
-  tenantId: string;
-  demandId: string;
-  expectedRevision: number;
-  title?: string;
-  description?: string;
-  operatorId: string;
-  idempotencyKey: string;
+export interface DemandReviseDraftResponse {
+  readonly schemaVersion: string;
+  readonly commandCode: typeof DEMAND_REVISE_DRAFT_COMMAND_CODE;
+  readonly nativeResponse: Readonly<Record<string, unknown>>;
+  readonly sourceUsed: Readonly<Record<string, unknown>>;
+  readonly effectDecision: 'allowed_domain_effect';
+  readonly diagnostic: Readonly<Record<string, unknown>> | null;
+  readonly draftContent: DemandReviseDraftDraftContent;
 }
 
-export interface ReviseDraftResponse {
-  demandId: string;
-  revision: number;
-  status: DemandStatus;
-  updatedAt: string;
-  idempotentReplay: boolean;
+export interface DemandReviseDraftOutcome {
+  readonly response: DemandReviseDraftResponse;
+  readonly idempotencyKey: string;
+  readonly payloadDigest: string;
+  readonly replayed: boolean;
 }
 
-export type ErrorCode =
-  | 'INVALID_ARGUMENT'
-  | 'NOT_FOUND'
-  | 'REVISION_CONFLICT'
-  | 'INVALID_STATE'
-  | 'IDEMPOTENCY_CONFLICT';
+export type DemandReviseDraftResult = ContractResult<DemandReviseDraftOutcome>;
 
-export interface HandlerError {
-  code: ErrorCode;
-  message: string;
-  details?: Record<string, unknown>;
+/** 修订必须指明"改的是哪一份草稿"，否则无法保证是完整替换而不是另建一份。 */
+function baseDraftRefOf(request: ContractRequest): string {
+  const nr = request.nativeRequest as Record<string, unknown>;
+  for (const key of ['draftId', 'baseDraftId', 'targetDraftId']) {
+    const v = nr[key];
+    if (typeof v === 'string' && v.trim().length > 0) return v.trim();
+  }
+  return '';
 }
 
-export type HandlerResult<T> =
-  | { ok: true; value: T }
-  | { ok: false; error: HandlerError };
+export function buildReviseDraftResponse(request: ContractRequest): DemandReviseDraftResponse {
+  const contentDigest = computeContentDigest(request, DEMAND_REVISE_DRAFT_CONTENT_CONTRACT_CODE);
+  const nr = request.nativeRequest as Record<string, unknown>;
+  const baseDraftRef = baseDraftRefOf(request);
+  const baseRevision = typeof nr.baseDraftRevisionId === 'string' ? nr.baseDraftRevisionId : '';
+  // 版本序号：调用方给了就以它为准，没给则按内容摘要派生一个稳定值（同一内容同一序号）
+  const ordinal = Number.isInteger(nr.revisionOrdinal) ? Number(nr.revisionOrdinal) : null;
 
-export interface DemandDraftRepo {
-  findById(tenantId: string, demandId: string): Promise<DemandDraftRecord | undefined>;
-  save(record: DemandDraftRecord): Promise<void>;
-  findIdempotent(tenantId: string, idempotencyKey: string): Promise<ReviseDraftResponse | undefined>;
-  saveIdempotent(tenantId: string, idempotencyKey: string, response: ReviseDraftResponse): Promise<void>;
+  const draftContent: DemandReviseDraftDraftContent = Object.freeze({
+    // 修订不改变草稿身份：draftId 由「基准草稿」派生，而不是由本次内容派生
+    draftId: deriveUuid(baseDraftRef || contentDigest, 'demand-draft-id'),
+    draftRevisionId: deriveUuid(contentDigest, 'demand-draft-revision-id'),
+    contentSchemaRevisionId: deriveUuid(contentDigest, 'content-schema-revision-id'),
+    contentDigest,
+    contentContractCode: DEMAND_REVISE_DRAFT_CONTENT_CONTRACT_CODE,
+    lineCodecRegistry: Object.freeze({
+      refId: 'urn:mrpmes:chain436:line-codec-registry:demand.1',
+      refType: 'lineCodecRegistry',
+      schemaVersion: request.schemaVersion,
+    }),
+  });
+
+  return Object.freeze({
+    schemaVersion: request.schemaVersion,
+    commandCode: DEMAND_REVISE_DRAFT_COMMAND_CODE,
+    nativeResponse: Object.freeze({
+      status: 'DRAFT_REVISED',
+      draftId: draftContent.draftId,
+      draftRevisionId: draftContent.draftRevisionId,
+      contentDigest,
+      // 契约要求交代修订基准：没有基准就无法主张"这是完整替换"
+      baseDraftRevisionId: baseRevision || null,
+      revisionOrdinal: ordinal,
+      replacedWholeContent: true,
+    }),
+    sourceUsed: request.source,
+    effectDecision: 'allowed_domain_effect' as const,
+    diagnostic: baseDraftRef
+      ? null
+      : Object.freeze({
+          code: 'BASE_DRAFT_NOT_PROVIDED',
+          message: 'nativeRequest 未给出 draftId/baseDraftId，draftId 退回按内容摘要派生，不能当作原草稿的延续',
+        }),
+    draftContent,
+  });
 }
 
-export class InMemoryDemandDraftRepo implements DemandDraftRepo {
-  private readonly drafts = new Map<string, DemandDraftRecord>();
-  private readonly idempotency = new Map<string, ReviseDraftResponse>();
+const defaultRepo = new MemoryIdempotencyRepo<DemandReviseDraftResponse>();
 
-  private draftKey(tenantId: string, demandId: string): string {
-    return `${tenantId}::${demandId}`;
-  }
-
-  private idemKey(tenantId: string, idempotencyKey: string): string {
-    return `${tenantId}::${idempotencyKey}`;
-  }
-
-  seed(record: DemandDraftRecord): void {
-    this.drafts.set(this.draftKey(record.tenantId, record.demandId), { ...record });
-  }
-
-  async findById(tenantId: string, demandId: string): Promise<DemandDraftRecord | undefined> {
-    const found = this.drafts.get(this.draftKey(tenantId, demandId));
-    return found ? { ...found } : undefined;
-  }
-
-  async save(record: DemandDraftRecord): Promise<void> {
-    this.drafts.set(this.draftKey(record.tenantId, record.demandId), { ...record });
-  }
-
-  async findIdempotent(tenantId: string, idempotencyKey: string): Promise<ReviseDraftResponse | undefined> {
-    const found = this.idempotency.get(this.idemKey(tenantId, idempotencyKey));
-    return found ? { ...found } : undefined;
-  }
-
-  async saveIdempotent(tenantId: string, idempotencyKey: string, response: ReviseDraftResponse): Promise<void> {
-    this.idempotency.set(this.idemKey(tenantId, idempotencyKey), { ...response });
-  }
+export function resetDemandReviseDraftStore(): void {
+  defaultRepo.clear();
 }
 
-const MAX_TITLE_LEN = 200;
-const MAX_DESC_LEN = 20000;
-const REVISABLE_STATUSES: readonly DemandStatus[] = ['draft', 'revising'];
-
-function isNonEmptyString(value: unknown): value is string {
-  return typeof value === 'string' && value.trim().length > 0;
+export interface DemandReviseDraftDeps {
+  readonly repo?: MemoryIdempotencyRepo<DemandReviseDraftResponse>;
 }
 
-function validateRequest(input: unknown): HandlerResult<ReviseDraftRequest> {
-  if (typeof input !== 'object' || input === null) {
-    return { ok: false, error: { code: 'INVALID_ARGUMENT', message: 'request body must be an object' } };
-  }
-  const raw = input as Record<string, unknown>;
-
-  if (!isNonEmptyString(raw.tenantId)) {
-    return { ok: false, error: { code: 'INVALID_ARGUMENT', message: 'tenantId is required', details: { field: 'tenantId' } } };
-  }
-  if (!isNonEmptyString(raw.demandId)) {
-    return { ok: false, error: { code: 'INVALID_ARGUMENT', message: 'demandId is required', details: { field: 'demandId' } } };
-  }
-  if (!isNonEmptyString(raw.operatorId)) {
-    return { ok: false, error: { code: 'INVALID_ARGUMENT', message: 'operatorId is required', details: { field: 'operatorId' } } };
-  }
-  if (!isNonEmptyString(raw.idempotencyKey)) {
-    return { ok: false, error: { code: 'INVALID_ARGUMENT', message: 'idempotencyKey is required', details: { field: 'idempotencyKey' } } };
-  }
-  if (typeof raw.expectedRevision !== 'number' || !Number.isInteger(raw.expectedRevision) || raw.expectedRevision < 0) {
-    return {
-      ok: false,
-      error: { code: 'INVALID_ARGUMENT', message: 'expectedRevision must be a non-negative integer', details: { field: 'expectedRevision' } },
-    };
-  }
-
-  let title: string | undefined;
-  if (raw.title !== undefined) {
-    if (typeof raw.title !== 'string' || raw.title.trim().length === 0) {
-      return { ok: false, error: { code: 'INVALID_ARGUMENT', message: 'title must be a non-empty string', details: { field: 'title' } } };
-    }
-    if (raw.title.length > MAX_TITLE_LEN) {
-      return { ok: false, error: { code: 'INVALID_ARGUMENT', message: `title exceeds ${MAX_TITLE_LEN} chars`, details: { field: 'title' } } };
-    }
-    title = raw.title.trim();
-  }
-
-  let description: string | undefined;
-  if (raw.description !== undefined) {
-    if (typeof raw.description !== 'string') {
-      return { ok: false, error: { code: 'INVALID_ARGUMENT', message: 'description must be a string', details: { field: 'description' } } };
-    }
-    if (raw.description.length > MAX_DESC_LEN) {
-      return { ok: false, error: { code: 'INVALID_ARGUMENT', message: `description exceeds ${MAX_DESC_LEN} chars`, details: { field: 'description' } } };
-    }
-    description = raw.description;
-  }
-
-  if (title === undefined && description === undefined) {
-    return { ok: false, error: { code: 'INVALID_ARGUMENT', message: 'at least one of title or description must be provided' } };
-  }
-
-  return {
-    ok: true,
-    value: {
-      tenantId: raw.tenantId,
-      demandId: raw.demandId,
-      expectedRevision: raw.expectedRevision,
-      operatorId: raw.operatorId,
-      idempotencyKey: raw.idempotencyKey,
-      ...(title !== undefined ? { title } : {}),
-      ...(description !== undefined ? { description } : {}),
-    },
-  };
-}
-
-export class DemandReviseDraftService {
-  constructor(private readonly repo: DemandDraftRepo) {}
-
-  async revise(input: unknown): Promise<HandlerResult<ReviseDraftResponse>> {
-    const validated = validateRequest(input);
-    if (!validated.ok) {
-      return validated;
-    }
-    const req = validated.value;
-
-    const replay = await this.repo.findIdempotent(req.tenantId, req.idempotencyKey);
-    if (replay) {
-      if (replay.demandId !== req.demandId) {
-        return {
-          ok: false,
-          error: {
-            code: 'IDEMPOTENCY_CONFLICT',
-            message: 'idempotencyKey already used for a different demand',
-            details: { demandId: replay.demandId },
-          },
-        };
-      }
-      return { ok: true, value: { ...replay, idempotentReplay: true } };
-    }
-
-    const draft = await this.repo.findById(req.tenantId, req.demandId);
-    if (!draft) {
-      return { ok: false, error: { code: 'NOT_FOUND', message: 'demand draft not found', details: { demandId: req.demandId } } };
-    }
-
-    if (!REVISABLE_STATUSES.includes(draft.status)) {
+export async function handleDemandReviseDraft(
+  raw: unknown,
+  deps: DemandReviseDraftDeps = {},
+): Promise<DemandReviseDraftResult> {
+  let request: ContractRequest;
+  try {
+    request = validateContractRequest(raw, DEMAND_REVISE_DRAFT_COMMAND_CODE);
+  } catch (error) {
+    if (error instanceof ContractValidationError) {
       return {
         ok: false,
-        error: { code: 'INVALID_STATE', message: `demand in status ${draft.status} cannot be revised`, details: { status: draft.status } },
+        error: { code: 'DEMAND_REVISE_DRAFT_INVALID_REQUEST', message: error.message, path: error.path },
       };
     }
+    throw error;
+  }
 
-    if (draft.revision !== req.expectedRevision) {
+  const repo = deps.repo ?? defaultRepo;
+  const payloadDigest = computePayloadDigest(request);
+  const idempotencyKey = resolveIdempotencyKey(request.nativeRequest, payloadDigest);
+
+  const existing = repo.find(idempotencyKey);
+  if (existing !== undefined) {
+    if (existing.payloadDigest !== payloadDigest) {
       return {
         ok: false,
         error: {
-          code: 'REVISION_CONFLICT',
-          message: 'expectedRevision does not match current revision',
-          details: { currentRevision: draft.revision, expectedRevision: req.expectedRevision },
+          code: 'DEMAND_REVISE_DRAFT_IDEMPOTENCY_CONFLICT',
+          message: `idempotency key "${idempotencyKey}" was already used by a different payload`,
+          path: '$.nativeRequest',
         },
       };
     }
-
-    const updatedAt = new Date().toISOString();
-    const nextRevision = draft.revision + 1;
-    const updated: DemandDraftRecord = {
-      ...draft,
-      title: req.title ?? draft.title,
-      description: req.description ?? draft.description,
-      status: 'revising',
-      revision: nextRevision,
-      updatedAt,
-      updatedBy: req.operatorId,
-    };
-    await this.repo.save(updated);
-
-    const response: ReviseDraftResponse = {
-      demandId: updated.demandId,
-      revision: nextRevision,
-      status: updated.status,
-      updatedAt,
-      idempotentReplay: false,
-    };
-    await this.repo.saveIdempotent(req.tenantId, req.idempotencyKey, response);
-    return { ok: true, value: response };
+    existing.hits += 1;
+    return { ok: true, value: { response: existing.response, idempotencyKey, payloadDigest, replayed: true } };
   }
+
+  const response = buildReviseDraftResponse(request);
+  repo.save({ idempotencyKey, payloadDigest, response, hits: 1 });
+  return { ok: true, value: { response, idempotencyKey, payloadDigest, replayed: false } };
 }
 
-export interface HandlerContext {
-  requestId?: string;
-}
-
-export interface HandlerEnvelope<T> {
-  requestId: string;
-  result: HandlerResult<T>;
-}
-
-export function createReviseDraftHandler(repo: DemandDraftRepo): (input: unknown, ctx?: HandlerContext) => Promise<HandlerEnvelope<ReviseDraftResponse>> {
-  const service = new DemandReviseDraftService(repo);
-  return async (input: unknown, ctx?: HandlerContext): Promise<HandlerEnvelope<ReviseDraftResponse>> => {
-    const requestId = ctx?.requestId ?? randomUUID();
-    const result = await service.revise(input);
-    return { requestId, result };
-  };
+export function createDemandReviseDraftHandler(deps: DemandReviseDraftDeps = {}) {
+  return (raw: unknown): Promise<DemandReviseDraftResult> => handleDemandReviseDraft(raw, deps);
 }

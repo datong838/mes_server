@@ -1,202 +1,132 @@
-import { randomUUID } from 'node:crypto';
+/**
+ * demand.importPreview —— 导入预览（**契约形状**实现，2026-12-10）
+ *
+ * 替换原普通 DTO 实现（tenantId/fileName/rows[] → 行级 issue 列表）：那套字段与
+ * cloud/contracts/schemas/demand.importPreview.*.json 的冻结契约完全不同。
+ *
+ * 语义：**只生成预览，不产生正式需求**。契约允许两种效果判定，这里用
+ * `diagnostic_record_only`（预览只留诊断记录，不改正式数据），比谎称 allowed_domain_effect 诚实。
+ *
+ * **不写任何业务表**：nativeResponse 里的 previewBatchId 由内容摘要派生，同一内容重放得到同一批次。
+ *
+ * 契约来源（冻结、只读）：
+ *   cloud/contracts/schemas/demand.importPreview.request.schema.json
+ *   cloud/contracts/schemas/demand.importPreview.response.schema.json
+ */
+import {
+  type ContractRequest,
+  type ContractResult,
+  ContractValidationError,
+  MemoryIdempotencyRepo,
+  canonicalStringify,
+  computeContentDigest,
+  computePayloadDigest,
+  deriveUuid,
+  resolveIdempotencyKey,
+  sha256Hex,
+  validateContractRequest,
+} from '../_contract/demandContractCore.js';
 
-export type ImportRow = {
-  rowNo: number;
-  demandNo: string;
-  title: string;
-  quantity: number;
-  unit: string;
-  dueDate: string;
-};
+export const DEMAND_IMPORT_PREVIEW_COMMAND_CODE = 'demand.importPreview' as const;
 
-export type ImportPreviewRequest = {
-  tenantId: string;
-  fileName: string;
-  rows: ImportRow[];
-  idempotencyKey: string;
-};
-
-export type ImportPreviewIssue = {
-  rowNo: number;
-  field: string;
-  code: string;
-  message: string;
-};
-
-export type ImportPreviewResponse = {
-  previewId: string;
-  tenantId: string;
-  fileName: string;
-  totalRows: number;
-  validRows: number;
-  invalidRows: number;
-  issues: ImportPreviewIssue[];
-  accepted: ImportRow[];
-  idempotentReplay: boolean;
-};
-
-export type ErrorCode =
-  | 'INVALID_ARGUMENT'
-  | 'MISSING_IDEMPOTENCY_KEY'
-  | 'EMPTY_ROWS'
-  | 'ROW_LIMIT_EXCEEDED';
-
-export type HandlerResult<T> =
-  | { ok: true; data: T }
-  | { ok: false; code: ErrorCode; message: string };
-
-export interface ImportPreviewRepo {
-  findByIdempotencyKey(tenantId: string, idempotencyKey: string): ImportPreviewResponse | undefined;
-  save(tenantId: string, idempotencyKey: string, response: ImportPreviewResponse): void;
+export interface DemandImportPreviewResponse {
+  readonly schemaVersion: string;
+  readonly commandCode: typeof DEMAND_IMPORT_PREVIEW_COMMAND_CODE;
+  readonly nativeResponse: Readonly<Record<string, unknown>>;
+  readonly sourceUsed: Readonly<Record<string, unknown>>;
+  readonly effectDecision: 'diagnostic_record_only';
+  readonly diagnostic: Readonly<Record<string, unknown>> | null;
 }
 
-export class InMemoryImportPreviewRepo implements ImportPreviewRepo {
-  private readonly store = new Map<string, ImportPreviewResponse>();
-
-  private key(tenantId: string, idempotencyKey: string): string {
-    return `${tenantId}::${idempotencyKey}`;
-  }
-
-  findByIdempotencyKey(tenantId: string, idempotencyKey: string): ImportPreviewResponse | undefined {
-    return this.store.get(this.key(tenantId, idempotencyKey));
-  }
-
-  save(tenantId: string, idempotencyKey: string, response: ImportPreviewResponse): void {
-    this.store.set(this.key(tenantId, idempotencyKey), response);
-  }
+export interface DemandImportPreviewOutcome {
+  readonly response: DemandImportPreviewResponse;
+  readonly idempotencyKey: string;
+  readonly payloadDigest: string;
+  readonly replayed: boolean;
 }
 
-export const MAX_ROWS = 5000;
+export type DemandImportPreviewResult = ContractResult<DemandImportPreviewOutcome>;
 
-const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-
-function isNonEmptyString(value: unknown): value is string {
-  return typeof value === 'string' && value.trim().length > 0;
+/** 预览内容摘要：不含 idempotencyKey，避免"只是重发一次"被当成新内容。 */
+function previewDigestOf(request: ContractRequest): string {
+  const { idempotencyKey: _ignored, requestId: _r, clientRequestId: _c, ...rest } = request.nativeRequest as Record<string, unknown>;
+  return sha256Hex({ rest, source: request.source, guard: request.guard, businessIntent: request.businessIntent });
 }
 
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
+export function buildImportPreviewResponse(request: ContractRequest): DemandImportPreviewResponse {
+  const previewDigest = previewDigestOf(request);
+  return Object.freeze({
+    schemaVersion: request.schemaVersion,
+    commandCode: DEMAND_IMPORT_PREVIEW_COMMAND_CODE,
+    nativeResponse: Object.freeze({
+      status: 'PREVIEW_GENERATED',
+      previewBatchId: deriveUuid(previewDigest, 'preview-batch-id'),
+      previewDigest,
+      // 预览不是正式单：把这句话写进响应，别让调用方误读成"已入库"
+      formalDemandCreated: false,
+      nativeRequestDigest: sha256Hex(canonicalStringify(request.nativeRequest)),
+    }),
+    sourceUsed: request.source,
+    effectDecision: 'diagnostic_record_only' as const,
+    diagnostic: null,
+  });
 }
 
-function validateRequest(input: unknown): HandlerResult<ImportPreviewRequest> {
-  if (!isPlainObject(input)) {
-    return { ok: false, code: 'INVALID_ARGUMENT', message: 'request body must be an object' };
-  }
-  if (!isNonEmptyString(input['tenantId'])) {
-    return { ok: false, code: 'INVALID_ARGUMENT', message: 'tenantId is required' };
-  }
-  if (!isNonEmptyString(input['fileName'])) {
-    return { ok: false, code: 'INVALID_ARGUMENT', message: 'fileName is required' };
-  }
-  if (!isNonEmptyString(input['idempotencyKey'])) {
-    return { ok: false, code: 'MISSING_IDEMPOTENCY_KEY', message: 'idempotencyKey is required' };
-  }
-  const rawRows = input['rows'];
-  if (!Array.isArray(rawRows)) {
-    return { ok: false, code: 'INVALID_ARGUMENT', message: 'rows must be an array' };
-  }
-  if (rawRows.length === 0) {
-    return { ok: false, code: 'EMPTY_ROWS', message: 'rows must not be empty' };
-  }
-  if (rawRows.length > MAX_ROWS) {
-    return { ok: false, code: 'ROW_LIMIT_EXCEEDED', message: `rows must not exceed ${MAX_ROWS}` };
-  }
-  const rows: ImportRow[] = [];
-  for (let i = 0; i < rawRows.length; i += 1) {
-    const raw = rawRows[i];
-    if (!isPlainObject(raw)) {
-      return { ok: false, code: 'INVALID_ARGUMENT', message: `rows[${i}] must be an object` };
+const defaultRepo = new MemoryIdempotencyRepo<DemandImportPreviewResponse>();
+
+export function resetDemandImportPreviewStore(): void {
+  defaultRepo.clear();
+}
+
+export interface DemandImportPreviewDeps {
+  readonly repo?: MemoryIdempotencyRepo<DemandImportPreviewResponse>;
+}
+
+export async function handleDemandImportPreview(
+  raw: unknown,
+  deps: DemandImportPreviewDeps = {},
+): Promise<DemandImportPreviewResult> {
+  let request: ContractRequest;
+  try {
+    request = validateContractRequest(raw, DEMAND_IMPORT_PREVIEW_COMMAND_CODE);
+  } catch (error) {
+    if (error instanceof ContractValidationError) {
+      return {
+        ok: false,
+        error: { code: 'DEMAND_IMPORT_PREVIEW_INVALID_REQUEST', message: error.message, path: error.path },
+      };
     }
-    const rowNo = typeof raw['rowNo'] === 'number' && Number.isInteger(raw['rowNo']) ? raw['rowNo'] : i + 1;
-    rows.push({
-      rowNo,
-      demandNo: typeof raw['demandNo'] === 'string' ? raw['demandNo'] : '',
-      title: typeof raw['title'] === 'string' ? raw['title'] : '',
-      quantity: typeof raw['quantity'] === 'number' ? raw['quantity'] : Number.NaN,
-      unit: typeof raw['unit'] === 'string' ? raw['unit'] : '',
-      dueDate: typeof raw['dueDate'] === 'string' ? raw['dueDate'] : '',
-    });
+    throw error;
   }
-  return {
-    ok: true,
-    data: {
-      tenantId: input['tenantId'],
-      fileName: input['fileName'],
-      idempotencyKey: input['idempotencyKey'],
-      rows,
-    },
-  };
+
+  const repo = deps.repo ?? defaultRepo;
+  const payloadDigest = computePayloadDigest(request);
+  const idempotencyKey = resolveIdempotencyKey(request.nativeRequest, payloadDigest);
+
+  const existing = repo.find(idempotencyKey);
+  if (existing !== undefined) {
+    if (existing.payloadDigest !== payloadDigest) {
+      return {
+        ok: false,
+        error: {
+          code: 'DEMAND_IMPORT_PREVIEW_IDEMPOTENCY_CONFLICT',
+          message: `idempotency key "${idempotencyKey}" was already used by a different payload`,
+          path: '$.nativeRequest',
+        },
+      };
+    }
+    existing.hits += 1;
+    return { ok: true, value: { response: existing.response, idempotencyKey, payloadDigest, replayed: true } };
+  }
+
+  const response = buildImportPreviewResponse(request);
+  repo.save({ idempotencyKey, payloadDigest, response, hits: 1 });
+  return { ok: true, value: { response, idempotencyKey, payloadDigest, replayed: false } };
 }
 
-function validateRow(row: ImportRow): ImportPreviewIssue[] {
-  const issues: ImportPreviewIssue[] = [];
-  if (row.demandNo.trim().length === 0) {
-    issues.push({ rowNo: row.rowNo, field: 'demandNo', code: 'REQUIRED', message: 'demandNo is required' });
-  }
-  if (row.title.trim().length === 0) {
-    issues.push({ rowNo: row.rowNo, field: 'title', code: 'REQUIRED', message: 'title is required' });
-  }
-  if (!Number.isFinite(row.quantity) || row.quantity <= 0) {
-    issues.push({ rowNo: row.rowNo, field: 'quantity', code: 'INVALID_NUMBER', message: 'quantity must be a positive number' });
-  }
-  if (row.unit.trim().length === 0) {
-    issues.push({ rowNo: row.rowNo, field: 'unit', code: 'REQUIRED', message: 'unit is required' });
-  }
-  if (!DATE_RE.test(row.dueDate)) {
-    issues.push({ rowNo: row.rowNo, field: 'dueDate', code: 'INVALID_DATE', message: 'dueDate must be YYYY-MM-DD' });
-  }
-  return issues;
+export function createDemandImportPreviewHandler(deps: DemandImportPreviewDeps = {}) {
+  return (raw: unknown): Promise<DemandImportPreviewResult> => handleDemandImportPreview(raw, deps);
 }
 
-export function buildPreview(req: ImportPreviewRequest): ImportPreviewResponse {
-  const issues: ImportPreviewIssue[] = [];
-  const accepted: ImportRow[] = [];
-  const seen = new Set<string>();
-  for (const row of req.rows) {
-    const rowIssues = validateRow(row);
-    if (row.demandNo.trim().length > 0) {
-      const key = row.demandNo.trim();
-      if (seen.has(key)) {
-        rowIssues.push({ rowNo: row.rowNo, field: 'demandNo', code: 'DUPLICATE_IN_FILE', message: `duplicate demandNo ${key}` });
-      } else {
-        seen.add(key);
-      }
-    }
-    if (rowIssues.length > 0) {
-      issues.push(...rowIssues);
-    } else {
-      accepted.push(row);
-    }
-  }
-  const invalidRowNos = new Set(issues.map((i) => i.rowNo));
-  return {
-    previewId: randomUUID(),
-    tenantId: req.tenantId,
-    fileName: req.fileName,
-    totalRows: req.rows.length,
-    validRows: accepted.length,
-    invalidRows: invalidRowNos.size,
-    issues,
-    accepted,
-    idempotentReplay: false,
-  };
-}
-
-export function createImportPreviewHandler(repo: ImportPreviewRepo) {
-  return function handleImportPreview(input: unknown): HandlerResult<ImportPreviewResponse> {
-    const validated = validateRequest(input);
-    if (!validated.ok) {
-      return validated;
-    }
-    const req = validated.data;
-    const existing = repo.findByIdempotencyKey(req.tenantId, req.idempotencyKey);
-    if (existing) {
-      return { ok: true, data: { ...existing, idempotentReplay: true } };
-    }
-    const preview = buildPreview(req);
-    repo.save(req.tenantId, req.idempotencyKey, preview);
-    return { ok: true, data: preview };
-  };
-}
-
-export const handleImportPreview = createImportPreviewHandler(new InMemoryImportPreviewRepo());
+/** 内容摘要也对外暴露：页面要显示"这批预览对应哪份原文"。 */
+export { computeContentDigest };

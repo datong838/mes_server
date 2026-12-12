@@ -314,6 +314,15 @@ export function createOrderProductionHandlers(pool: Pool): Map<string, HandlerFn
     const pageSize = Math.min(200, num(query?.pageSize, 20));
     const tenantId = currentTenantId();
     const kw = str(query?.keyword);
+    // 排序下推（2026-12-10 Q22）：页面按订单号/交期/未交量排序必须是全库排序，
+    // 不能只排当前页——那样翻页后顺序就乱了（与「假全量」同类问题）。
+    const sortKey = String(query?.sort ?? '');
+    const orderSql =
+      sortKey === 'pending'
+        ? `coalesce(sum(nullif(doc->>'dhsl','')::numeric),0) - coalesce(sum(nullif(doc->>'sjfhsl','')::numeric),0) desc, 1`
+        : sortKey === 'order'
+          ? '1 desc'
+          : '5 asc, 1';
     // 按订单聚合：订货量 vs 已发 → 有余量的才是"可二次发货"
     const r = await pool.query<{
       wfddbh: string; khdm: string; ordered: string; shipped: string; last: string;
@@ -327,7 +336,7 @@ export function createOrderProductionHandlers(pool: Pool): Map<string, HandlerFn
         group by 1
         having coalesce(sum(nullif(doc->>'sjfhsl','')::numeric),0) > 0
            and coalesce(sum(nullif(doc->>'sjfhsl','')::numeric),0) < coalesce(sum(nullif(doc->>'dhsl','')::numeric),0)
-        order by 5 asc limit $${kw ? 3 : 2} offset $${kw ? 4 : 3}`,
+        order by ${orderSql} limit $${kw ? 3 : 2} offset $${kw ? 4 : 3}`,
       kw ? [tenantId, `%${kw}%`, pageSize, (page - 1) * pageSize] : [tenantId, pageSize, (page - 1) * pageSize]);
     const cnt = await pool.query<{ c: string }>(
       `select count(*)::text c from (
@@ -497,6 +506,9 @@ export function createOrderProductionHandlers(pool: Pool): Map<string, HandlerFn
     const page = Math.max(1, num(query?.page, 1));
     const pageSize = Math.min(200, num(query?.pageSize, 20));
     const keyword = str(query?.keyword)?.trim() ?? '';
+    const orderNo = str(query?.orderNo)?.trim() ?? '';
+    // id = `pmno|cpdm`：办理区要按选中行取真实一组（需求量/已派工/可转）
+    const oneId = str(query?.id)?.trim() ?? '';
     // all=全部 / pending=未派工 / allocated=已派工 / overdue=交期已过
     const view = ['pending', 'allocated', 'overdue'].includes(String(query?.view ?? ''))
       ? String(query?.view)
@@ -522,6 +534,9 @@ export function createOrderProductionHandlers(pool: Pool): Map<string, HandlerFn
       });
       allocMap.set(id, arr);
     }
+    // 派工状态由 allocation 决定：把「已派工的需求键」作为数组传给 SQL，让筛选与分页都在库里做，
+    // 不再把全部聚合行捞回内存再 filter/slice（原来是 limit 2000 硬编码，超过 2000 组就会静默丢数据）。
+    const allocatedKeys = [...allocMap.keys()];
 
     const base = `
       with d as (
@@ -530,10 +545,13 @@ export function createOrderProductionHandlers(pool: Pool): Map<string, HandlerFn
                coalesce(sum(coalesce(nullif(doc->>'dhsl','')::numeric,0)),0) qty,
                max(left(coalesce(doc->>'jhsj',''),10)) due,
                count(*)::int line_cnt,
-               coalesce(doc->>'khdm','') customer_code
+               -- 实测：khddnr 快照里没有客户编码字段（khdm 19,959 行全空），
+               -- 只有客户订单号 khddbh（18,604 行有值 / 16,538 个），所以列名与筛选都用订单号，不假装有客户。
+               max(coalesce(doc->>'khddbh','')) order_no,
+               count(distinct nullif(doc->>'khddbh',''))::int order_cnt
           from records_data
          where tenant_id=$1 and kind='legacy.full.khddnr'
-         group by 1,2,6
+         group by 1,2
       ), j as (
         select d.*, coalesce(w.doc->>'wlmc','') product_name
           from d
@@ -542,13 +560,58 @@ export function createOrderProductionHandlers(pool: Pool): Map<string, HandlerFn
       )`;
 
     const today = new Date().toISOString().slice(0, 10);
+    // $1 租户 / $2 关键字 / $3 已派工键数组 / $4 今天 / $5 客户码
+    // 注意：view='all' 时 viewCond 为空，若 where 里不引用 $3/$4，Postgres 会报
+    // "could not determine data type of parameter $3"（node-pg 会把未引用的占位符一起发）。
+    // 所以这里给 $3/$4 各加一条恒真条件，保证任何 view 下两个占位符都有类型可推断。
     const where = `where j.qty > 0
         and ($2::text is null or j.cpdm ilike $2::text or j.pmno ilike $2::text
-             or j.product_name ilike $2::text)`;
+             or j.product_name ilike $2::text)
+        and ($5::text = '' or j.order_no ilike $5::text || '%')
+        and ($3::text[] is not null)
+        and ($4::text <> '')
+        and ($6::text = '' or (j.pmno||'|'||j.cpdm) = $6::text)`;
+    const viewCond = view === 'pending'
+      ? `and not ((j.pmno||'|'||j.cpdm) = any($3::text[]))`
+      : view === 'allocated'
+        ? `and (j.pmno||'|'||j.cpdm) = any($3::text[])`
+        : view === 'overdue'
+          ? `and j.due <> '' and j.due < $4::text`
+          : '';
+    const params = [tenantId, kw, allocatedKeys, today, orderNo, oneId];
 
+    // 全量口径（不受分页影响）一次聚合：页面上的合计、分组数、逾期、已派工都取这里
+    const aggR = await pool.query<Record<string, string>>(
+      `select count(*)::text groups,
+              coalesce(sum(t.qty),0)::text total_qty,
+              count(*) filter (where (t.pmno||'|'||t.cpdm) = any($3::text[]))::text allocated_groups,
+              count(*) filter (where not ((t.pmno||'|'||t.cpdm) = any($3::text[])))::text pending_groups,
+              count(*) filter (where t.due <> '' and t.due < $4::text)::text overdue_groups,
+              coalesce(sum(t.qty) filter (where t.due <> '' and t.due < $4::text),0)::text overdue_qty
+         from (${base} select * from j ${where}) t`,
+      params,
+    );
+
+    // 当前页（SQL limit/offset）
     const rows = await pool.query<Record<string, string>>(
-      `${base} select * from j ${where} order by j.due asc nulls last, j.cpdm limit $3 offset $4`,
-      [tenantId, kw, 2000, 0]);
+      `${base} select * from j ${where} ${viewCond}
+        order by j.due asc nulls last, j.cpdm
+        limit $7 offset $8`,
+      [...params, pageSize, (page - 1) * pageSize],
+    );
+
+    // 当前筛选条件下的总数（页面页数用）
+    const cntR = await pool.query<{ c: string }>(
+      `select count(*)::text c from (${base} select * from j ${where} ${viewCond}) t`,
+      params,
+    );
+
+    // 订单号候选：页面给「客户订单号」筛选做提示用（没有客户字段，只有单号）
+    const custR = await pool.query<{ code: string; c: string }>(
+      `select order_no code, count(*)::text c from (${base} select * from j where j.qty > 0) t
+        where order_no <> '' group by 1 order by 2 desc, 1 limit 200`,
+      [tenantId],
+    );
 
     const demandIdOf = (r: Record<string, string>): string => `${r.pmno}|${r.cpdm}`;
     const enriched = rows.rows.map((r) => {
@@ -568,7 +631,8 @@ export function createOrderProductionHandlers(pool: Pool): Map<string, HandlerFn
             ? Math.floor((new Date(`${today}T00:00:00`).getTime() - new Date(`${r.due}T00:00:00`).getTime()) / 86400000)
             : 0,
         orderLineCount: Number(r.line_cnt ?? 0),
-        customerCode: r.customer_code || '',
+        orderNo: r.order_no || '',
+        orderCount: Number(r.order_cnt ?? 0),
         allocatedQty,
         allocatedRemain: round2(Math.max(0, qty - allocatedQty)),
         allocationCount: list.length,
@@ -577,35 +641,31 @@ export function createOrderProductionHandlers(pool: Pool): Map<string, HandlerFn
       };
     });
 
-    const filtered = enriched.filter((x) => {
-      if (view === 'pending') return x.status === 'PENDING';
-      if (view === 'allocated') return x.status === 'ALLOCATED';
-      if (view === 'overdue') return x.overdueDays > 0;
-      return true;
-    });
-
-    const totalQty = round2(enriched.reduce((s, x) => s + x.quantity, 0));
-    const allocatedQty = round2(enriched.reduce((s, x) => s + x.allocatedQty, 0));
+    const agg = aggR.rows[0] ?? {};
+    const allocatedQtyAll = round2([...allocMap.values()].flat().reduce((s, a) => s + a.quantity, 0));
+    const totalQty = round2(Number(agg.total_qty ?? 0));
     const summary = {
-      groups: enriched.length,
+      groups: Number(agg.groups ?? 0),
       totalQty,
-      allocatedGroups: enriched.filter((x) => x.status === 'ALLOCATED').length,
-      pendingGroups: enriched.filter((x) => x.status === 'PENDING').length,
-      overdueGroups: enriched.filter((x) => x.overdueDays > 0).length,
-      overdueQty: round2(enriched.filter((x) => x.overdueDays > 0).reduce((s, x) => s + x.quantity, 0)),
-      allocatedQty,
-      unallocatedQty: round2(Math.max(0, totalQty - allocatedQty)),
+      allocatedGroups: Number(agg.allocated_groups ?? 0),
+      pendingGroups: Number(agg.pending_groups ?? 0),
+      overdueGroups: Number(agg.overdue_groups ?? 0),
+      overdueQty: round2(Number(agg.overdue_qty ?? 0)),
+      allocatedQty: allocatedQtyAll,
+      unallocatedQty: round2(Math.max(0, totalQty - allocatedQtyAll)),
     };
 
-    const start = (page - 1) * pageSize;
     return {
-      items: filtered.slice(start, start + pageSize),
-      total: filtered.length,
+      items: enriched,
+      total: Number(cntR.rows[0]?.c ?? 0),
+      totalAll: summary.groups,
       page, pageSize,
       summary,
-      filters: { view, keyword: keyword || null },
-      note: '需求量 = 订单行订货量之和（老库 khddnr.finishsl 完工数 19,959 行全为空，无法判断已完工，故不给完工率）。'
-        + '派工写新实体 productionAllocation，不改老库；当前派工记录为本系统新增。',
+      orderNoSamples: custR.rows.map((x) => ({ code: x.code, count: Number(x.c) })),
+      filters: { view, keyword: keyword || null, orderNo: orderNo || null, id: oneId || null },
+      note: '口径：这是老库客户订单行（khddnr）按 pmno×cpdm×khdm 聚合的「订单未派工」视图，不是 demand_request 的正式客户需求单据' + '（该表当前 0 行）。需求量 = 订单行订货量之和（finishsl 完工数 19,959 行全为空，无法判断已完工，故不给完工率）。'
+        + '派工写新实体 productionAllocation，不改老库；当前派工记录为本系统新增。'
+        + '分页在 SQL 层（limit/offset），view/keyword/orderNo 三个筛选同样下推。' + '注意：本快照没有客户编码字段（khdm 全空），所以按「客户订单号 khddbh」筛选，不存在按客户维度看的口径。',
     };
   });
 
@@ -671,7 +731,50 @@ export function createOrderProductionHandlers(pool: Pool): Map<string, HandlerFn
         status: remain <= 0 ? 'DONE' : finished > 0 ? 'PARTIAL' : 'NOT_STARTED',
       };
     });
-    return { rows, total: Number(cnt.rows[0]?.c ?? 0), page, pageSize };
+    // 全量口径（不受分页/关键字影响）：页面「老库还有多少待排余量」这类数字必须取这里，
+    // 不能拿当前页或某个案例的数字冒充全库。
+    const aggR = await pool.query<{
+      orders: string; plan: string; done: string; remain: string;
+      done_n: string; partial_n: string; not_started_n: string; plan_zero_n: string;
+    }>(
+      `with g as (
+         select btrim(coalesce(doc->>'wfddbh','')) o,
+                coalesce(sum(nullif(doc->>'dhsl','')::numeric),0) plan,
+                coalesce(sum(nullif(doc->>'finishsl','')::numeric),0) done
+           from records_data where tenant_id=$1 and kind='legacy.full.khddnr'
+          group by 1)
+       select count(*)::text orders,
+              coalesce(sum(plan),0)::text plan,
+              coalesce(sum(done),0)::text done,
+              coalesce(sum(greatest(plan - done, 0)),0)::text remain,
+              count(*) filter (where done > 0)::text done_n,
+              count(*) filter (where plan - done > 0 and done > 0)::text partial_n,
+              count(*) filter (where done <= 0 and plan - done > 0)::text not_started_n,
+              count(*) filter (where plan = 0)::text plan_zero_n
+         from g`,
+      [tenantId],
+    );
+    const ag = aggR.rows[0] ?? {};
+    return {
+      rows,
+      total: Number(cnt.rows[0]?.c ?? 0),
+      page, pageSize,
+      summary: {
+        orders: Number(ag.orders ?? 0),
+        plannedQty: round2(Number(ag.plan ?? 0)),
+        finishedQty: round2(Number(ag.done ?? 0)),
+        remainderQty: round2(Number(ag.remain ?? 0)),
+        done: Number(ag.done_n ?? 0),
+        partial: Number(ag.partial_n ?? 0),
+        notStarted: Number(ag.not_started_n ?? 0),
+        // 计划量为 0 的单：它们「余量≤0」并不是做完了，而是本来就没有计划量
+        planZero: Number(ag.plan_zero_n ?? 0),
+        unit: 'kg',
+        dataNote: '老库 khddnr.finishsl（完工数）19,959 行全为空 → 已完量恒为 0、余量等于计划量。'
+          + '这是源数据缺列，不是真的没完工；页面不得据此判断生产进度。',
+      },
+      note: '口径：按老库客户订单行（khddnr.wfddbh）分组，计划量 = Σ dhsl，已完 = Σ finishsl，待排余量 = max(计划−已完, 0)；summary 为全库口径。',
+    };
   });
 
   // ── 9) 生产任务 + 报工 ────────────────────────────────────

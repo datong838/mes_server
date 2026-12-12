@@ -103,18 +103,34 @@ export function createDocumentHandlers(pool: Pool): Map<string, HandlerFn> {
       `select coalesce(doc->>'fileState','(未标)') v, count(*)::text c
          from records_data where tenant_id=$1 and kind='legacy.full.docFileDetails' group by 1 order by 2 desc`,
       [currentTenantId()]);
+    // 发布人姓名：老库 docFileDetails.publishPerson 存的是**老系统工号**（22 行全是 '0574'），
+    // 新库 employee 4,030 行的 code 是 9 位编码（如 140101001），两套编码体系。
+    // 按 discipline「有码无姓名 → 显示原码 + 注明未收录」，这里逐行回 employee 表匹配：
+    // 命中给真名，未命中给 null 让页面标「员工主数据未收录」——不猜、不编、也不把 0574 硬塞给某个同名员工。
+    const codes = [...new Set(r.items.map((d) => String(d.publishPerson ?? '').trim()).filter(Boolean))];
+    const matched = codes.length
+      ? await pool.query<{ code: string; name: string }>(
+        `select code, name from employee where tenant_id=$1 and code = any($2::text[])`,
+        [currentTenantId(), codes])
+      : { rows: [] as { code: string; name: string }[] };
+    const nameByCode = new Map(matched.rows.map((x) => [x.code, x.name]));
     return {
-      items: r.items.map((d) => ({
-        id: d._key,
-        flowId: String(d.docFlowId ?? ''),
-        caption: String(d.fileCaption ?? ''),
-        version: String(d.fileVersion ?? ''),
-        state: String(d.fileState ?? ''),
-        fileName: String(d.fileSaveName ?? ''),
-        publishedBy: String(d.publishPerson ?? ''),
-        uploadedAt: String(d.fileUploadDate ?? ''),
-        keyword: String(d.fileKeyword ?? ''),
-      })),
+      items: r.items.map((d) => {
+        const publishedBy = String(d.publishPerson ?? '');
+        return {
+          id: d._key,
+          flowId: String(d.docFlowId ?? ''),
+          caption: String(d.fileCaption ?? ''),
+          version: String(d.fileVersion ?? ''),
+          state: String(d.fileState ?? ''),
+          fileName: String(d.fileSaveName ?? ''),
+          publishedBy,
+          publishedByName: nameByCode.get(publishedBy) ?? null,
+          publishedByMatched: nameByCode.has(publishedBy),
+          uploadedAt: String(d.fileUploadDate ?? ''),
+          keyword: String(d.fileKeyword ?? ''),
+        };
+      }),
       total: r.total, page, pageSize,
       facets: stateCount.rows.map((x) => ({ state: x.v, count: Number(x.c) })),
       note: '老库 docCata=0（无分类树），本接口按 fileState 与关键字检索',

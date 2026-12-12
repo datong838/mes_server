@@ -11,6 +11,9 @@
  *   POST /api/im/send            —— 发送消息（模板渲染 + 一岗一号 + 幂等）
  *   POST /api/im/scan            —— 存档事后扫描（需要存档源接线，未接时 501）
  *   GET  /api/im/archive/status  —— 存档链路状态（未接时 wired=false）
+ *   GET  /api/im/groups          —— 视觉稿群 key → 真实 IM groupID 映射（前端联动用）
+ *   GET  /api/im/messages        —— 只读拉群消息（前端聊天框轮询用，不落库、不扫描）
+ *   POST /api/im/group-message/send —— 往真实 IM 群发文本（端到端链路发送端）
  */
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { readFileSync } from 'node:fs';
@@ -241,6 +244,130 @@ export function createImRoutes(options: ImRoutesOptions = {}): ImRoutes {
           archiveWired: messageSource !== undefined,
         },
       });
+      return true;
+    }
+
+    // GET /api/im/groups —— 视觉稿群 key → 真实 IM groupID（前端 AI 核对块联动用）
+    if (route === 'groups' && method === 'GET') {
+      const file = join(dirname(fileURLToPath(import.meta.url)), '..', 'group', 'group-map.json');
+      try {
+        const state = JSON.parse(readFileSync(file, 'utf8')) as {
+          updatedAt?: string;
+          tenantId?: string;
+          groups?: Record<string, { groupId: string; visualName?: string; name: string; members?: string[] }>;
+        };
+        // 成员姓名映射来自 pilot-groups.json（identifier→清洗后 nick），用于页面显示名
+        const configFile = join(dirname(fileURLToPath(import.meta.url)), '..', 'group', 'pilot-groups.json');
+        const memberNames: Record<string, string> = {};
+        try {
+          const config = JSON.parse(readFileSync(configFile, 'utf8')) as {
+            groups?: Array<{ members?: Array<{ identifier: string; nick?: string }> }>;
+          };
+          for (const g of config.groups ?? []) {
+            for (const m of g.members ?? []) {
+              if (m.identifier && m.nick) memberNames[m.identifier] = m.nick;
+            }
+          }
+        } catch {
+          // 配置读取失败不影响群映射主功能，姓名回退为 identifier
+        }
+        const raw = state.groups ?? {};
+        const groups = Object.entries(raw).map(([key, g]) => ({
+          key,
+          groupId: g.groupId,
+          name: g.name,
+          visualName: g.visualName ?? g.name,
+          members: g.members ?? [],
+        }));
+        send(res, 200, {
+          ok: true,
+          data: { tenantId: state.tenantId ?? null, updatedAt: state.updatedAt ?? null, groups, memberNames },
+        });
+      } catch (error) {
+        fail(res, 503, 'GROUP_MAP_UNAVAILABLE', error instanceof Error ? error.message : String(error));
+      }
+      return true;
+    }
+
+    // GET /api/im/messages —— 只读拉群消息（前端聊天框轮询用，不落库、不扫描）
+    // query: groupId=<真实groupID>&lastSeq=<整数>&count=<1..100>
+    // 只返回归一化安全字段，不暴露 raw（与 archive/store.asMessageSource 同口径）。
+    if (route === 'messages' && method === 'GET') {
+      const creds = envCreds();
+      if (creds === null) {
+        fail(res, 500, 'IM_CREDENTIALS_MISSING', '缺少 IM_SDKAPPID / IM_SECRETKEY');
+        return true;
+      }
+      const query = new URL(req.url ?? '', 'http://localhost').searchParams;
+      const groupId = query.get('groupId') ?? '';
+      if (groupId.trim().length === 0) {
+        fail(res, 400, 'INVALID_ARGUMENT', 'groupId 必填');
+        return true;
+      }
+      const lastSeqRaw = query.get('lastSeq');
+      const countRaw = query.get('count');
+      const lastSeq = lastSeqRaw !== null && lastSeqRaw.trim() !== '' ? Number(lastSeqRaw) : undefined;
+      const count = countRaw !== null && countRaw.trim() !== '' ? Number(countRaw) : undefined;
+      if (lastSeq !== undefined && (!Number.isInteger(lastSeq) || lastSeq < 0)) {
+        fail(res, 400, 'INVALID_ARGUMENT', 'lastSeq 必须是非负整数');
+        return true;
+      }
+      if (count !== undefined && (!Number.isInteger(count) || count <= 0 || count > 100)) {
+        fail(res, 400, 'INVALID_ARGUMENT', 'count 必须是 1..100 的整数');
+        return true;
+      }
+      try {
+        const result = await fetchGroupMessages(creds, groupId.trim(), {
+          ...(lastSeq !== undefined ? { lastSeq } : {}),
+          ...(count !== undefined ? { count } : {}),
+        });
+        const messages = result.messages.map((m) => ({
+          msgId: m.msgId,
+          seq: m.seq,
+          senderId: m.senderId,
+          msgType: m.msgType,
+          text: m.text,
+          eventTime: m.eventTime,
+        }));
+        send(res, 200, { ok: true, data: { groupId: groupId.trim(), messages, lastSeq: result.lastSeq, hasMore: result.hasMore } });
+      } catch (error) {
+        const err = error as { code?: string; message?: string };
+        fail(res, 502, err.code ?? 'FETCH_FAILED', err.message ?? String(error));
+      }
+      return true;
+    }
+
+    // POST /api/im/group-message/send —— 往真实 IM 群发文本（端到端链路发送端）
+    if (route === 'group-message/send' && method === 'POST') {
+      const creds = envCreds();
+      if (creds === null) {
+        fail(res, 500, 'IM_CREDENTIALS_MISSING', '缺少 IM_SDKAPPID / IM_SECRETKEY');
+        return true;
+      }
+      const body = await readJson(req);
+      if (!body.ok || !isRecord(body.value)) {
+        fail(res, 400, 'INVALID_ARGUMENT', body.ok ? 'body must be an object' : body.reason);
+        return true;
+      }
+      const groupId = body.value['groupId'];
+      const text = body.value['text'];
+      const fromAccount = body.value['fromAccount'];
+      if (typeof groupId !== 'string' || groupId.trim().length === 0 || typeof text !== 'string' || text.trim().length === 0) {
+        fail(res, 400, 'INVALID_ARGUMENT', 'groupId 与 text 必须为非空字符串');
+        return true;
+      }
+      try {
+        const { sendGroupMessage } = await import('../group/provision.js');
+        const result = await sendGroupMessage(creds, {
+          groupId,
+          text,
+          ...(typeof fromAccount === 'string' && fromAccount.length > 0 ? { fromAccount } : {}),
+        });
+        send(res, 200, { ok: true, data: result });
+      } catch (error) {
+        const err = error as { code?: string; message?: string };
+        fail(res, err.code === 'INVALID_ARGUMENT' ? 400 : 502, err.code ?? 'SEND_FAILED', err.message ?? String(error));
+      }
       return true;
     }
 

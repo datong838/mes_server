@@ -294,21 +294,40 @@ export function createPurchaseFlowHandlers(pool: Pool): Map<string, HandlerFn> {
     const allocs = await store.list<Record<string, unknown>>(KIND_DEMAND_ALLOCATION, { limit: 5000 });
     const allocMap = new Map(allocs.map((a) => [a.key, a.doc]));
 
+    // 物料主数据（名称/规格/单位）：materialNeedDetails 只有 cldm + wlgg，没有名称与单位
+    // 2026-12-08 修 D-30/D-32：原来 materialName 取的是 wlgg（规格，且多为 null），unit 写死 'kg'。
+    const codes = Array.from(new Set(rows.rows.map((r) => String(r.doc.cldm ?? '').trim()).filter(Boolean)));
+    const matRows = codes.length
+      ? (await pool.query<{ cldm: string; clmc: string; gg: string; jldw: string }>(
+          `select btrim(doc->>'cldm') cldm, coalesce(doc->>'clmc','') clmc,
+                  coalesce(doc->>'gg','') gg, coalesce(doc->>'jldw','') jldw
+             from records_data
+            where tenant_id=$1 and kind='legacy.full.pubclxx' and doc->>'cldm' = any($2::text[])`,
+          [tenantId, codes],
+        )).rows
+      : [];
+    const matMap = new Map(matRows.map((m) => [m.cldm, m]));
+
     const items = rows.rows.map((r, i) => {
       const d = r.doc;
       const sqdh = String(d.sqdh ?? '').trim();
       const demandId = `${sqdh}-${String(d.cx ?? i + 1)}`;
       const alloc = allocMap.get(demandId) as { status?: string } | undefined;
+      const mat = matMap.get(String(d.cldm ?? '').trim());
+      const requiredDate = String(d.needDate ?? '').slice(0, 10);
       return {
         demandId,
         demandNo: sqdh,
         materialCode: String(d.cldm ?? ''),
-        materialName: String(d.wlgg ?? ''),
+        materialName: mat?.clmc ?? '',
+        spec: mat?.gg ?? String(d.wlgg ?? ''),
         quantity: round2(n(d.auditQuantity) || n(d.needQuantity)),
         needQuantity: round2(n(d.needQuantity)),
         auditedQuantity: round2(n(d.auditQuantity)),
-        unit: 'kg',
-        requiredDate: String(d.needDate ?? '').slice(0, 10),
+        unit: mat?.jldw ?? '',
+        requiredDate,
+        // 老库原值脏：需求日出现 2006 年（D-31）。不猜不改数，只标出来
+        dateSuspect: /^\d{4}/.test(requiredDate) && Number(requiredDate.slice(0, 4)) < 2010,
         departmentCode: headMap.get(sqdh)?.sqbm ?? '',
         requestedOn: headMap.get(sqdh)?.sqrq ?? '',
         // null 占 94%，不能当"未买"，单列标出
