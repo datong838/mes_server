@@ -70,10 +70,14 @@ export function createEngineeringChangeSummaryHandlers(pool: Pool): Map<string, 
         routeRevisions: num(x.route_revisions),
         routeSteps: num(x.route_steps),
       },
+      // 底数一律取本次查询的读数，不写死（2026-12-12 W2：路线粒度重构后 16,661 → 1,386 条路线）
       note: '工程变更动作是 0：engineering_change_plan、engineering_change_target、'
         + 'engineering_bundle_conversion、order_change_request 全部 0 行 —— 一次变更都没有发起过。'
-        + '可被变更的底数是真的：产品规格 10,473 条、工艺路线版本 16,661 个、工序 16,493 条。'
-        + '产品规格版本记录 329,493 行也是真的；审批实例只有迁移占位行，业务审批 0 条。'
+        + `可被变更的底数是真的：产品规格 ${num(x.specs).toLocaleString('zh-CN')} 条、`
+        + `工艺路线版本 ${num(x.route_revisions).toLocaleString('zh-CN')} 个、`
+        + `工序 ${num(x.route_steps).toLocaleString('zh-CN')} 条。`
+        + `产品规格版本记录 ${num(x.spec_revisions).toLocaleString('zh-CN')} 行也是真的；`
+        + '审批实例只有迁移占位行，业务审批 0 条。'
         + '本页不展示 R7→R8 替代、依赖闭包与独立批准：库里没有这些记录。',
     };
   });

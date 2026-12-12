@@ -62,8 +62,13 @@ export function createProductionSourcesSummaryHandlers(pool: Pool): Map<string, 
         specs: num(x.specs),
         routeRevisions: num(x.route_revisions),
       },
-      note: '需求与工单是真的：销售订单 31,734（明细 29,701）、生产工单 39,035、产品规格 10,473、'
-        + '工艺路线版本 16,661。但「来源追溯」与「排程占用处置」是 0：production_source_origin、'
+      // 读数一律来自本次查询（2026-12-12 W2：路线粒度重构后 16,661 → 1,386）
+      note: `需求与工单是真的：销售订单 ${num(x.sales_orders).toLocaleString('zh-CN')}`
+        + `（明细 ${num(x.sales_order_lines).toLocaleString('zh-CN')}）、`
+        + `生产工单 ${num(x.production_orders).toLocaleString('zh-CN')}、`
+        + `产品规格 ${num(x.specs).toLocaleString('zh-CN')}、`
+        + `工艺路线版本 ${num(x.route_revisions).toLocaleString('zh-CN')}。`
+        + '但「来源追溯」与「排程占用处置」是 0：production_source_origin、'
         + 'schedule_booking_disposition 全 0 行 —— 工单存在，却查不到它从哪张订单、哪个工程版来的。'
         + '本页的齐套来源、备库与独立批准均为办理流程演练。',
     };
