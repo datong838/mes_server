@@ -49,7 +49,10 @@ export function loadAiConfig(cloudRoot: string): AiConfig {
   const file = join(cloudRoot, 'ai', '.env');
   const fromFile = readEnvFile(file);
   const env = process.env;
-  const pick = (k: string): string | undefined => env[`MES_${k}`] ?? fromFile[k];
+  // .env 文件键名允许两种形态：MES_AI_API_KEY（模板形态，带前缀）或 AI_API_KEY（短形态）。
+  // F28 隐 bug：模板键带前缀而代码只查短形态 → 填了 key 也 disabled。两形态都兼容。
+  const pick = (k: string): string | undefined =>
+    env[`MES_${k}`] ?? fromFile[`MES_${k}`] ?? fromFile[k];
 
   const apiKey = pick('AI_API_KEY') ?? '';
   const enabledFlag = pick('AI_ENABLED');
@@ -133,6 +136,10 @@ export async function callLlm(
         messages,
         temperature: opts.temperature ?? 0.2,
         stream: false,
+        // 推理模型（deepseek-v4-flash 等）不传 max_tokens 时默认上限太短：
+        // 全部 token 花在 reasoning_content、content 为空（实测 PONG 用了 132 completion）。
+        // 给足上限让 answer 出来；非推理模型不受影响。
+        max_tokens: 4096,
       }),
       signal: controller.signal,
     });
@@ -166,3 +173,4 @@ export async function callLlm(
     clearTimeout(timer);
   }
 }
+// reload probe 1797126589

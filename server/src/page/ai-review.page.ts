@@ -10,6 +10,7 @@
 import type { Pool } from 'pg';
 import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
+import { statSync } from 'node:fs';
 import type { HandlerFn } from '../http/server.js';
 import { currentTenantId } from '../http/request-context.js';
 import { pageFail, str } from './page-support.js';
@@ -43,7 +44,22 @@ async function quotaUsed(pool: Pool, tenantKey: string): Promise<number> {
 
 export function createAiReviewHandlers(pool: Pool, cloudRoot: string): Map<string, HandlerFn> {
   const routes = new Map<string, HandlerFn>();
-  const cfg: AiConfig = loadAiConfig(cloudRoot);
+  // 配置热加载：.env 是启动后写入的场景（用户填 key 不该要求重启服务）。
+  // mtime 变化才重读——常驻请求零开销；读取失败回落上次配置。
+  const envFile = join(cloudRoot, 'ai', '.env');
+  let cfg: AiConfig = loadAiConfig(cloudRoot);
+  let envMtime = 0;
+  try { envMtime = statSync(envFile).mtimeMs; } catch { /* 无 .env */ }
+  const refreshCfg = (): AiConfig => {
+    try {
+      const m = statSync(envFile).mtimeMs;
+      if (m !== envMtime) {
+        cfg = loadAiConfig(cloudRoot);
+        envMtime = m;
+      }
+    } catch { /* 保持上次 */ }
+    return cfg;
+  };
 
   // ── POST ai/review：执行核对 ─────────────────────────────
   routes.set('POST ai/review', async (input: unknown) => {
@@ -54,22 +70,22 @@ export function createAiReviewHandlers(pool: Pool, cloudRoot: string): Map<strin
 
     if (!prompt.trim()) throw pageFail('INVALID_INPUT', '缺少 prompt（核对任务提示词）', 400);
     if (!roleId) throw pageFail('INVALID_INPUT', '缺少 roleId', 400);
-    if (!cfg.enabled) {
+    if (!refreshCfg().enabled) {
       throw pageFail('AI_MODULE_DISABLED', 'AI 模块未启用（cloud/ai/.env 缺失或 MES_AI_ENABLED=false）', 503);
     }
 
     const tenantId = currentTenantId();
     const tenantKey = String(tenantId);
 
-    // 幂等回放：同 event_id 已有回执 → 直接返回（不重复调 provider、不重复计费）
-    const prior = await pool.query<{ answer: string; model: string }>(
-      'select answer, model from ai_usage where tenant_id=$1 and event_id=$2 limit 1',
+    // 幂等回放：同 event_id 已消费 → 409（不重复调 provider、不重复计费）。
+    // F28 隐 bug：早版 select 了不存在的 answer 列 → 查询报错被 .catch 吞掉 → 幂等检查失效，
+    // 走到插入撞 23505 裸约束错误（用户看到的应是 409 而非数据库错误码）。
+    const prior = await pool.query<{ total_tokens: string }>(
+      'select total_tokens::text from ai_usage where tenant_id=$1 and event_id=$2 limit 1',
       [tenantKey, eventId],
     ).catch(() => null);
-    // ai_usage 无 answer 列（计费表）——幂等回执存 ai_review_decision？不：计费表只有 token。
-    // 回执另存：这里用简单做法——重复 event_id 时拒绝（客户端该换 event_id），并把上次 token 报出来。
     if (prior && (prior.rowCount ?? 0) > 0) {
-      throw pageFail('DUPLICATE_EVENT', `event_id 已消费（幂等保护，请更换 event_id）`, 409);
+      throw pageFail('DUPLICATE_EVENT', `event_id 已消费（上次计费 ${prior.rows[0].total_tokens} tokens，幂等保护请更换 event_id）`, 409);
     }
 
     // 配额
@@ -84,6 +100,7 @@ export function createAiReviewHandlers(pool: Pool, cloudRoot: string): Map<strin
     }
 
     // 上下文 + 调 provider
+    const cfgNow = refreshCfg();
     const ctx = await assembleRoleContext(pool, tenantId, roleId);
     const messages: LlmMessage[] = [
       { role: 'system', content: contextToSystemMessage(ctx, prompt) },
@@ -146,7 +163,7 @@ export function createAiReviewHandlers(pool: Pool, cloudRoot: string): Map<strin
 
   // ── POST ai/status：模块状态（前端探测用；不泄 key）────────────
   routes.set('POST ai/status', async () => {
-    const safe = redactConfig(cfg);
+    const safe = redactConfig(refreshCfg());
     const tenantId = currentTenantId();
     const tenantKey = String(tenantId);
     const limitRow = await pool.query<{ limit_tokens: string }>(
