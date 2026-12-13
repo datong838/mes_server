@@ -436,6 +436,23 @@ export function createOrderFlowHandlers(pool: Pool): Map<string, HandlerFn> {
     const rows = await pool.query<{ doc: FinishDetail }>(
       `select doc from records_data where ${where.join(' and ')}
         order by doc->>'finishDate' desc limit ${pageSize}`, args);
+    // F32：本工序近 90 天工人熟练度（与 F29 schedule/candidates 同口径）——
+    // 派工页 operator 是姓名文本（workers/makePerson），经 employee.name 对 statWorkerDaily。
+    const skillRows = await pool.query<{ wc: string; nm: string; days: string; mins: string }>(
+      `with w as (
+         select tp->>'code' wc, d.doc->>'workerName' nm, (tp->>'minutes')::numeric mins
+           from records_data d, jsonb_array_elements(d.doc->'processes') tp
+          where d.tenant_id=$1 and d.kind='statWorkerDaily'
+            and d.doc->>'date' >= to_char(now() - interval '90 days','YYYY-MM-DD')
+       )
+       select wc, nm, count(*)::text days, sum(mins)::text mins from w group by 1,2`,
+      [tenantId],
+    );
+    const skillMap = new Map<string, { days: number; totalMinutes: number }>();
+    for (const r of skillRows.rows) {
+      skillMap.set(`${r.wc}|${r.nm}`, { days: Number(r.days), totalMinutes: Number(r.mins) });
+    }
+
     // 按 (工序, 班组/人) 聚合，一个组合 = 一条"派工视图"
     const agg = new Map<string, {
       id: string; orderNo: string; workCenter: string; operator: string; shift: string;
@@ -459,11 +476,23 @@ export function createOrderFlowHandlers(pool: Pool): Map<string, HandlerFn> {
       cur.records += 1;
       agg.set(id, cur);
     }
+    // F32：operator 列挂本工序近 90 天熟练度（无记录则 null，如实）
+    const items = [...agg.values()].map((it) => {
+      // operator 可能是多人拼接串（共享工人）——只对单人名匹配；拼接串如实 null
+      const sk = it.operator.includes(',')
+        ? undefined
+        : skillMap.get(`${it.workCenter}|${it.operator}`);
+      return {
+        ...it,
+        skill90d: sk ? { days: sk.days, totalMinutes: sk.totalMinutes } : null,
+      };
+    });
     return {
-      items: [...agg.values()],
+      items,
       total: agg.size,
       derivedFrom: 'legacy.full.produceFinishDetails',
-      note: '老库无派工单表，本视图由完工明细按(工序,人,日期)聚合反推；status 一律 done',
+      note: '老库无派工单表，本视图由完工明细按(工序,人,日期)聚合反推；status 一律 done；'
+        + 'skill90d=该操作员本工序近90天出勤天数与累计分钟（statWorkerDaily，无记录为 null）',
     };
   });
 
