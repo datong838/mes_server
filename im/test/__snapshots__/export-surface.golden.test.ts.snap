@@ -1,0 +1,154 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`cloud/im 导出符号冻结 > ../agents/guard.ts 导出符号不漂移 1`] = `
+[
+  "AgentAccountError",
+  "AgentAccountGuard",
+  "assertCanJoinGroup",
+  "assertCanSpeak",
+  "createGuard",
+  "freezeAccount",
+  "loadAgentRegistry",
+  "parseRegistry",
+]
+`;
+
+exports[`cloud/im 导出符号冻结 > ../archive/pump.ts 导出符号不漂移 1`] = `
+[
+  "findGaps",
+  "runArchivePull",
+]
+`;
+
+exports[`cloud/im 导出符号冻结 > ../archive/store/sql.ts 导出符号不漂移 1`] = `
+[
+  "PgArchiveStore",
+  "ensureArchiveSchema",
+  "partitionName",
+]
+`;
+
+exports[`cloud/im 导出符号冻结 > ../auth/usersig.ts 导出符号不漂移 1`] = `
+[
+  "IDENTIFIER_RULES",
+  "UserSigError",
+  "generateUserSig",
+  "issueUserSig",
+  "verifyUserSig",
+]
+`;
+
+exports[`cloud/im 导出符号冻结 > ../filter/scan.ts 导出符号不漂移 1`] = `
+[
+  "ScanError",
+  "isScanError",
+  "loadLexicon",
+  "matchMessage",
+  "runScan",
+  "scanMessage",
+  "validateLexicon",
+  "validateScanRequest",
+]
+`;
+
+exports[`cloud/im 导出符号冻结 > ../group/idmap.ts 导出符号不漂移 1`] = `
+[
+  "IdMap",
+  "IdMapError",
+  "InMemoryIdMapStore",
+  "bindId",
+  "createInMemoryIdMapStore",
+  "resolveMemberId",
+  "unbindId",
+]
+`;
+
+exports[`cloud/im 导出符号冻结 > ../group/member-sync.ts 导出符号不漂移 1`] = `
+[
+  "MemberSyncError",
+  "MemberSyncService",
+  "clearIdempotencyCache",
+  "createInMemoryGroupMemberRepo",
+  "createMemberSyncDeps",
+  "handleSyncRequest",
+  "parseSyncMembersInput",
+  "syncMembers",
+]
+`;
+
+exports[`cloud/im 导出符号冻结 > ../group/model.ts 导出符号不漂移 1`] = `
+[
+  "GroupError",
+  "MAX_MEMBERS_PER_GROUP",
+  "MAX_USERS_PER_APP",
+  "MESSAGE_ROAMING_DAYS",
+  "assertUserQuota",
+  "planGroups",
+  "validateMembers",
+]
+`;
+
+exports[`cloud/im 导出符号冻结 > ../group/provision.ts 导出符号不漂移 1`] = `
+[
+  "IM_CONSOLE_HOST",
+  "ProvisionError",
+  "addGroupMembers",
+  "createGroup",
+  "deleteGroupMembers",
+  "getGroupInfo",
+  "importAccount",
+  "redact",
+  "renameGroup",
+  "sendGroupMessage",
+]
+`;
+
+exports[`cloud/im 导出符号冻结 > ../http/routes.ts 导出符号不漂移 1`] = `
+[
+  "IM_PREFIX",
+  "createImRoutes",
+]
+`;
+
+exports[`cloud/im 导出符号冻结 > ../poll/fetch.ts 导出符号不漂移 1`] = `
+[
+  "GROUP_EVENT_PATH",
+  "IM_CONSOLE_HOST",
+  "PollError",
+  "currentTransport",
+  "fetchGroupEvents",
+  "genAdminUserSig",
+  "isPollError",
+  "newRequestId",
+  "setHttpTransport",
+]
+`;
+
+exports[`cloud/im 导出符号冻结 > ../poll/messages.ts 导出符号不漂移 1`] = `
+[
+  "GROUP_MSG_PATH",
+  "fetchGroupMessages",
+]
+`;
+
+exports[`cloud/im 导出符号冻结 > ../send/api.ts 导出符号不漂移 1`] = `
+[
+  "__resetIdempotencyStore",
+  "handleSendMessage",
+  "previewTemplate",
+  "releaseUserSig",
+  "resetSendStore",
+  "sendMessage",
+]
+`;
+
+exports[`cloud/im 导出符号冻结 > ../send/templates.ts 导出符号不漂移 1`] = `
+[
+  "TEMPLATES",
+  "TemplateRenderError",
+  "getTemplate",
+  "isTemplateId",
+  "listTemplates",
+  "renderTemplate",
+]
+`;
