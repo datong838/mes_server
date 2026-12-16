@@ -15,15 +15,19 @@
  *   group_open_http_svc/get_group_info 查群/成员
  */
 import { issueUserSig, type UserSigError } from '../auth/usersig.js';
+import {
+  IM_CONSOLE_HOST,
+  PATH_ACCOUNT_IMPORT,
+  PATH_ADD_MEMBER,
+  PATH_CREATE_GROUP,
+  PATH_DELETE_MEMBER,
+  PATH_GET_GROUP_INFO,
+  PATH_MODIFY_GROUP,
+  PATH_SEND_GROUP_MSG,
+} from '../adapters/tim/endpoints.js';
+import { buildTimRestUrl } from '../adapters/tim/url.js';
 
-export const IM_CONSOLE_HOST = 'console.tim.qq.com';
-const PATH_ACCOUNT_IMPORT = '/v4/im_open_login_svc/account_import';
-const PATH_CREATE_GROUP = '/v4/group_open_http_svc/create_group';
-const PATH_ADD_MEMBER = '/v4/group_open_http_svc/add_group_member';
-const PATH_DELETE_MEMBER = '/v4/group_open_http_svc/delete_group_member';
-const PATH_GET_GROUP_INFO = '/v4/group_open_http_svc/get_group_info';
-const PATH_MODIFY_GROUP = '/v4/group_open_http_svc/modify_group_base_info';
-const PATH_SEND_GROUP_MSG = '/v4/group_open_http_svc/send_group_msg';
+export { IM_CONSOLE_HOST };
 
 export class ProvisionError extends Error {
   readonly code: 'INVALID_ARGUMENT' | 'UPSTREAM_ERROR' | 'NETWORK_ERROR';
@@ -116,15 +120,13 @@ function validateDeps(deps: ProvisionDeps): void {
 }
 
 function buildUrl(deps: ProvisionDeps, path: string, userSig: string, random: number): string {
-  const admin = deps.adminIdentifier ?? 'administrator';
-  const qp = new URLSearchParams({
-    sdkappid: String(deps.sdkAppId),
-    identifier: admin,
-    usersig: userSig,
-    random: String(random),
-    contenttype: 'json',
+  return buildTimRestUrl({
+    path,
+    sdkAppId: deps.sdkAppId,
+    identifier: deps.adminIdentifier ?? 'administrator',
+    userSig,
+    random,
   });
-  return `https://${IM_CONSOLE_HOST}${path}?${qp.toString()}`;
 }
 
 function signAdmin(deps: ProvisionDeps): string {

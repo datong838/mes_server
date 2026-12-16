@@ -2,9 +2,10 @@ import { createHmac, randomUUID } from 'node:crypto';
 import { request as httpsRequest } from 'node:https';
 import { URL } from 'node:url';
 import { issueUserSig } from '../auth/usersig.js';
+import { GROUP_EVENT_PATH, IM_CONSOLE_HOST } from '../adapters/tim/endpoints.js';
+import { buildTimRestUrl } from '../adapters/tim/url.js';
 
-export const IM_CONSOLE_HOST = 'console.tim.qq.com';
-export const GROUP_EVENT_PATH = '/v4/group_open_http_svc/get_group_event';
+export { GROUP_EVENT_PATH, IM_CONSOLE_HOST };
 
 export interface ImAppCredentials {
   sdkAppId: number;
@@ -309,14 +310,13 @@ function normalizeEvent(raw: unknown): NormalizedGroupEvent | null {
 }
 
 function buildUrl(creds: ImAppCredentials, userSig: string, random: number): string {
-  const params = new URLSearchParams({
-    sdkappid: String(creds.sdkAppId),
+  return buildTimRestUrl({
+    path: GROUP_EVENT_PATH,
+    sdkAppId: creds.sdkAppId,
     identifier: creds.adminIdentifier,
-    usersig: userSig,
-    random: String(random),
-    contenttype: 'json',
+    userSig,
+    random,
   });
-  return `https://${IM_CONSOLE_HOST}${GROUP_EVENT_PATH}?${params.toString()}`;
 }
 
 export async function fetchGroupEvents(

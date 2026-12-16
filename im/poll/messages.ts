@@ -11,10 +11,12 @@
  *
  * 传输层复用 fetch.ts 的注入点（currentTransport），测试 setHttpTransport 一次即可。
  */
-import { IM_CONSOLE_HOST, PollError, currentTransport, type HttpCall, type HttpReply, type ImAppCredentials } from './fetch.js';
+import { PollError, currentTransport, type HttpCall, type HttpReply, type ImAppCredentials } from './fetch.js';
+import { GROUP_MSG_PATH } from '../adapters/tim/endpoints.js';
+import { buildTimRestUrl } from '../adapters/tim/url.js';
 import { issueUserSig } from '../auth/usersig.js';
 
-export const GROUP_MSG_PATH = '/v4/group_open_http_svc/group_msg_get_simple';
+export { GROUP_MSG_PATH };
 
 export interface NormalizedMessage {
   groupId: string;
@@ -120,14 +122,13 @@ function normalizeMessage(groupId: string, raw: unknown): NormalizedMessage | nu
 }
 
 function buildUrl(creds: ImAppCredentials, userSig: string, random: number): string {
-  const params = new URLSearchParams({
-    sdkappid: String(creds.sdkAppId),
+  return buildTimRestUrl({
+    path: GROUP_MSG_PATH,
+    sdkAppId: creds.sdkAppId,
     identifier: creds.adminIdentifier,
-    usersig: userSig,
-    random: String(random),
-    contenttype: 'json',
+    userSig,
+    random,
   });
-  return `https://${IM_CONSOLE_HOST}${GROUP_MSG_PATH}?${params.toString()}`;
 }
 
 export async function fetchGroupMessages(
