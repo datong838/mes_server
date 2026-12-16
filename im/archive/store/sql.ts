@@ -192,6 +192,53 @@ export class PgArchiveStore {
     });
   }
 
+  /** 增量读取：seq > afterSeq 的消息（多端同步 resume 用，按 seq 升序）。 */
+  async listAfterSeq(
+    tenantId: string,
+    groupId: string,
+    afterSeq: number,
+    limit: number,
+  ): Promise<
+    Array<{
+      msgId: string;
+      senderId: string;
+      msgType: string;
+      text: string;
+      seq: number;
+      eventTime: number;
+    }>
+  > {
+    const res = await this.pool.query(
+      `SELECT msg_id, seq::text AS seq, sender_id, msg_type,
+              COALESCE(payload->>'text', '') AS text, event_time::text AS event_time
+         FROM im_archive_message
+        WHERE tenant_id = $1 AND group_id = $2 AND seq > $3
+        ORDER BY seq ASC
+        LIMIT $4`,
+      [tenantId, groupId, afterSeq, limit],
+    );
+    return res.rows.map((row) => ({
+      msgId: String(row['msg_id'] ?? ''),
+      senderId: String(row['sender_id'] ?? ''),
+      msgType: String(row['msg_type'] ?? 'unknown'),
+      text: typeof row['text'] === 'string' ? row['text'] : '',
+      seq: Number(row['seq'] ?? 0),
+      eventTime: Number(row['event_time'] ?? 0),
+    }));
+  }
+
+  /** 该群当前最小 seq；无数据返回 0（多端增量窗口过期判定用）。 */
+  async minSeq(tenantId: string, groupId: string): Promise<number> {
+    const res = await this.pool.query(
+      `SELECT COALESCE(MIN(seq), 0)::text AS lo
+         FROM im_archive_message WHERE tenant_id = $1 AND group_id = $2`,
+      [tenantId, groupId],
+    );
+    const raw = res.rows[0]?.['lo'];
+    const value = typeof raw === 'string' ? Number(raw) : typeof raw === 'number' ? raw : 0;
+    return Number.isFinite(value) ? value : 0;
+  }
+
   /** 统计：条数 + SEQ 区间（状态接口用）。 */
   async stats(
     tenantId: string,

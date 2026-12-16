@@ -7,6 +7,15 @@ import { fetchGroupMessages } from '../poll/messages.js';
 import { runArchivePull } from '../archive/pump.js';
 import { ensureArchiveSchema, PgArchiveStore, type SqlPool } from '../archive/store/sql.js';
 import type { MessageSource } from '../filter/scan.js';
+import {
+  createArchiveSyncSource,
+  ensureMultiDeviceSchema,
+  InMemoryMultiDeviceStore,
+  MultiDeviceSyncService,
+  PgMultiDeviceStore,
+  type MultiDeviceStore,
+  type SyncMessageSource,
+} from '../multidevice/index.js';
 import { readEnvCreds } from './credentials.js';
 
 export interface ImRoutesOptions {
@@ -18,6 +27,8 @@ export interface ImRoutesOptions {
   tenantId?: string;
   /** 需要存档的群 ID 列表 */
   groupIds?: string[];
+  /** 多端同步消息源（测试注入）；不传则由 pg 存档库适配 */
+  syncSource?: SyncMessageSource;
   /** 测试用时钟 */
   now?: () => Date;
 }
@@ -28,6 +39,7 @@ export interface ImRouteContext {
   envCreds: () => ImAppCredentials | null;
   store: PgArchiveStore | null;
   messageSource: MessageSource | undefined;
+  syncService: MultiDeviceSyncService;
   ensureSchema: () => Promise<void>;
   /** 供定时器/端点直接调用的一次拉取（不经过 HTTP）。未接库时抛错。 */
   pullOnce: (
@@ -48,6 +60,7 @@ export function createImContext(options: ImRoutesOptions = {}): ImRouteContext {
   async function ensureSchema(): Promise<void> {
     if (schemaReady || options.pool === undefined || options.tenantId === undefined) return;
     await ensureArchiveSchema(options.pool, options.tenantId);
+    await ensureMultiDeviceSchema(options.pool);
     schemaReady = true;
   }
 
@@ -57,6 +70,23 @@ export function createImContext(options: ImRoutesOptions = {}): ImRouteContext {
     (store !== null && options.tenantId !== undefined
       ? (store.asMessageSource(options.tenantId) as MessageSource)
       : undefined);
+
+  const multiDeviceStore: MultiDeviceStore =
+    options.pool !== undefined && typeof options.tenantId === 'string' && options.tenantId.length > 0
+      ? new PgMultiDeviceStore(options.pool, options.tenantId)
+      : new InMemoryMultiDeviceStore();
+
+  const syncSource: SyncMessageSource | undefined =
+    options.syncSource ??
+    (store !== null && options.tenantId !== undefined
+      ? createArchiveSyncSource(store, options.tenantId)
+      : undefined);
+
+  const syncService = new MultiDeviceSyncService({
+    store: multiDeviceStore,
+    ...(syncSource !== undefined ? { source: syncSource } : {}),
+    now: () => clock().getTime(),
+  });
 
   async function pullOnce(
     groupIds?: string[],
@@ -100,6 +130,7 @@ export function createImContext(options: ImRoutesOptions = {}): ImRouteContext {
     envCreds: readEnvCreds,
     store,
     messageSource,
+    syncService,
     ensureSchema,
     pullOnce,
   };

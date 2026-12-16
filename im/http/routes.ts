@@ -17,6 +17,10 @@
  *   GET  /api/im/groups          —— 视觉稿群 key → 真实 IM groupID 映射（前端联动用）
  *   GET  /api/im/messages        —— 只读拉群消息（前端聊天框轮询用，不落库、不扫描）
  *   POST /api/im/group-message/send —— 往真实 IM 群发文本（端到端链路发送端）
+ *   POST /api/im/sync/register   —— 多端同步：设备登记（每账号 ≤8 台）
+ *   POST /api/im/sync/resume     —— 多端同步：按 since 增量拉消息/群事件/已读位点
+ *   POST /api/im/sync/read       —— 多端同步：上报已读位点（max 合并）
+ *   POST /api/im/sync/events     —— 多端同步：写入群成员变更事件（eventId 幂等）
  */
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { fail, IM_PREFIX } from './core.js';
@@ -26,6 +30,12 @@ import { usersigHandler } from './handlers/usersig.js';
 import { sendHandler } from './handlers/send.js';
 import { groupMessageSendHandler, groupsHandler, messagesHandler } from './handlers/chat.js';
 import { archivePullHandler, archiveStatusHandler, scanHandler } from './handlers/archive.js';
+import {
+  syncEventsHandler,
+  syncReadHandler,
+  syncRegisterHandler,
+  syncResumeHandler,
+} from './handlers/sync.js';
 
 export { IM_PREFIX };
 export type { ImRoutesOptions };
@@ -58,6 +68,10 @@ const ROUTES: readonly RouteDef[] = [
   { route: 'scan', method: 'POST', handler: scanHandler },
   { route: 'archive/pull', method: 'POST', handler: archivePullHandler },
   { route: 'archive/status', method: 'GET', handler: archiveStatusHandler },
+  { route: 'sync/register', method: 'POST', handler: syncRegisterHandler },
+  { route: 'sync/resume', method: 'POST', handler: syncResumeHandler },
+  { route: 'sync/read', method: 'POST', handler: syncReadHandler },
+  { route: 'sync/events', method: 'POST', handler: syncEventsHandler },
 ];
 
 export function createImRoutes(options: ImRoutesOptions = {}): ImRoutes {
