@@ -259,7 +259,7 @@ export function createProcurementRfqHandlers(pool: Pool): Map<string, HandlerFn>
         createdAt: String(d.bjsj ?? ''),
       },
       adoptedFor: requirementId,
-      note: `老报价单 ${bjdh} 保持只读；采纳关系记在新实体 rfqAdoption`,
+      note: `老报价单 ${bjdh} 保持只读；采纳关系记在本系统记录 rfqAdoption`,
     };
   });
 

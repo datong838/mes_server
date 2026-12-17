@@ -73,8 +73,8 @@ export function createCustomerPartnersHandlers(pool: Pool): Map<string, HandlerF
       page,
       pageSize,
       note: '客户来自新表 business_partner（customer_enabled = true，实测 34 家）；'
-        + '老库只有客户编码（khddml.khdm），没有客户名称，名称只在这里。'
-        + '联系人与合作状态老库没有字段，本端点不给，页面也不编。',
+        + '现有数据只有客户编码（khddml.khdm），没有客户名称，名称只在这里。'
+        + '联系人与合作状态现有数据没有字段，本端点不给，页面也不编。',
     };
   });
 

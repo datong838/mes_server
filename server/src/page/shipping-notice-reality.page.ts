@@ -97,8 +97,8 @@ export function createShippingNoticeRealityHandlers(pool: Pool): Map<string, Han
           }
         : null,
       reason: num(c.notices) > 0
-        ? '真库已存在发货通知，可按实际通知办理。'
-        : `真库没有发货通知（delivery_notice 0 张、通知行 0 行、关闭 0 条、承接 0 条）：编制/批准/关闭/承接都没有前置原件。`
+        ? '现有数据已存在发货通知，可按实际通知办理。'
+        : `现有数据没有发货通知（delivery_notice 0 张、通知行 0 行、关闭 0 条、承接 0 条）：编制/批准/关闭/承接都没有前置原件。`
           + `真实发货单 ${num(c.deliveries).toLocaleString('zh-CN')} 张（明细 ${num(c.delivery_lines).toLocaleString('zh-CN')} 行）可以查看，`
           + `但库存实物 ${String(c.balance_qty ?? '0')} kg、预约 0 → 任何正数出库都必须被拒。`,
     };

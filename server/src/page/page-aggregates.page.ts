@@ -264,7 +264,7 @@ export function createPageAggregateHandlers(pool: Pool): Map<string, HandlerFn> 
         plannedQty: round2(stats.plannedQty),
         completedQty: round2(stats.completedQty),
       },
-      note: 'plannedQty 取 khddnr.dhsl 订单订货量；completedQty 取完工明细 weight(kg)；两者单位不同时进度仅供参考',
+      note: '计划量取订单的订货量；完成量取完工明细的重量（千克）；两者单位不同时，进度仅供参考',
     };
   });
 
@@ -466,7 +466,7 @@ export function createPageAggregateHandlers(pool: Pool): Map<string, HandlerFn> 
       listedOrders: orders.length,
       page, pageSize,
       alignmentNote: 'clrkdnr/clckdnr.cldm 是内部材料码、wlGyStore.wlxh 是型材号，实测重叠 0 条，无法逐项对齐；两段各自独立',
-      orderNote: '订单级只有「已发货」有源（xsfhdnr.ddbh → khddml.wfddbh，10,109 张单）。「已入库」老库不记到订单'
+      orderNote: '订单级只有「已发货」有源（xsfhdnr.ddbh → khddml.wfddbh，10,109 张单）。「已入库」现有数据不记到订单'
         + '（produceFinishDetails.wfddbh 填充 0/307,199、khddcpzpgxb.ywgzl 全为 0），故 madeKg/theoryKg/'
         + 'actualKg/diffKg 一律 null，不用「订单总重量-已发货」冒充理论库存。',
     };
@@ -711,7 +711,7 @@ export function createPageAggregateHandlers(pool: Pool): Map<string, HandlerFn> 
         transferred: String(x.doc.relationAdvanceWfddbh ?? '') !== '',
       })),
       total, page, pageSize,
-      note: '老系统无独立"订单转移"表；本页按 khddml 的 lastEditKhddbhDate / relationAdvanceWfddbh 两个真实痕迹判定',
+      note: '现有系统无独立"订单转移"表；本页按 khddml 的 lastEditKhddbhDate / relationAdvanceWfddbh 两个真实痕迹判定',
     };
   });
 
@@ -786,9 +786,9 @@ export function createPageAggregateHandlers(pool: Pool): Map<string, HandlerFn> 
       delivery: { deliveries: Number(dlv.rows[0]?.deliveries ?? 0), lines: Number(dlv.rows[0]?.lines ?? 0), weightKg: Number(dlv.rows[0]?.kg ?? 0) },
       settlement: { count: Number(settle.rows[0]?.n ?? 0) },
       notes: [
-        '生产工单按 order_no 与销售订单同号关联（实测 8,198 条可对上）；对不上的订单表示未下推生产。',
-        '发货按 delivery_line.sales_order_line_id 回指订单行；源单无订单号的发货（9,699 行）不计入。',
-        '结算：新实体 trade_settlement 目前 0 行，老系统结算数据未承接，此处如实返回 0。',
+        '生产工单按工单号与销售订单同号关联（实测 8,198 条可对上）；对不上的订单表示未下推生产。',
+        '发货明细回指到对应的订单行；来源单据上没有订单号的发货（9,699 行）不计入。',
+        '结算：本系统里的结算记录目前是 0 笔，现有结算数据还没有承接过来，此处如实返回 0。',
       ],
     };
   });
@@ -834,7 +834,7 @@ export function createPageAggregateHandlers(pool: Pool): Map<string, HandlerFn> 
          where dl.tenant_id=$1
          group by 1
       ), legacy as (
-        -- 交期必须取老库：sales_order.due_on 迁移时被整批写成迁移日（实测 11,148/11,150 同一天），不可用
+        -- 交期必须取现有数据：sales_order.due_on 迁移时被整批写成迁移日（实测 11,148/11,150 同一天），不可用
         select btrim(coalesce(doc->>'wfddbh','')) no,
                coalesce(doc->>'khddbh','') legacy_cust_no,
                coalesce(doc->>'dhsj','') legacy_ordered,
@@ -865,11 +865,30 @@ export function createPageAggregateHandlers(pool: Pool): Map<string, HandlerFn> 
     const summaryR = await pool.query<{ seg: string; c: string }>(
       `${base} select seg, count(*)::text c from audit group by 1`, [tenantId]);
     const segCount = new Map(summaryR.rows.map((r) => [r.seg, Number(r.c)]));
+    // P10/F33：口径说明用的延伸计数（页面「为什么这么算」原来誊写死 20,584 / 2,664 / 11,149 等）。
+    const extraR = await pool.query<Record<string, string>>(
+      `select
+         (select count(*)::text from sales_order where tenant_id=$1)::text so_total,
+         (select count(*)::text from sales_order so where so.tenant_id=$1
+            and not exists (select 1 from sales_order_line l where l.tenant_id=$1
+                             and l.order_id=so.id))::text so_empty,
+         (select count(*)::text from sales_order so where so.tenant_id=$1
+            and exists (select 1 from sales_order_line l where l.tenant_id=$1
+                          and l.order_id=so.id))::text so_with_lines,
+         (select count(*)::text from records_data where tenant_id=$1 and kind='legacy.full.khddml')::text legacy_orders`,
+      [tenantId],
+    );
+    const ex = extraR.rows[0] ?? {};
     const summary = {
       total: [...segCount.values()].reduce((a, b) => a + b, 0),
       notStarted: segCount.get('not-started') ?? 0,
       inProduction: segCount.get('in-production') ?? 0,
       shipped: segCount.get('shipped') ?? 0,
+      // 说明区现算用（P10/F33）
+      soTotal: Number(ex.so_total ?? 0),
+      soEmpty: Number(ex.so_empty ?? 0),
+      soWithLines: Number(ex.so_with_lines ?? 0),
+      legacyOrders: Number(ex.legacy_orders ?? 0),
     };
 
     const kw = keyword ? `%${keyword}%` : null;
@@ -912,8 +931,8 @@ export function createPageAggregateHandlers(pool: Pool): Map<string, HandlerFn> 
       summary, total: Number(totalR.rows[0]?.c ?? 0), page, pageSize,
       filters: { segment, keyword: keyword || null },
       note: '未启动=既无生产工单也无发货；在产未发=有工单未发货；已发货=有发货明细。'
-        + '“无工单但已发货”是库存/委外直发的合法路径，不算断点；sales_order.status 迁移后全为 draft，不参与判断。'
-        + '日期取老库 khddml（dhsj/jhsj）——规范化表 sales_order 的交期迁移时被整批写成迁移日，不可用。',
+        + '“无工单但已发货”是库存/委外直发的合法路径，不算断点；销售订单的状态目前全部是「草稿」，不参与判断。'
+        + '日期取客户订单的交期——销售订单上的交期在导入时被整批写成同一天，不可用。',
     };
   });
 
@@ -1065,7 +1084,7 @@ export function createPageAggregateHandlers(pool: Pool): Map<string, HandlerFn> 
       lineAmount: round2(items.reduce((s, x) => s + x.amount, 0)),
       items,
       total: items.length,
-      note: '明细金额取老库行 je；与「数量×单价」在入库侧一致（实测差异 <0.04%）。',
+      note: '明细金额取现有行 je；与「数量×单价」在入库侧一致（实测差异 <0.04%）。',
     };
   });
 

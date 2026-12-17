@@ -398,7 +398,7 @@ export function createProcurementFlowHandlers(pool: Pool): Map<string, HandlerFn
     }).filter((x) => (statusFilter ? x.status === statusFilter : true));
     return {
       items, total: heads.total, page, pageSize,
-      note: '供应商名取 pubkhxx（khdm→khjc/khqc），材料名取 pubclxx.clmc（规格另列）。'
+      note: '供应商名按供应商档案补齐，材料名按物料档案补齐（规格单独一列）。'
         + '到货日期不提供：入库单 clrkdml 无采购单号字段，无法回指到具体采购单，'
         + '原来显示的"到货日期"其实是采购单制单日期。',
     };

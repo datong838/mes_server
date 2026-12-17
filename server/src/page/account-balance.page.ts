@@ -85,7 +85,7 @@ export function createAccountBalanceHandlers(pool: Pool): Map<string, HandlerFn>
           direction: r.dir, settleMethod: r.jsfs, billDate: r.d, note: r.note,
         })),
         total: Number(cnt.rows[0]?.c ?? 0), view: 'detail', page, pageSize,
-        note: '往来余额明细（老库 temp_yfkqc，单据级）。direction 为老库原始方向：贷/借/平。'
+        note: '往来余额明细（现有数据 temp_yfkqc，单据级）。direction 为现有数据原始方向：贷/借/平。'
           + '这是全库唯一三金额字段（余额/开票/付款）均 100% 填充的余额台账。',
       };
     }
@@ -147,7 +147,7 @@ export function createAccountBalanceHandlers(pool: Pool): Map<string, HandlerFn>
         byDirection: byDir.rows.map((x) => ({ direction: x.dir, count: Number(x.n), balance: Number(x.bal) })),
       },
       view: 'summary', page, pageSize,
-      note: '客户往来余额（老库 temp_yfkqc，844 行 / 136 客户 / 余额 6,373.18 万）。'
+      note: '客户往来余额（现有数据 temp_yfkqc，844 行 / 136 客户 / 余额 6,373.18 万）。'
         + 'direction 是原库方向（贷=客户欠款为主、借=我方多收、平=已平衡），不做正负号改写。'
         + '注意：另一张 yfkqcye（90 行）的 wjsye 未结算余额全为 0，不能用来算调整额；本端点不用它。',
     };

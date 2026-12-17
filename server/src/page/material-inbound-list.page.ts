@@ -76,7 +76,7 @@ export function createMaterialInboundListHandlers(pool: Pool): Map<string, Handl
           where h.tenant_id=$1 and h.kind='legacy.full.clrkdml' and btrim(h.doc->>'rkdh')=$2 limit 1`,
         [tenantId, inboundNo]);
       const h = head.rows[0];
-      if (!h && lines.rowCount === 0) return { inboundNo, head: null, lines: [], note: '该入库单号在老库两张表里都没有记录' };
+      if (!h && lines.rowCount === 0) return { inboundNo, head: null, lines: [], note: '该入库单号在现有两张表里都没有记录' };
       return {
         inboundNo,
         head: h ? {
@@ -144,8 +144,8 @@ export function createMaterialInboundListHandlers(pool: Pool): Map<string, Handl
       returnCount: Number(a?.ret ?? 0),
       dateRange: { from: a?.d1 ?? '', to: a?.d2 ?? '' },
       page, pageSize,
-      note: '入库单头来自老库 clrkdml（一行一单）。老库的状态字段（类型/记账/入库方式/物料类型）'
-        + '实测全是单一常量、从未流转，所以所有单显示同一状态——这是老库事实，不是接口问题。'
+      note: '入库单头来自现有数据 clrkdml（一行一单）。现有的状态字段（类型/记账/入库方式/物料类型）'
+        + '实测全是单一常量、从未流转，所以所有单显示同一状态——这是现有数据事实，不是接口问题。'
         + '本端点只读，不产生任何入库或库存变动；与 /page/warehouseReceiving（新表）不是同一份数据。'
         + '注意：djlx 实测取值 0/1，而字典 RKDXLX 的编码是 01/02，值域对不上，故 typeName 留空、只给 typeCode，不猜对应关系。',
     };

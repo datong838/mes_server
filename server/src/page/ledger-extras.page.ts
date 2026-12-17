@@ -354,7 +354,7 @@ export function createLedgerExtrasHandlers(pool: Pool): Map<string, HandlerFn> {
     });
     return {
       items, total: heads.total, page, pageSize,
-      note: 'clshdml/clshdnr 无审核人字段，老系统审核痕迹不可得；审核结论写新 kind moldInboundAudit',
+      note: 'clshdml/clshdnr 无审核人字段，现有系统审核痕迹不可得；审核结论写新 kind moldInboundAudit',
     };
   });
 

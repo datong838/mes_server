@@ -40,6 +40,20 @@ import type { HandlerFn } from '../http/server.js';
 import { asPageInput, num, pageFail, str } from './page-support.js';
 import { currentTenantId } from '../http/request-context.js';
 import { createJsonStore } from '../db/json-store.js';
+import {
+  createCollaborationTask,
+  patchCollaborationTask,
+  projectCollaborationTask,
+} from '../collaboration/task-ontology.js';
+import {
+  PENDING_SEGMENTS,
+  listPendingSourceItems,
+  queryPendingSegmentCounts,
+  segmentById,
+  type PendingSegmentId,
+} from '../collaboration/pending-sources.js';
+import { generatePendingBatch } from '../collaboration/pending-batch.js';
+import { queryDerivedView, describeDerivedViews } from '../collaboration/views.js';
 
 export interface ClosingRouteDef {
   path: string;
@@ -57,6 +71,9 @@ export const FINAL_CLOSING_PAGES: ClosingRouteDef[] = [
   { path: 'page/aux-material', method: 'GET', kind: 'query' },
   { path: 'page/aux-material', method: 'POST', kind: 'command' },
   { path: 'page/collaboration', method: 'GET', kind: 'query' },
+  { path: 'page/collaboration/pending', method: 'GET', kind: 'query' },
+  { path: 'page/collaboration/views', method: 'GET', kind: 'query' },
+  { path: 'page/collaboration/pending-batch', method: 'POST', kind: 'command' },
   { path: 'page/collaboration/tasks', method: 'GET', kind: 'query' },
   { path: 'page/collaboration/tasks', method: 'POST', kind: 'command' },
   { path: 'page/collaboration/tasks/{}', method: 'PATCH', kind: 'command' },
@@ -469,7 +486,7 @@ export function createFinalClosingHandlers(pool: Pool): Map<string, HandlerFn> {
       dirtyDates: Number(dirty.rows[0]?.c ?? 0),
       filters: { status: wantStatus ?? null, supplierCode: supplierFilter || null, keyword: kw ?? null },
       note: '只列未收满行（shsl<cgsl）；供应商代码取 khdm（gydm 实测全空，khdm 实测 100% 是 khlb=02/03 的往来单位）；'
-        + 'cgqx 脏日期已剔除；材料名取 pubclxx.clmc（补 8,282/9,209）。',
+        + '采购期限里的异常日期已剔除；材料名按物料档案补齐（补 8,282/9,209）。',
     };
   });
 
@@ -551,7 +568,7 @@ export function createFinalClosingHandlers(pool: Pool): Map<string, HandlerFn> {
         rodOutboundKg: round2(Number(rod.rows[0]?.kg ?? 0)),
         scrapMaterialCount: Number(scrap.rows[0]?.c ?? 0),
       },
-      note: '老库无铝废料物料（pubclxx 类别 40 实测 0 条），换棒单从新建起算；rodOutboundKg 是铝棒出库累计，可作业务量参照',
+      note: '现有数据没有铝废料物料（pubclxx 类别 40 实测 0 条），换棒单从新建起算；rodOutboundKg 是铝棒出库累计，可作业务量参照',
     };
   });
 
@@ -705,7 +722,7 @@ export function createFinalClosingHandlers(pool: Pool): Map<string, HandlerFn> {
           where tenant_id=$1 and kind='legacy.full.pubclxx'
             and left(coalesce(doc->>'cllb',''),2) = any($2::text[])`, [tenantId, prefixes])
         .then((r) => Number(r.rows[0]?.c ?? 0)),
-      note: '派生态 = 辅材入库行（join clrkdml.rksj 取发生时间，入库行本身无日期）；自建记录排在前',
+      note: '派生态来自辅材入库行（发生时间取入库单上的时间，明细行本身没有日期）；本系统自建的记录排在前',
     };
   });
 
@@ -772,11 +789,18 @@ export function createFinalClosingHandlers(pool: Pool): Map<string, HandlerFn> {
   routes.set('GET page/collaboration', async (input) => {
     const { query } = asPageInput(input);
     const tenantId = currentTenantId();
-    const tasks = await listKind<Record<string, unknown>>(pool, KIND_COLLABORATION, { page: 1, pageSize: 5000 });
+    // B02：悬单批次生成后任务数可达万级，按 SQL 聚合统计（原 listKind pageSize 5000 会截断）
+    const statusRows = await pool.query<{ s: string; c: string }>(
+      `select coalesce(doc->>'status','pending') s, count(*)::text c
+         from records_data
+        where tenant_id=$1 and kind=$2
+        group by 1`, [tenantId, KIND_COLLABORATION]);
     const byStatus: Record<string, number> = { pending: 0, in_progress: 0, blocked: 0, done: 0 };
-    for (const t of tasks.rows) {
-      const s = String(t.doc.status ?? 'pending');
-      byStatus[s] = (byStatus[s] ?? 0) + 1;
+    let taskTotal = 0;
+    for (const row of statusRows.rows) {
+      const c = Number(row.c);
+      byStatus[row.s] = (byStatus[row.s] ?? 0) + c;
+      taskTotal += c;
     }
     // 真实待办基数（证明"协作"背后有真实工作量）
     const backlog = await pool.query<{ mold: string; purchase: string; knowledge: string }>(
@@ -787,7 +811,7 @@ export function createFinalClosingHandlers(pool: Pool): Map<string, HandlerFn> {
          (select count(*) from records_data where tenant_id=$1 and kind='legacy.full.docFileDetails'
             and doc->>'fileState'='待审')::text knowledge`, [tenantId]);
     return {
-      total: tasks.rows.length,
+      total: taskTotal,
       byStatus,
       backlog: {
         moldsInUse: Number(backlog.rows[0]?.mold ?? 0),
@@ -795,8 +819,72 @@ export function createFinalClosingHandlers(pool: Pool): Map<string, HandlerFn> {
         pendingDocs: Number(backlog.rows[0]?.knowledge ?? 0),
       },
       asOf: str(query?.asOf) ?? today(),
-      note: '老库无协作任务表；backlog 来自真实未完成单据，供"该协作多少事"参照',
+      note: '现有数据没有协作任务表；backlog 来自真实未完成单据，供"该协作多少事"参照',
     };
+  });
+
+  // B02：四段前置 SQL 悬单计数（与 messageCenter 同源）+ 指定段来源明细（可选）
+  routes.set('GET page/collaboration/pending', async (input) => {
+    const { query } = asPageInput(input);
+    const tenantId = currentTenantId();
+    const counts = await queryPendingSegmentCounts(pool, tenantId);
+    const segParam = str(query?.segment);
+    let items: unknown[] | undefined;
+    let itemTotal: number | undefined;
+    if (segParam) {
+      if (!segmentById(segParam)) {
+        throw pageFail('INVALID_SEGMENT',
+          `segment 需为 ${PENDING_SEGMENTS.map((x) => x.id).join('/')}，收到 ${segParam}`, 400);
+      }
+      const all = await listPendingSourceItems(pool, tenantId, [segParam as PendingSegmentId]);
+      const limit = Math.max(1, Math.min(200, num(query?.limit, 20)));
+      itemTotal = all.length;
+      items = all.slice(0, limit).map((it) => ({
+        segment: it.segment,
+        sourceKind: it.sourceKind,
+        sourceId: it.sourceId,
+        sourceVersion: it.sourceVersion,
+        label: it.label,
+        title: it.title,
+        fromRole: it.fromRole,
+        toRole: it.toRole,
+      }));
+    }
+    const segments = PENDING_SEGMENTS.map((def) => ({
+      id: def.id,
+      domain: def.domain,
+      title: def.title,
+      unit: def.unit,
+      count: counts[def.id],
+      sourceKinds: def.sourceKinds,
+    }));
+    return {
+      segments,
+      counts,
+      total: segments.reduce((s, x) => s + x.count, 0),
+      asOf: today(),
+      ...(segParam ? { segment: segParam, itemTotal, items } : {}),
+      note: '四段前置 SQL 与 messageCenter 同源（pending-sources.ts）；悬单任务批次 POST page/collaboration/pending-batch，幂等键 B02-pending-<段>-<来源哈希>。',
+    };
+  });
+
+  // B02：悬单任务批次（对四段 SQL 命中的真实悬单生成 collaborationTask）
+  routes.set('POST page/collaboration/pending-batch', async (input) => {
+    return generatePendingBatch(pool, bodyOf(input));
+  });
+
+  // B03：四词边界与 5 个派生视图（待办/交接/消息/会话全部是任务本体的只读投影，不建新表）
+  routes.set('GET page/collaboration/views', async (input) => {
+    const { query } = asPageInput(input);
+    const view = str(query?.view) ?? '';
+    const params: Record<string, string | undefined> = {};
+    for (const [k, v] of Object.entries(query ?? {})) {
+      params[k] = typeof v === 'string' ? v : undefined;
+    }
+    if (view === 'meta') {
+      return { ...describeDerivedViews(), asOf: today() };
+    }
+    return queryDerivedView(pool, currentTenantId(), view, params);
   });
 
   routes.set('GET page/collaboration/tasks', async (input) => {
@@ -808,61 +896,22 @@ export function createFinalClosingHandlers(pool: Pool): Map<string, HandlerFn> {
       page, pageSize,
     });
     return {
-      items: r.rows.map((x) => ({
-        id: x.key,
-        title: String(x.doc.title ?? ''),
-        fromRole: String(x.doc.fromRole ?? ''),
-        toRole: String(x.doc.toRole ?? ''),
-        status: String(x.doc.status ?? 'pending'),
-        note: String(x.doc.note ?? ''),
-        createdAt: String(x.doc.createdAt ?? ''),
-        updatedAt: String(x.doc.updatedAt ?? ''),
-      })),
+      items: r.rows.map((x) => projectCollaborationTask(x.key, x.doc)),
       total: r.total, page, pageSize,
     };
   });
 
   routes.set('POST page/collaboration/tasks', async (input) => {
     const b = bodyOf(input);
-    const title = need(str(b.title), 'title');
-    const fromRole = need(str(b.fromRole), 'fromRole');
-    const toRole = need(str(b.toRole), 'toRole');
-    if (fromRole === toRole) throw pageFail('SAME_ROLE', '发起角色与接收角色不能相同', 400);
-    const store = storeOf();
-    const idem = str(b.idempotencyKey);
-    const key = idem ? `idem:${idem}` : `COL-${Date.now()}`;
-    if (idem && await store.has(KIND_COLLABORATION, key)) {
-      const cur = await store.get<Record<string, unknown>>(KIND_COLLABORATION, key);
-      return { id: key, status: String(cur?.doc.status ?? 'pending'), replayed: true };
-    }
-    const now = new Date().toISOString();
-    await store.insert(KIND_COLLABORATION, key, {
-      title, fromRole, toRole, status: 'pending', note: str(b.note) ?? '',
-      createdAt: now, updatedAt: now, createdBy: currentTenantId(), version: '1',
-    });
-    return { id: key, status: 'pending', replayed: false };
+    // B01：六要素校验（来源真实/版本一致/真实在职员工/时限不设默认/独立批准人≠发起人）
+    // + 任务/事件/回执同事务写入，实现见 collaboration/task-ontology.ts
+    return createCollaborationTask(pool, b);
   });
 
   routes.set('PATCH page/collaboration/tasks/{}', async (input) => {
     const id = need(paramsOf(input)['0'], 'id');
-    const b = bodyOf(input);
-    const to = need(str(b.status), 'status');
-    const ORDER = ['pending', 'in_progress', 'blocked', 'done'];
-    if (!ORDER.includes(to)) {
-      throw pageFail('INVALID_STATUS', `status 只能是 ${ORDER.join('/')}，收到 ${to}`, 400);
-    }
-    const store = storeOf();
-    const cur = await store.get<Record<string, unknown>>(KIND_COLLABORATION, id);
-    if (!cur) throw pageFail('NOT_FOUND', `协作任务 ${id} 不存在`, 404);
-    const from = String(cur.doc.status ?? 'pending');
-    if (from === to) return { id, status: to, changed: false };
-    if (from === 'done') throw pageFail('INVALID_TRANSITION', '已完成任务不可再改状态', 409);
-    await store.put(KIND_COLLABORATION, id, {
-      ...cur.doc, status: to, updatedAt: new Date().toISOString(),
-      version: String(Number(cur.doc.version ?? 1) + 1),
-      history: [...((cur.doc.history as unknown[] | undefined) ?? []), { from, to, at: new Date().toISOString() }].slice(-30),
-    });
-    return { id, status: to, from, changed: true };
+    // B01：action=claim / accept 或 status 迁移；每次迁移写 collaboration_event + command_receipt
+    return patchCollaborationTask(pool, id, bodyOf(input));
   });
 
   // ══════════════════════════════════════════════════════════════
@@ -903,7 +952,7 @@ export function createFinalClosingHandlers(pool: Pool): Map<string, HandlerFn> {
       { id: 'CHK-ORDER-DATE', name: '订单行交期越界', severity: 'high', violations: Number(c?.order_dirty ?? 0),
         rule: `jhsj 在 ${DATE_MIN} ~ ${DATE_MAX}`, detail: '超出范围的交期会让逾期计算全盘失真' },
       { id: 'CHK-PO-DATE', name: '采购期限越界', severity: 'high', violations: Number(c?.purchase_dirty ?? 0),
-        rule: `cgqx <= ${DATE_MAX}`, detail: '老库存在 3010 年这类手误日期' },
+        rule: `cgqx <= ${DATE_MAX}`, detail: '现有数据存在 3010 年这类手误日期' },
       { id: 'CHK-EQ-CARE', name: '设备缺保养间隔', severity: 'low', violations: Number(c?.mold_nolife ?? 0),
         rule: 'pubsbxx.careDays > 0', detail: '无间隔则算不出下次保养日' },
       { id: 'CHK-DOC-PENDING', name: '待审文档积压', severity: 'medium', violations: Number(c?.doc_pending ?? 0),
@@ -923,7 +972,7 @@ export function createFinalClosingHandlers(pool: Pool): Map<string, HandlerFn> {
       total: rules.total, page, pageSize,
       derivedChecks,
       derivedViolations: derivedChecks.reduce((s, x) => s + x.violations, 0),
-      note: '规则表为新建（老库无治理规则表）；derivedChecks 是每条都能用 SQL 复核的真实违规统计',
+      note: '规则表为新建（现有数据没有治理规则表）；derivedChecks 是每条都能用 SQL 复核的真实违规统计',
     };
   });
 

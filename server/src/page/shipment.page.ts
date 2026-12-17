@@ -216,7 +216,7 @@ export function createShipmentHandlers(pool: Pool): Map<string, HandlerFn> {
     const nextVersion = String(Number(cur.doc.version) + 1);
     const updated = await store.patch<ShipDoc>(KIND_SHIPMENT, shipmentNo, cur.doc.version, (d) => ({
       ...d, status: 'confirmed', version: nextVersion, inventoryTxnKeys: txnKeys.length ? txnKeys : d.inventoryTxnKeys,
-      _history: [...(d._history ?? []), { at: new Date().toISOString(), action: 'confirm', by: currentTenantId(), from: 'draft', to: 'confirmed', note: deductStock ? '含扣库存' : '不扣库存（老系统行为）' }],
+      _history: [...(d._history ?? []), { at: new Date().toISOString(), action: 'confirm', by: currentTenantId(), from: 'draft', to: 'confirmed', note: deductStock ? '含扣库存' : '不扣库存（现有系统行为）' }],
     }));
       if (!updated) throw pageFail('VERSION_CONFLICT', '并发修改，请重试', 409);
       await client.query('COMMIT');

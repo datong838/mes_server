@@ -106,9 +106,9 @@ export function createEquipmentCareRealityHandlers(pool: Pool): Map<string, Hand
       })),
       available: prepared > 0,
       reason: prepared > 0
-        ? `真库已有 ${resources} 个生产资源与 ${num(c.capacity_revisions)} 个容量版、`
+        ? `现有数据已有 ${resources} 个生产资源与 ${num(c.capacity_revisions)} 个容量版、`
           + `${num(c.calendar_revisions)} 个日历版，可按实际记录办理设备准备。`
-        : `真库没有设备准备记录：production_resource ${resources}、`
+        : `现有数据没有设备准备记录：production_resource ${resources}、`
           + `resource_capacity_revision ${num(c.capacity_revisions)}、`
           + `resource_calendar_revision ${num(c.calendar_revisions)}、`
           + `resource_capacity_pool ${num(c.capacity_pools)}、resource_live_hold ${num(c.live_holds)}、`
@@ -116,7 +116,7 @@ export function createEquipmentCareRealityHandlers(pool: Pool): Map<string, Hand
           + `equipment_qualification_control ${num(c.qualification_controls)}、`
           + `equipment_commissioning ${num(c.commissionings)}、equipment_acceptance ${num(c.acceptances)} —— `
           + '没有资源化、容量、日历、资格、投用与验收原记录，就没有可办理的准备任务。',
-      note: `真库设备台账 ${num(c.equipments)} 台是真实主数据（编号与状态可核），`
+      note: `现有设备台账 ${num(c.equipments)} 台是真实主数据（编号与状态可核），`
         + `其中 capacity_per_hour 有值 ${num(c.equipments_with_capacity)} 台 —— 产能字段全空，`
         + '本页不填任何每小时产能或料框位数量；任务列表为空，只核对准备流程口径。',
     };

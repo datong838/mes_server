@@ -126,11 +126,11 @@ export function createQualityPolicyMaterialsRealityHandlers(pool: Pool): Map<str
       })),
       authoringAvailable,
       authoringBlockedReason:
-        `真库没有本族前置原件，不能编制：质量义务定义 ${obligationDefs} 条、能力档案 ${capabilityProfiles} 条、`
+        `现有数据没有本族前置原件，不能编制：质量义务定义 ${obligationDefs} 条、能力档案 ${capabilityProfiles} 条、`
         + `固定采纳 ${adoptions} 条、发行密钥 ${keys} 条、合同 Schema ${schemas} 条；`
         + `质量计划条目 ${num(c.plan_items)} 条、免检依据 ${num(c.exemption_bases)} 条、证据政策 ${num(c.evidence_policies)} 条。`,
       note: `真主数据可用：法人 ${num(c.legal_entities)} 条、工厂 ${num(c.sites)} 条、工序 ${num(c.operation_types)} 条、部门 ${num(c.departments)} 条。`
-        + `但「质量义务 / 免检范围」这一族的定义、能力档案、采纳、发行密钥与合同 Schema 在真库全为 0，`
+        + `但「质量义务 / 免检范围」这一族的定义、能力档案、采纳、发行密钥与合同 Schema 在现有数据全为 0，`
         + `因此本页只能读到人、厂、工序的真名，不能生成本族材料，也不能保存或发布。`,
     };
   });

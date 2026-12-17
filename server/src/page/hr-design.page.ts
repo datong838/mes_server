@@ -238,7 +238,7 @@ export function createHrDesignHandlers(pool: Pool): Map<string, HandlerFn> {
       })),
       total: r.total, page, pageSize,
       missingQualification: missing,
-      note: '老库无资格证表；本页用 zw（职位）+ xl（学历）表达，xl 为空的在 identified=false 中标出',
+      note: '现有数据没有资格证表；本页用 zw（职位）+ xl（学历）表达，xl 为空的在 identified=false 中标出',
     };
   };
   routes.set('GET page/peopleQualifications', qualifications);
@@ -276,7 +276,7 @@ export function createHrDesignHandlers(pool: Pool): Map<string, HandlerFn> {
         note: String(x.note ?? ''),
       })),
       total: r.total, page, pageSize,
-      note: 'employeeTrans 是**部门异动**（oldBmdm→transBmdm），老库没有岗位异动记录',
+      note: 'employeeTrans 是**部门异动**（oldBmdm→transBmdm），现有数据没有岗位异动记录',
     };
   });
 
@@ -394,7 +394,7 @@ export function createHrDesignHandlers(pool: Pool): Map<string, HandlerFn> {
         deductionTotal: round2(n(r.doc.totalGross) - n(r.doc.totalNet)),
         avgNet: n(r.doc.employeeCount) > 0 ? round2(n(r.doc.totalNet) / n(r.doc.employeeCount)) : 0,
       }));
-    return { items, total: items.length, note: '工资单来自 payrollRun；老库 worker 时薪/考勤无台账，偏差只做单内一致性' };
+    return { items, total: items.length, note: '工资单来自 payrollRun；现有数据 worker 时薪/考勤无台账，偏差只做单内一致性' };
   });
 
   // ── 工时录入（produceWorkers 459,860）───────────────────
@@ -513,7 +513,7 @@ export function createHrDesignHandlers(pool: Pool): Map<string, HandlerFn> {
       items: r.rows.map((x) => ({ name: x.v, status: x.v, count: Number(x.c) })),
       total: r.rows.length,
       qaRated: Number(hasQa.rows[0]?.c ?? 0),
-      note: '按 wlmz.iState 真实分布；qaRate 有值的行数单列（老库无质量状态机）',
+      note: '按 wlmz.iState 真实分布；qaRate 有值的行数单列（现有数据没有质量状态机）',
       page: Math.max(1, num((asPageInput(input).query)?.page, 1)),
       pageSize: 200,
     };
@@ -733,7 +733,7 @@ export function createHrDesignHandlers(pool: Pool): Map<string, HandlerFn> {
         stopped: String(g.stopFlag ?? '') === '1',
       })),
       total: r.total,
-      note: '老库工艺表 pubgyxx 91 行即"工艺路线"本体；无草稿态，本页只读',
+      note: '现有工艺表 pubgyxx 91 行即"工艺路线"本体；无草稿态，本页只读',
     };
   });
 
@@ -759,7 +759,7 @@ export function createHrDesignHandlers(pool: Pool): Map<string, HandlerFn> {
         updatedAt: String(r.doc.createdAt ?? ''),
       })),
       total: Number(total.rows[0]?.c ?? 0), page, pageSize,
-      note: 'wiki 草稿老库 0 行；本页是 documentTask 的投影',
+      note: 'wiki 草稿现有数据 0 行；本页是 documentTask 的投影',
     };
   });
 
@@ -838,7 +838,7 @@ export function createHrDesignHandlers(pool: Pool): Map<string, HandlerFn> {
       items,
       page: Math.max(1, num(query?.page, 1)),
       pageSize: 20,
-      note: '老库无客服工单表；monthlyTickets 用该客户累计订单数代替，responseMinutes/satisfaction 无数据源恒 0',
+      note: '现有数据没有客服工单表；monthlyTickets 用该客户累计订单数代替，responseMinutes/satisfaction 无数据源恒 0',
     };
   });
 
@@ -885,7 +885,7 @@ export function createHrDesignHandlers(pool: Pool): Map<string, HandlerFn> {
         };
       }),
       total: Number(cnt.rows[0]?.c ?? 0), page, pageSize,
-      note: '退货单靠 xsfhdml.thbs=1 识别（810 行），老库没有独立退货单表',
+      note: '退货单靠 xsfhdml.thbs=1 识别（810 行），现有数据没有独立退货单表',
     };
   });
 
@@ -939,7 +939,7 @@ export function createHrDesignHandlers(pool: Pool): Map<string, HandlerFn> {
     });
     return {
       items, total: items.length,
-      note: '老库无持仓量；exposure 用当日 top-down 价差表达，quantity 恒 0',
+      note: '现有数据没有持仓量；exposure 用当日 top-down 价差表达，quantity 恒 0',
     };
   });
 
@@ -985,7 +985,7 @@ export function createHrDesignHandlers(pool: Pool): Map<string, HandlerFn> {
     return {
       items: rows.rows.map((r) => ({ id: r.key, ...r.doc })),
       total: Number(total.rows[0]?.c ?? 0), page, pageSize,
-      note: '老库 futureDetails/futureReport 0 行，台账全部来自新实体 futuresBook',
+      note: '现有数据 futureDetails/futureReport 0 行，台账全部来自本系统记录 futuresBook',
     };
   });
 

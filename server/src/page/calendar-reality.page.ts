@@ -113,8 +113,8 @@ export function createCalendarRealityHandlers(pool: Pool): Map<string, HandlerFn
       return {
         axis, month, unit: '单', cap: null, capKnown: false, cells,
         summary: { total, itemCount: total, peak: Math.max(0, ...cells.map((c) => c.load)) },
-        note: `真库按 sales_order.due_on 聚合当日到期订单数（本月 ${total} 单）。销售订单行 ordered_qty 只覆盖部分订单，`
-          + `明细里的数量是原值合计，不折吨、不补零；真库没有日产能标准（capacity_revision 0 行），本页不判定超产能。`,
+        note: `现有数据按 sales_order.due_on 聚合当日到期订单数（本月 ${total} 单）。销售订单行 ordered_qty 只覆盖部分订单，`
+          + `明细里的数量是原值合计，不折吨、不补零；现有数据没有日产能标准（capacity_revision 0 行），本页不判定超产能。`,
       };
     }
 
@@ -162,8 +162,8 @@ export function createCalendarRealityHandlers(pool: Pool): Map<string, HandlerFn
       return {
         axis, month, unit: '吨', cap: null, capKnown: false, cells,
         summary: { total, itemCount: cells.reduce((s, c) => s + c.items.length, 0), peak: Math.max(0, ...cells.map((c) => c.load)) },
-        note: `真库按 production_report.business_date 聚合报工重量（本月 ${total} 吨，来自 production_report_line_data.weight_kg）。`
-          + `明细里的 qty 是当日报工单的公斤数折吨；真库没有日产能标准，本页不判定超产能。`,
+        note: `现有数据按 production_report.business_date 聚合报工重量（本月 ${total} 吨，来自 production_report_line_data.weight_kg）。`
+          + `明细里的 qty 是当日报工单的公斤数折吨；现有数据没有日产能标准，本页不判定超产能。`,
       };
     }
 
@@ -209,8 +209,8 @@ export function createCalendarRealityHandlers(pool: Pool): Map<string, HandlerFn
         axis, month, unit: '吨', cap: null, capKnown: false, cells,
         summary: { total, itemCount: cells.reduce((s, c) => s + c.items.length, 0), peak: Math.max(0, ...cells.map((c) => c.load)) },
         note: axis === 'color'
-          ? '真库 product_spec_revision.surface_code 全为空 → 色质维度没有可用数据，本页只显示「未标色质」。'
-          : `真库按 production_order.due_at + product_spec_revision.alloy_grade 聚合计划重量（本月 ${total} 吨，只含 planned_weight_kg 有值的工单）。`
+          ? '现有数据 product_spec_revision.surface_code 全为空 → 色质维度没有可用数据，本页只显示「未标色质」。'
+          : `现有数据按 production_order.due_at + product_spec_revision.alloy_grade 聚合计划重量（本月 ${total} 吨，只含 planned_weight_kg 有值的工单）。`
             + '切换次数按「当日不同材质种类数 − 1」推算，是提示不是排程结论。',
       };
     }

@@ -51,12 +51,14 @@ export function createProductionSourcesSummaryHandlers(pool: Pool): Map<string, 
       [tenantId],
     );
     const x = r.rows[0] ?? {};
+    const sourceOrigins = num(x.source_origins);
+    const bookingDispositions = num(x.booking_dispositions);
 
     return {
       summary: {
         productionOrders: num(x.production_orders),
-        sourceOrigins: num(x.source_origins),
-        bookingDispositions: num(x.booking_dispositions),
+        sourceOrigins,
+        bookingDispositions,
         salesOrders: num(x.sales_orders),
         salesOrderLines: num(x.sales_order_lines),
         specs: num(x.specs),
@@ -68,8 +70,11 @@ export function createProductionSourcesSummaryHandlers(pool: Pool): Map<string, 
         + `生产工单 ${num(x.production_orders).toLocaleString('zh-CN')}、`
         + `产品规格 ${num(x.specs).toLocaleString('zh-CN')}、`
         + `工艺路线版本 ${num(x.route_revisions).toLocaleString('zh-CN')}。`
-        + '但「来源追溯」与「排程占用处置」是 0：production_source_origin、'
-        + 'schedule_booking_disposition 全 0 行 —— 工单存在，却查不到它从哪张订单、哪个工程版来的。'
+        + `来源追溯 ${sourceOrigins.toLocaleString('zh-CN')} 条（production_source_origin）、`
+        + `排程占用处置 ${bookingDispositions.toLocaleString('zh-CN')} 条（schedule_booking_disposition）`
+        + (sourceOrigins > 0
+          ? ' —— 已有工单记录了来源链，其余工单仍查不到它从哪张订单、哪个工程版来。'
+          : ' —— 工单存在，却查不到它从哪张订单、哪个工程版来的。')
         + '本页的齐套来源、备库与独立批准均为办理流程演练。',
     };
   });

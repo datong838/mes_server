@@ -435,7 +435,7 @@ export function createReviewShopHandlers(pool: Pool): Map<string, HandlerFn> {
         status: 'closed',
       })),
       total: Number(totalR.rows[0]?.c ?? 0), page, pageSize,
-      note: '老库无交接班表；按 produceWorkers.startTime 日期聚合工时作为班次记录',
+      note: '现有数据没有交接班表；按 produceWorkers.startTime 日期聚合工时作为班次记录',
     };
   });
 
@@ -540,7 +540,7 @@ export function createReviewShopHandlers(pool: Pool): Map<string, HandlerFn> {
     return {
       items: items.slice(0, pageSize),
       total: oursItems.length + legacyTotal, page, pageSize,
-      note: '新系统领料草稿在前、老库材料出库单（clckdnr 按 ckdh 聚合）在后；老库无工单号，领用人取 lyrdm 映射姓名',
+      note: '新系统领料草稿在前、现有材料出库单（clckdnr 按 ckdh 聚合）在后；现有数据没有工单号，领用人取 lyrdm 映射姓名',
     };
   });
 
@@ -814,7 +814,7 @@ export function createReviewShopHandlers(pool: Pool): Map<string, HandlerFn> {
       months,
       byAlloy,
       page: Math.max(1, num(query?.page, 1)), pageSize: 20,
-      note: '期初由 期末-入+出 反推（老库无期初快照）。入库按材料代码、结存按型材型号，两套编码无桥接键，'
+      note: '期初由 期末-入+出 反推（现有数据没有期初快照）。入库按材料代码、结存按型材型号，两套编码无桥接键，'
         + '故只给全库与月度，不做"按物料"平衡表。'
         + 'byAlloy 只有「期末在制」一列有源（型材号→合金牌号取自订单明细 clcz）；'
         + '投入棒（领料按材料码，无合金牌号）、废料（wasteAlRk/wasteOut 只有表结构无数据）、'
@@ -853,7 +853,7 @@ export function createReviewShopHandlers(pool: Pool): Map<string, HandlerFn> {
         averageLoadPercent: r.rows.length ? Math.round((totalHours / r.rows.length / (maxHours || 1)) * 100) : 0,
         peakLoadPercent: 100,
       },
-      note: '负荷 = 该工序累计工时 / 最高工序工时；老库无产能上限，无法算真实负荷率',
+      note: '负荷 = 该工序累计工时 / 最高工序工时；现有数据没有产能上限，无法算真实负荷率',
     };
   });
 
@@ -913,7 +913,7 @@ export function createReviewShopHandlers(pool: Pool): Map<string, HandlerFn> {
       faultCode: faults.rows[0] ? String((faults.rows[0].doc as { faultCode?: string }).faultCode ?? '') : '',
       status: nodes.length ? 'in_service' : 'normal',
       nodes,
-      note: '老库无设备维修表；节点来自新实体 equipmentFault（报故障）+ equipmentRepair（报修）',
+      note: '现有数据没有设备维修表；节点来自本系统记录 equipmentFault（报故障）+ equipmentRepair（报修）',
     };
   });
 
@@ -1053,7 +1053,7 @@ export function createReviewShopHandlers(pool: Pool): Map<string, HandlerFn> {
       filters: { view, keyword: keyword || null },
       note: 'pubsbxx 100 行 = 96 台设备 + 4 家外协厂（1001 林骏 / 1002 龙翔铝型材 / '
         + '1003 凯捷新铝业 / JD01 俊德，这四行无部门）。'
-        + 'syzt 100 行全是 01、老库无码值字典，故不做"停用"判断。'
+        + 'syzt 100 行全是 01、现有数据没有码值字典，故不做"停用"判断。'
         + 'careDays >= 9999 天（27 年 / 100 年）实为"不保养"的写法。'
         + '设备本身不带工序（gydm 0/100），工序关系在 pubsbGy（35 条 / 25 台 / 13 个工序）。',
     };
@@ -1319,7 +1319,7 @@ export function createReviewShopHandlers(pool: Pool): Map<string, HandlerFn> {
       })),
       total: r.rows.length,
       page: Math.max(1, num(query?.page, 1)), pageSize: 14,
-      note: '老库班次只有日期粒度（startTime），无班次号；progress 恒 100（历史已完成）',
+      note: '现有数据班次只有日期粒度（startTime），无班次号；progress 恒 100（历史已完成）',
     };
   });
 
@@ -1517,11 +1517,11 @@ export function createReviewShopHandlers(pool: Pool): Map<string, HandlerFn> {
         target: text(x.partname),
         // 老系统把「改前 / 改后」放在 cs1~cs3 三个自由列里，拼起来看
         detail: [text(x.cs1), text(x.cs2), text(x.cs3)].filter(Boolean).join(' / '),
-        ip: '', // 老系统没有 IP 列，如实留空（页面显示「来源缺失」）
+        ip: '', // 现有系统没有 IP 列，如实留空（页面显示「来源缺失」）
         createdAt: text(x.xdatetime),
       })),
       total: r.total, page, pageSize,
-      note: 'czrz 19,124 行；xname=操作人、czlx=操作类型、xdatetime=时间、cs1~cs3=变更前后；老系统无 IP、partname 值域里没有「客户订单」',
+      note: 'czrz 19,124 行；xname=操作人、czlx=操作类型、xdatetime=时间、cs1~cs3=变更前后；现有系统无 IP、partname 值域里没有「客户订单」',
     };
   });
 
@@ -1742,9 +1742,9 @@ export function createReviewShopHandlers(pool: Pool): Map<string, HandlerFn> {
       total: filtered.length, page, pageSize,
       summary,
       filters: { view, year: year || null },
-      note: '会计期间主数据取自 kjqj（84 个期间，jz 结账标志全部为 0 —— 老库从未结账，'
+      note: '会计期间主数据取自 kjqj（84 个期间，jz 结账标志全部为 0 —— 现有数据从未结账，'
         + '所以「反结账」没有对象，服务端也没有结账/反结账写通道）。'
-        + '盘点明细取自 clpdbnr（材料盘点单明细），入库单取自 clrkdml.rksj。'
+        + '盘点明细取自材料盘点单，入库单取自入库单台账。'
         + '两者月份区间完全不相交：盘点只有 202407/202408，入库从 202409 才开始。',
     };
   });

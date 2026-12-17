@@ -98,9 +98,9 @@ export function createSpecVersionHandlers(pool: Pool): Map<string, HandlerFn> {
         contentRevisions: Number(contentQ.rows[0]?.c ?? 0),
         revisions: revs.rows.map(norm),
         note: '版本来自 product_spec_revision，取「有实质字段（合金牌号）的最近两版」优先，其次版本号倒序；'
-          + '产品名与客户代码取型材档案 wlmz（wlxh=规格编码）；客户中文名老库常为空，取不到就空着。'
+          + '产品名与客户代码取型材档案 wlmz（wlxh=规格编码）；客户中文名现有数据常为空，取不到就空着。'
           + '锚点 LEGACY_DEFAULT_product_spec（307,199 个假版本）已排除；同 code 多行 product_spec 时取有内容版本最多的那行。'
-          + '注意老库多数版本行只有版本号没有内容（22,294 行里 21,772 行合金为空），此时两版都显示「来源缺失」。',
+          + '注意现有数据多数版本行只有版本号没有内容（22,294 行里 21,772 行合金为空），此时两版都显示「来源缺失」。',
       };
     }
 

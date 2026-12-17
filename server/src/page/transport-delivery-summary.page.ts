@@ -60,7 +60,7 @@ export function createTransportDeliverySummaryHandlers(pool: Pool): Map<string, 
         shipmentLines: num(x.shipment_lines),
         shipmentFlows: num(x.shipment_flows),
       },
-      note: '发货是真的：老库发货单 7,359 张、明细 31,661 行、流水 44,176 条。'
+      note: '发货是真的：现有发货单 7,359 张、明细 31,661 行、流水 44,176 条。'
         + '但运输单、签收、退回与运费费用在新库全空：delivery_pick_scope_balance 0、'
         + 'transport_freight_expense_application 0 —— 货发出去了，运输与签收环节没有记录。'
         + '本页的运输单、签收、退回与运费均为办理流程演练。',

@@ -59,9 +59,9 @@ export function createMasterImportsSummaryHandlers(pool: Pool): Map<string, Hand
         labelTemplates: num(x.label_templates),
         employees: num(x.employees),
       },
-      note: '主资料真库：法人主体 1 个（张家港旭德铝制品有限公司）、商业伙伴 648 个、员工 4,030 人、'
+      note: '主资料现有数据：法人主体 1 个（张家港旭德铝制品有限公司）、商业伙伴 648 个、员工 4,030 人、'
         + '标签模板版本 53 个都是真的；但受控导入模板版本是 0 —— 一次主资料导入模板发布都没有。'
-        + '本页审计表里的「待导入法人」两行是演练样例，不是真库中的法人。',
+        + '本页审计表里的「待导入法人」两行是演练样例，不是现有数据中的法人。',
     };
   });
 

@@ -16,7 +16,7 @@ import { KIND_ORDER } from './legacy-write.page.js';
 import { KIND_BALANCE, KIND_MOVEMENT } from './inventory.page.js';
 
 const DB = process.env.MES_TEST_DATABASE_URL ?? 'postgres://mrpmes@127.0.0.1:5432/mes_shard_01_test';
-const TENANT = '99999999-9999-4999-8999-999999999999';
+const TENANT = '99999999-9999-4999-8999-99999999b002'; // 2026-12-14：独立租户，避免与其他测试文件共享 tenant 并行时互相清库
 
 let pool: Pool;
 let handlers: Map<string, (input: unknown) => Promise<unknown>>;

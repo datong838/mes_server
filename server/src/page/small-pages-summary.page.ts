@@ -55,7 +55,7 @@ export function createSmallPagesSummariesHandlers(pool: Pool): Map<string, Handl
         lots: num(x.lots),
         purchaseOrders: num(x.purchase_orders),
       },
-      note: '收货单据是真的：收货单 4,610 张、明细 9,808 行、批次 6,413 个（老库 clrkdml / clrkdnr 同量）。'
+      note: '收货单据是真的：收货单 4,610 张、明细 9,808 行、批次 6,413 个（现有数据 clrkdml / clrkdnr 同量）。'
         + '收货判定规则（让步接收、超收折扣）在新库没有独立表，本页的判定分支为办理流程演练。',
     };
   });
@@ -85,7 +85,7 @@ export function createSmallPagesSummariesHandlers(pool: Pool): Map<string, Handl
         legacyOutboundLines: num(x.legacy_outbound_lines),
       },
       note: '库存余额表几乎是空的：inventory_balance 1 行（LEGACY 占位）、inventory_dimension_balance 0 行；'
-        + '但库存实物是真的：材料批次 6,413 个、老库材料出库单 8,482 张（明细 31,814 行）。'
+        + '但库存实物是真的：材料批次 6,413 个、现有材料出库单 8,482 张（明细 31,814 行）。'
         + '即「库存实物在、库存账没建」。本页的余料退库与库存调整均为办理流程演练。',
     };
   });

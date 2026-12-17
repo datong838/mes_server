@@ -53,7 +53,7 @@ export function createEnergySummaryHandlers(pool: Pool): Map<string, HandlerFn> 
       },
       meters: [],
       note: '能源计量台账还没有建立：energy_meter 只有 1 条 LEGACY_DEFAULT 占位（不是真实表计）、'
-        + 'energy_meter_binding 为 0 条，老库 energyMeterCata/Depart/Device/Recorder 也都只有 schema 探针。'
+        + 'energy_meter_binding 为 0 条，现有数据 energyMeterCata/Depart/Device/Recorder 也都只有 schema 探针。'
         + '所以没有任何真实计量点、读数或分摊可展示，页面不预置表号与用量。',
     };
   });

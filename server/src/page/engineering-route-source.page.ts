@@ -16,7 +16,7 @@
  *
  * 口径铁律：
  *   1) 只读，不造任何 id；参数实体 0 行就如实报 0，不拿工序属性冒充参数定义；
- *   2) `route_step.standard_minutes` 本库全空 → 原样返回 null（页面显示「待填写」，不猜）；
+ *   2) `route_step.standard_minutes` 本库全空（无真源）→ 原样返回 null（页面显示「待业务提供」，不猜）；
  *   3) `yield_ratio` 是源值（老库 yieldRate=100 的百分比口径），原样返回，不做 0-1 归一。
  */
 import type { Pool } from 'pg';
@@ -114,7 +114,8 @@ export function createEngineeringRouteSourceHandlers(pool: Pool): Map<string, Ha
       },
       note:
         '工序类型与路线来自 route_revision/route_step（W2 后 1,386 条路线）；'
-        + '标准工时本库全空、参数定义与参数清单实体 0 行 —— 页面显示「待填写」，不预置假值。',
+        + '标准工时本库全空（无真源）→ 页面显示「待业务提供」，不预置假值；'
+        + 'yield_ratio 为源值，100（老路线默认占位）与锚点 1.0 页面标注为默认/未维护，工序级良率由工艺岗维护；参数定义与参数清单实体 0 行。',
     };
   });
 

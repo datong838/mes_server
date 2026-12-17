@@ -18,6 +18,7 @@ import { join, dirname } from 'node:path';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import type { IncomingMessage } from 'node:http';
+import { execFile } from 'node:child_process';
 import { Pool } from 'pg';
 import { loadRouteTable } from './http/router.js';
 import { createApiServer } from './http/server.js';
@@ -27,6 +28,7 @@ import { AuthService } from './auth/service.js';
 import { createAuthRoutes } from './auth/routes.js';
 import { createImBridge } from './im/bridge.js';
 import { CUSTOMER_CONFIRM_PAGES, createCustomerConfirmHandlers } from './page/customer-confirm.page.js';
+import { CUSTOMER_ENGAGEMENT_PAGES, createCustomerEngagementHandlers } from './page/customer-engagement.page.js';
 import { RULE_DRAFTS_PAGES, createRuleDraftsHandlers } from './page/rule-drafts.page.js';
 import { WAREHOUSE_RECEIVING_PAGES, createWarehouseReceivingHandlers } from './page/warehouse-receiving.page.js';
 import { COMPLAINT_MEASURES_PAGES, createComplaintMeasuresHandlers } from './page/complaint-measures.page.js';
@@ -56,6 +58,9 @@ import { ORDER_LIFECYCLE_SUMMARY_PAGES, createOrderLifecycleSummaryHandlers } fr
 import { PRICE_MASTER_SUMMARY_PAGES, createPriceMasterSummaryHandlers } from './page/price-master-summary.page.js';
 import { EMPLOYEE_ROSTER_PAGES, createEmployeeRosterHandlers } from './page/employee-roster.page.js';
 import { ROLE_WORKBENCH_PAGES, createRoleWorkbenchHandlers } from './page/role-workbench-summary.page.js';
+import { ROLE_CHECK_PAGES, createRoleCheckHandlers } from './page/role-check-items.page.js';
+import { MY_WORK_PAGES, createMyWorkHandlers } from './page/my-work.page.js';
+import { DISPATCH_PAGES, createDispatchHandlers } from './page/dispatch.page.js';
 import { ORG_CATALOG_PAGES, createOrgCatalogHandlers } from './page/org-catalog.page.js';
 import { ENERGY_SUMMARY_PAGES, createEnergySummaryHandlers } from './page/energy-summary.page.js';
 import { FINANCE_REALITY_PAGES, createFinanceRealityHandlers } from './page/finance-reality.page.js';
@@ -67,6 +72,9 @@ import { SUPPLIER_DELIVERY_FOLLOWUP_PAGES, createSupplierDeliveryFollowupHandler
 import { SUBCONTRACT_REALITY_PAGES, createSubcontractRealityHandlers } from './page/subcontract-reality.page.js';
 import { REPORT_CORRECTION_REALITY_PAGES, createReportCorrectionRealityHandlers } from './page/report-correction-reality.page.js';
 import { SCHEDULE_REALITY_PAGES, createScheduleRealityHandlers } from './page/schedule-reality.page.js';
+import { SCHEDULE_BOARD_PAGES, createScheduleBoardHandlers } from './page/schedule-board.page.js';
+import { SCHEDULE_DRAFT_PAGES, createScheduleDraftHandlers } from './page/schedule-drafts.page.js';
+import { SCHEDULE_POOL_PAGES, createSchedulePoolHandlers } from './page/schedule-pool.page.js';
 import { PERIOD_CLOSE_SUMMARY_PAGES, createPeriodCloseSummaryHandlers } from './page/period-close-summary.page.js';
 import { CORRECTION_RECOVERY_SUMMARY_PAGES, createCorrectionRecoverySummaryHandlers } from './page/correction-recovery-summary.page.js';
 import { ACCOUNT_ACCESS_SUMMARY_PAGES, createAccountAccessSummaryHandlers } from './page/account-access-summary.page.js';
@@ -83,6 +91,7 @@ import { INVOICING_SUMMARY_PAGES, createInvoicingSummaryHandlers } from './page/
 import { TRANSPORT_DELIVERY_SUMMARY_PAGES, createTransportDeliverySummaryHandlers } from './page/transport-delivery-summary.page.js';
 import { DOMAIN_SUMMARIES_PAGES, createDomainSummariesHandlers } from './page/domain-summaries.page.js';
 import { SMALL_PAGES_SUMMARIES, createSmallPagesSummariesHandlers } from './page/small-pages-summary.page.js';
+import { WORKBENCH_FACTS, createWorkbenchFactsHandlers } from './page/workbench-facts.page.js';
 import { MASTER_IMPORTS_SUMMARY_PAGES, createMasterImportsSummaryHandlers } from './page/master-imports-summary.page.js';
 import { MASTER_IMPORTS_BOARD_PAGES, createMasterImportsBoardHandlers } from './page/master-imports-board.page.js';
 import { JOB_STATION_PAGES, createJobStationHandlers } from './page/job-station.page.js';
@@ -105,6 +114,7 @@ import { DISPATCH_COMMITMENT_PAGES, createDispatchCommitmentHandlers } from './p
 import { TRANSPORT_RETURN_PAGES, createTransportReturnHandlers } from './page/transport-return-reality.page.js';
 import { ENERGY_QUALIFICATION_PAGES, createEnergyQualificationHandlers } from './page/energy-qualification-reality.page.js';
 import { PRODUCTION_SOURCE_REALITY_PAGES, createProductionSourceRealityHandlers } from './page/production-source-reality.page.js';
+import { PRODUCTION_SOURCE_INTAKE_PAGES, createProductionSourceIntakeHandlers } from './page/production-source-intake.page.js';
 import { QUALITY_POLICY_MATERIALS_REALITY_PAGES, createQualityPolicyMaterialsRealityHandlers } from './page/quality-policy-materials-reality.page.js';
 import { CALENDAR_REALITY_PAGES, createCalendarRealityHandlers } from './page/calendar-reality.page.js';
 import { FUTURES_BOOK_REALITY_PAGES, createFuturesBookRealityHandlers } from './page/futures-book-reality.page.js';
@@ -389,6 +399,7 @@ async function main(): Promise<void> {
   if (pool) {
     const modules = [
       { defs: CUSTOMER_CONFIRM_PAGES, make: createCustomerConfirmHandlers },
+      { defs: CUSTOMER_ENGAGEMENT_PAGES, make: createCustomerEngagementHandlers },
       { defs: RULE_DRAFTS_PAGES, make: createRuleDraftsHandlers },
       { defs: WAREHOUSE_RECEIVING_PAGES, make: createWarehouseReceivingHandlers },
       // M4-c 第一批：6 页 11 端点（C-define 里判 A-page-move 的页面，路径沿用前端现值）
@@ -433,6 +444,9 @@ async function main(): Promise<void> {
       { defs: EMPLOYEE_ROSTER_PAGES, make: createEmployeeRosterHandlers },
       // 岗位工作台真值口径（F10：待办无源，只给岗位/在岗人数/部门分布）2026-12-12
       { defs: ROLE_WORKBENCH_PAGES, make: createRoleWorkbenchHandlers },
+      { defs: ROLE_CHECK_PAGES, make: createRoleCheckHandlers },
+      { defs: MY_WORK_PAGES, make: createMyWorkHandlers },
+      { defs: DISPATCH_PAGES, make: createDispatchHandlers },
       // 组织目录（部门 46 / 岗位 80 / 岗位→角色族）2026-12-12 F11
       { defs: ORG_CATALOG_PAGES, make: createOrgCatalogHandlers },
       // 能源计量口径（Q61：只有 1 条 LEGACY 占位表、绑定 0）2026-12-10
@@ -455,6 +469,11 @@ async function main(): Promise<void> {
       { defs: REPORT_CORRECTION_REALITY_PAGES, make: createReportCorrectionRealityHandlers },
       // 排产域真口径（候选/派工/变更/关闭全 0）2026-12-10
       { defs: SCHEDULE_REALITY_PAGES, make: createScheduleRealityHandlers },
+      // 排程台甘特（P16 §22.4 A8）：真工时时刻 + 真班组 + 真员工 + 真计划数量
+      { defs: SCHEDULE_BOARD_PAGES, make: createScheduleBoardHandlers },
+      { defs: SCHEDULE_DRAFT_PAGES, make: createScheduleDraftHandlers },
+      // 未来排期订单池（2026-12-15 正向口径：已确认客户订单三段 A/B/C + 勾选重排）
+      { defs: SCHEDULE_POOL_PAGES, make: createSchedulePoolHandlers },
       // 期间关账真实口径（新库契约表全 0 次关账 / 老库 84 期间全未结账）2026-12-10
       { defs: PERIOD_CLOSE_SUMMARY_PAGES, make: createPeriodCloseSummaryHandlers },
       // 更正与恢复真实口径（14 张契约表全 0 行，老库无更正单表）2026-12-10
@@ -487,6 +506,8 @@ async function main(): Promise<void> {
       { defs: DOMAIN_SUMMARIES_PAGES, make: createDomainSummariesHandlers },
       // 收货 / 库存 / 工资 三域真实口径（一卡三页，2026-12-10 Q46）
       { defs: SMALL_PAGES_SUMMARIES, make: createSmallPagesSummariesHandlers },
+      // 全站导航/统计卡业务数字唯一真值源（P10/F33，2026-12-13）
+      { defs: WORKBENCH_FACTS, make: createWorkbenchFactsHandlers },
       // 主资料与受控导入真实口径（法人 1 / 伙伴 648 / 导入模板 0）2026-12-10 Q47
       { defs: MASTER_IMPORTS_SUMMARY_PAGES, make: createMasterImportsSummaryHandlers },
       { defs: MASTER_IMPORTS_BOARD_PAGES, make: createMasterImportsBoardHandlers },
@@ -530,6 +551,8 @@ async function main(): Promise<void> {
       { defs: ENERGY_QUALIFICATION_PAGES, make: createEnergyQualificationHandlers },
       // 需求齐套与生产来源真单底（工单 39,035 全 draft；来源追溯 0、用料版本 39,035 张全空）2026-12-11 Q79
       { defs: PRODUCTION_SOURCE_REALITY_PAGES, make: createProductionSourceRealityHandlers },
+      // B06：生产来源草稿/独立批准/整单发布落库 + 服务端读取（N13 落库≠confirmed 修复）
+      { defs: PRODUCTION_SOURCE_INTAKE_PAGES, make: createProductionSourceIntakeHandlers },
       // 质量完整材料编制真数底（本族前置来源全 0；法人 1 / 工厂 1 / 工序 87 真）2026-12-11 Q80
       { defs: QUALITY_POLICY_MATERIALS_REALITY_PAGES, make: createQualityPolicyMaterialsRealityHandlers },
       // 日历四页真数底（订单到期 / 报工完工 / 排产材质；真库无日产能标准）2026-12-11 Q82
@@ -716,6 +739,41 @@ async function main(): Promise<void> {
     }, imArchiveIntervalMs);
     timer.unref?.();
     console.log(`  存档定时拉取：每 ${Math.round(imArchiveIntervalMs / 1000)}s 一次，群 ${imArchiveGroups.length} 个`);
+  }
+
+  // 2026-12-15 未来 7 天排班计划：每天 06:10 后若无当日生成记录则跑一次（幂等，与 launchd 任务互不冲突）
+  if (pool !== undefined) {
+    const tenantForPlan = process.env.DEV_TENANT_ID ?? '11111111-1111-4111-8111-111111111111';
+    let planRunning = false;
+    const ensureDailyPlan = async (): Promise<void> => {
+      if (planRunning) return;
+      const now = new Date();
+      if (now.getHours() * 60 + now.getMinutes() < 370) return;
+      planRunning = true;
+      try {
+        const done = await pool!.query(
+          `select 1 from records_data where tenant_id = $1::uuid and kind = 'schedulePlanRun' and updated_at::date = current_date limit 1`,
+          [tenantForPlan],
+        );
+        if (done.rowCount) return;
+        const dsn = process.env.MES_DATABASE_URL ?? process.env.DATABASE_URL ?? 'postgres://mrpmes@127.0.0.1:5432/mes_shard_01';
+        await new Promise<void>((resolve) => {
+          execFile(
+            '/bin/sh',
+            ['-c', `MES_DATABASE_URL='${dsn}' TENANT_ID='${tenantForPlan}' '${process.execPath}' node_modules/tsx/dist/cli.mjs scripts/run-daily-schedule.ts >> /tmp/mes-schedule-daily.log 2>&1`],
+            { cwd: process.cwd() },
+            () => resolve(),
+          );
+        });
+      } catch (e) {
+        console.error(`[schedule-daily] 生成失败：${e instanceof Error ? e.message : String(e)}`);
+      } finally {
+        planRunning = false;
+      }
+    };
+    const planTimer = setInterval(() => { void ensureDailyPlan(); }, 10 * 60_000);
+    planTimer.unref?.();
+    void ensureDailyPlan();
   }
 
   const shutdown = (): void => {

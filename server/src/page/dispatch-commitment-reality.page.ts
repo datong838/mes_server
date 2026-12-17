@@ -49,6 +49,7 @@ export function createDispatchCommitmentHandlers(pool: Pool): Map<string, Handle
     const counts = await pool.query(
       `select
          (select count(*)::int from production_order where tenant_id=$1) production_orders,
+         (select count(*)::int from production_order where tenant_id=$1 and status='draft') draft_orders,
          (select count(*)::int from equipment where tenant_id=$1) equipments,
          (select count(*)::int from mold where tenant_id=$1) molds,
          (select count(*)::int from employee where tenant_id=$1) employees,
@@ -86,11 +87,11 @@ export function createDispatchCommitmentHandlers(pool: Pool): Map<string, Handle
     // 有任何一条正式派工/资源分量/材料分量，页面才允许摆出任务行。
     const dispatchAvailable = summary.assignments > 0;
     const reason = dispatchAvailable
-      ? '真库存在已发布派工任务，可按实际任务核对资源、材料与现场前提。'
-      : `真库没有已发布派工任务：schedule_assignment ${summary.assignments} 张、任务资源分量 ${summary.assignmentResources} 条、`
+      ? '现有数据存在已发布派工任务，可按实际任务核对资源、材料与现场前提。'
+      : `现有数据没有已发布派工任务：schedule_assignment ${summary.assignments} 张、任务资源分量 ${summary.assignmentResources} 条、`
         + `任务材料分量 ${summary.assignmentMaterials} 条、候选 ${summary.candidates} 条、动作派工 ${summary.actionAssignments} 条；`
         + `材料预约 ${summary.reservations} 条、人员工序资格 ${summary.qualifications} 条、现场观察 ${summary.observations} 条也都是 0。`
-        + `可核对的真实底数：生产单 ${summary.productionOrders.toLocaleString('zh-CN')} 张（全部 draft）、设备 ${summary.equipments} 台、`
+        + `可核对的真实底数：生产单 ${summary.productionOrders.toLocaleString('zh-CN')} 张（${num(c.draft_orders) === summary.productionOrders ? '全部 draft' : `draft ${num(c.draft_orders).toLocaleString('zh-CN')} 张、已发布 ${(summary.productionOrders - num(c.draft_orders)).toLocaleString('zh-CN')} 张`}）、设备 ${summary.equipments} 台、`
         + `模具 ${summary.molds.toLocaleString('zh-CN')} 副、员工 ${summary.employees.toLocaleString('zh-CN')} 人。`
         + '本页只能说明派工承诺要核哪些原件，不展示合成任务。';
 

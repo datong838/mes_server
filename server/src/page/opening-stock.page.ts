@@ -146,12 +146,12 @@ export function createOpeningStockHandlers(pool: Pool): Map<string, HandlerFn> {
       summary,
       warehouses: whQ.rows.map((x) => ({ name: x.wh, rows: Number(x.n) })),
       note:
-        '数量取老库 yearInitStoreForMegerPh 的结存（lastQuantity），单位 kg；'
+        '数量取现有数据 yearInitStoreForMegerPh 的结存（lastQuantity），单位 kg；'
         + '仓库/库位取自 station（形如「仓库1-E8」，短横前是仓库）。'
-        + '材质与金额两列老库没有来源，返回 null，页面按「来源缺失」显示，不填 0。'
-        + '批号为空或为 "0" 的行共 316 条（老库未记批号），返回 batch=null 并标 batchSuspect。'
+        + '材质与金额两列现有数据没有来源，返回 null，页面按「来源缺失」显示，不填 0。'
+        + '批号为空或为 "0" 的行共 316 条（现有数据未记批号），返回 batch=null 并标 batchSuspect。'
         + 'station 为空的行共 693 条，无法归库位，页面按「库位缺失」标出。'
-        + '本页只读：老系统期初建账走独立窗体，无写接口。',
+        + '本页只读：现有系统期初建账走独立窗体，无写接口。',
     };
   });
 

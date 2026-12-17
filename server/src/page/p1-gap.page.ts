@@ -103,8 +103,8 @@ export function createP1GapHandlers(pool: Pool): Map<string, HandlerFn> {
             currency: 'CNY',
           };
         }),
-        note: '期间清单只列「盘点明细真有行」的期间（老库 clpdbnr 仅 202407/202408 两期有数据）；'
-          + '材料成本 = price×hssl；人工成本老库只有工时没有工价，不计入。',
+        note: '期间清单只列「盘点明细真有行」的期间（现有数据 clpdbnr 仅 202407/202408 两期有数据）；'
+          + '材料成本 = price×hssl；人工成本现有数据只有工时没有工价，不计入。',
       };
     }
 
@@ -190,7 +190,7 @@ export function createP1GapHandlers(pool: Pool): Map<string, HandlerFn> {
       items,
       note:
         '材料成本 = 盘点明细 price×hssl（clpdbnr 实测只有 202407/202408 两期有数据）；'
-        + '采购支出 = 采购明细 cgsl×cgxj 按制单日期年月归属（cgzje 字段老库全空，不能用）；'
+        + '采购支出 = 采购明细 cgsl×cgxj 按制单日期年月归属（cgzje 字段现有数据全空，不能用）；'
         + '汇总只合计材料成本，采购支出仅作参考、不计入期间总成本；'
         + '人工成本未计入——produceWorkers 只有工时没有单价，折算需要业务给工价。',
     };
@@ -261,9 +261,9 @@ export function createP1GapHandlers(pool: Pool): Map<string, HandlerFn> {
       page,
       pageSize,
       note:
-        `老库 docFileDetails 22 行为真实文档（标题/版本/状态/发布人/日期全有），`
+        `现有数据 docFileDetails 22 行为真实文档（标题/版本/状态/发布人/日期全有），`
         + `另 ${ours.length} 行为本系统新录入；状态按「fileState 非空即已归档」归一，`
-        + '老库没有「审核中/驳回」这类中间态。',
+        + '现有数据没有「审核中/驳回」这类中间态。',
     };
   });
 
@@ -334,9 +334,9 @@ export function createP1GapHandlers(pool: Pool): Map<string, HandlerFn> {
       successRate: total > 0 ? 1 : 0,
       buckets,
       note:
-        '统计口径 = 老库操作日志 czrz 的条数（按 xdatetime 分桶）。'
+        '统计口径 = 现有数据操作日志 czrz 的条数（按 xdatetime 分桶）。'
         + '「czrz 没有失败标记」（czlx 只有 upe/增加/编辑/修改/删除/新增/add/更新），'
-        + '所以 success 恒等于 total、failed 恒 0 —— 这不是「零故障」，是「老库不记失败」。',
+        + '所以 success 恒等于 total、failed 恒 0 —— 这不是「零故障」，是「现有数据不记失败」。',
     };
   });
 
@@ -495,7 +495,7 @@ export function createP1GapHandlers(pool: Pool): Map<string, HandlerFn> {
       lines,
       updatedAt: new Date().toISOString(),
       note:
-        '老库没有项目维度（订单主表/明细/出库明细都没有项目字段），'
+        '现有数据没有项目维度（订单主表/明细/出库明细都没有项目字段），'
         + '本草稿把 projectCode 解释为「出库部门代码」，按部门材料领用归属（clckdnr.ckbmdm 100% 有值）。'
         + '若要按真实项目归属，需要业务提供「项目-领料」对应关系。'
         + '金额 = 领用量 × 该物料最近一次有效采购价（与物料消耗金额同口径）；'

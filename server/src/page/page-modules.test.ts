@@ -13,15 +13,23 @@ import { createWarehouseReceivingHandlers, KIND_RECEIVING_LINE } from './warehou
 
 const DB = process.env.MES_TEST_DATABASE_URL
   ?? 'postgres://mrpmes@127.0.0.1:5432/mes_shard_01_test';
-const TENANT = '22222222-2222-4222-8222-222222222222';
+const TENANT = '22222222-2222-4222-8222-22222222c002'; // 2026-12-14：独立租户，避免与其他测试文件共享 tenant 并行时互相清库
 
 let pool: Pool;
 
 beforeAll(async () => {
   pool = new Pool({ connectionString: DB, max: 4 });
+  // 2026-12-14（P16 R1）：独立测试租户要先在 auth.tenant 落一行，否则 records_data 的 tenant 外键会拒绝写入
+  await pool.query(
+    `insert into auth.tenant (tenant_id, name, status) values ($1,'page-modules','active')
+     on conflict (tenant_id) do nothing`,
+    [TENANT],
+  );
 });
 
 afterAll(async () => {
+  await pool.query('delete from records_data where tenant_id = $1', [TENANT]);
+  await pool.query('delete from auth.tenant where tenant_id = $1', [TENANT]);
   await pool.end();
 });
 

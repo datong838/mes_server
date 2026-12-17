@@ -78,8 +78,8 @@ export function createSalesSettlementSummaryHandlers(pool: Pool): Map<string, Ha
         receiptHonours: num(x.receipt_honours),
         legalEntityName: x.legal_entity_name ?? '',
       },
-      note: '新结算表 trade_settlement / settlement_allocation 都是 0 行；老系统的销售结算单也只有 2 张（明细 16 行）'
-        + '——老系统基本不用结算单，靠销售账单明细直接开票。'
+      note: '新结算表 trade_settlement / settlement_allocation 都是 0 行；现有系统的销售结算单也只有 2 张（明细 16 行）'
+        + '——现有系统基本不用结算单，靠销售账单明细直接开票。'
         + '但底数是海量的：订单 31,734（明细 29,701）、销售账单明细 102,699、付款明细 8,531、'
         + '回款 1,601、回款承兑明细 457。本页只做来源与价税核对，不落结算单、不产生债务。',
     };

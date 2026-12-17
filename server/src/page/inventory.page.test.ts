@@ -14,7 +14,7 @@ import {
 } from './inventory.page.js';
 
 const DB = process.env.MES_TEST_DATABASE_URL ?? 'postgres://mrpmes@127.0.0.1:5432/mes_shard_01_test';
-const TENANT = '77777777-7777-4777-8777-777777777777';
+const TENANT = '77777777-7777-4777-8777-77777777a001'; // 2026-12-14：独立租户，避免与其他测试文件共享 tenant 并行时互相清库
 
 let pool: Pool;
 let handlers: Map<string, (input: unknown) => Promise<unknown>>;

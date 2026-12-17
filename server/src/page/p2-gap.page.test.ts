@@ -118,7 +118,8 @@ describe('transport/handoff', () => {
     const res = await list({ page: 1, pageSize: 10 });
     expect(res.items[0]!.driverName).toBe('');
     expect(res.items[0]!.driverPhone).toBe('');
-    expect(res.note).toContain('司机姓名/电话老库没有');
+    // 2026-12-14：页面文案按「业务岗不出现『老库』」统一改成「现有数据」，断言同步跟进（行为未变）
+    expect(res.note).toContain('司机姓名/电话现有数据没有');
   });
 
   it('状态按发货日期派生：过去=DELIVERED、今天=IN_TRANSIT、未来=PENDING', async () => {

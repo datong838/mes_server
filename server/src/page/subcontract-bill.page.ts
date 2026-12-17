@@ -95,8 +95,8 @@ export function createSubcontractBillHandlers(pool: Pool): Map<string, HandlerFn
         },
         page, pageSize,
         note: isRk
-          ? '委外入库（收回）：老库 outDoRkdCata 1,985 单。金额已全量对账（明细 数量×结算单价 = 表头 amount，逐单差 0）。'
-          : '委外出库（发出）：老库 outDoCkdCata 1,697 单。**出库侧未做金额对账，故 amount 返回 null**，只给数量与重量，不编金额。',
+          ? '委外入库（收回）：现有数据 outDoRkdCata 1,985 单。金额已全量对账（明细 数量×结算单价 = 表头 amount，逐单差 0）。'
+          : '委外出库（发出）：现有数据 outDoCkdCata 1,697 单。**出库侧未做金额对账，故 amount 返回 null**，只给数量与重量，不编金额。',
       };
     }
 
@@ -250,10 +250,10 @@ export function createSubcontractBillHandlers(pool: Pool): Map<string, HandlerFn
         billDateMax: agg.rows[0]?.last ?? '',
       },
       page, pageSize,
-      note: '委外加工单 = 老库表头 outDoBillCata（1,296 张）+ 表体 outDoBillDet（6,134 行）。'
+      note: '委外加工单 = 现有表头 outDoBillCata（1,296 张）+ 表体 outDoBillDet（6,134 行）。'
         + '金额取表头 totalAmount（单据级权威值），并附 detailAmount 供核对——两者实测逐单差额为 0。'
-        + 'billNo 是老系统业务单号，externalBillNo 是外部单据号（1,288/1,296 有值）。'
-        + 'sourceType 老库无字典，按原始代码返回。',
+        + 'billNo 是现有系统业务单号，externalBillNo 是外部单据号（1,288/1,296 有值）。'
+        + 'sourceType 现有数据没有字典，按原始代码返回。',
     };
   });
 

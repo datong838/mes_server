@@ -58,7 +58,9 @@ beforeAll(async () => {
   needsRepoIds = registry.needsRepositoryIds();
   orphanIds = registry.apiIds().filter((id) => !table.contract.has(id));
 
-  // 打全部「manifest 有条目」的契约 api（136 = 126 注册 + 13 需接库 − 3 幽灵）
+  // 打全部「manifest 有条目」的契约 api。
+  // 2026-12-14：141 = manifest（144 条，全部有 entry）∩ 契约表（594 条）实测结果；
+  // 原写 136 是 12-12 快照前的数，快照里新增了 5 条命令但常量没跟，门禁因此在 HEAD 就红。
   const manifest = JSON.parse(readFileSync(join(HERE, 'handler-manifest.json'), 'utf8')) as {
     entries: Array<{ apiId: string; needsRepository?: boolean; entry: string | null }>;
   };
@@ -84,7 +86,7 @@ beforeAll(async () => {
     } catch { code = 'NON_JSON'; }
     probes.push({ apiId, method: route.method, status: res.status, code, body });
   }
-  expect(probes.length).toBe(136);
+  expect(probes.length).toBe(141);
 });
 
 afterAll(async () => {

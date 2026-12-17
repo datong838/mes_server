@@ -92,10 +92,10 @@ export function createFuturesBookRealityHandlers(pool: Pool): Map<string, Handle
       })),
       available: validTrades > 0,
       reason: validTrades > 0
-        ? '真库存在有效期货成交，可按实际成交办理。'
-        : `真库没有有效期货成交：commodity_trade 共 ${num(c.trades)} 行，其中只有 LEGACY_DEFAULT 占位（0 手 0 价 draft），有效成交 0 笔；`
+        ? '现有数据存在有效期货成交，可按实际成交办理。'
+        : `现有数据没有有效期货成交：commodity_trade 共 ${num(c.trades)} 行，其中只有 LEGACY_DEFAULT 占位（0 手 0 价 draft），有效成交 0 笔；`
           + `trade_settlement ${settlements} 行、settlement_allocation ${num(c.allocations)} 行 —— 没有结算价，也没有保证金分摊。`,
-      note: '期货账本需要逐笔成交、原腿指向与结算价三样原件；真库这三样都没有，因此本页不展示任何本地流水，也不按写死结算价估算浮动盈亏。',
+      note: '期货账本需要逐笔成交、原腿指向与结算价三样原件；现有数据这三样都没有，因此本页不展示任何本地流水，也不按写死结算价估算浮动盈亏。',
     };
   });
 

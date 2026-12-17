@@ -89,9 +89,9 @@ export function createOrderLifecycleSummaryHandlers(pool: Pool): Map<string, Han
           legacyOrderHeads: Number(d?.heads ?? 0),
         },
         dataNote: onlyDraft
-          ? '新实体 sales_order 的 31,734 行全部是 status=draft（迁移快照，未走变更/确认流程）；'
-            + 'sales_order_line 全部 open。所以「已确认订单/已交付批次」这类口径在新实体里还不存在，'
-            + '履约事实只能看老库三张发货表（通知/实发/发货单）。页面不得用 draft 冒充已确认订单。'
+          ? '本系统记录 sales_order 的 31,734 行全部是 status=draft（迁移快照，未走变更/确认流程）；'
+            + 'sales_order_line 全部 open。所以「已确认订单/已交付批次」这类口径在本系统里还不存在，'
+            + '履约事实只能看现有三张发货表（通知/实发/发货单）。页面不得用 draft 冒充已确认订单。'
           : '',
       },
       note: '这是全库口径汇总，供「订单变更与生命周期」页显示真实边界；'

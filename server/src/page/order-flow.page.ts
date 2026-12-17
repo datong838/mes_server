@@ -420,7 +420,7 @@ export function createOrderFlowHandlers(pool: Pool): Map<string, HandlerFn> {
     const { query } = asPageInput(input);
     const workCenter = str(query?.workCenter);
     const shift = str(query?.shift);
-    const date = str(query?.date); // 默认今天；老库有到 2026-11 的完工记录
+    const date = str(query?.date); // 默认今天；现有数据有到 2026-11 的完工记录
     const pageSize = Math.min(500, num(query?.pageSize, 100));
     const tenantId = currentTenantId();
     const where: string[] = ['tenant_id=$1', "kind='legacy.full.produceFinishDetails'"];
@@ -491,7 +491,7 @@ export function createOrderFlowHandlers(pool: Pool): Map<string, HandlerFn> {
       items,
       total: agg.size,
       derivedFrom: 'legacy.full.produceFinishDetails',
-      note: '老库无派工单表，本视图由完工明细按(工序,人,日期)聚合反推；status 一律 done；'
+      note: '现有数据没有派工单表，本视图由完工明细按(工序,人,日期)聚合反推；status 一律 done；'
         + 'skill90d=该操作员本工序近90天出勤天数与累计分钟（statWorkerDaily，无记录为 null）',
     };
   });
@@ -531,7 +531,7 @@ export function createOrderFlowHandlers(pool: Pool): Map<string, HandlerFn> {
             productName: x.product_name ?? '', pcs: Number(x.pcs ?? 0),
             kg: Number(x.kg ?? 0), finishDate: x.finish_date ?? '', qaState: x.qa_state ?? '',
           })),
-          note: '一行 = 该张日报下的一条报工明细；qaState 原样透出（老库无字典）。',
+          note: '一行 = 该张日报下的一条报工明细；qaState 原样透出（现有数据没有字典）。',
         };
       }
       const cnt = await pool.query<{ c: string }>(
@@ -563,7 +563,7 @@ export function createOrderFlowHandlers(pool: Pool): Map<string, HandlerFn> {
         })),
         totalReports: Number(cnt.rows[0]?.c ?? 0),
         page, pageSize,
-        note: '一张日报 = 一条记录（按 sourceDjbh 归并报工明细）。老库没有「生成状态」字段，'
+        note: '一张日报 = 一条记录（按 sourceDjbh 归并报工明细）。现有数据没有「生成状态」字段，'
           + '这里只给明细行数、支数、吨数，以及 qaState=1/2 的行数，不编「排队中/失败」这类状态。',
       };
     }

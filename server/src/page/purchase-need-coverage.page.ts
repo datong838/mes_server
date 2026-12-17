@@ -121,7 +121,7 @@ export function createPurchaseNeedHandlers(pool: Pool): Map<string, HandlerFn> {
       })),
       unitNote: '数量单位 = 材料档案 pubclxx.jldw；**同一张表里 kg 与「件」混在一起，合计不能相加**，所以按单位分组给数。'
         + '两者换算需要单件重量，而 pubclxx.zlbz 实测为空 —— 所以本接口**只给原始单位数量，不给吨**。',
-      coverageNote: '覆盖（库存/在途）与套保台账老库没有对应表：库存表 wlGyStore 记的是型材结存不是铝锭，'
+      coverageNote: '覆盖（库存/在途）与套保台账现有数据没有对应表：库存表 wlGyStore 记的是型材结存不是铝锭，'
         + 'cjAlPrice 是价格序列不是持仓。这两块页面按「来源缺失」展示。',
     };
   });

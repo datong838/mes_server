@@ -70,7 +70,7 @@ export function createAlloyStatsHandlers(pool: Pool): Map<string, HandlerFn> {
     if (!period) {
       return {
         period: '', prevPeriod: '', rows: [], summary: null,
-        note: '老库报工明细（produceFinishDetails）没有业务日期，无法归月。',
+        note: '现有报工明细（produceFinishDetails）没有业务日期，无法归月。',
       };
     }
     const prev = prevMonth(period);

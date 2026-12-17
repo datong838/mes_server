@@ -18,6 +18,13 @@ export interface RolePositionRow {
 }
 
 export const ROLE_POSITION_MAP: RolePositionRow[] = [
+  // 2026-12-13 用户令：办公室实际有人管派工计划（工作内容即计划员），岗位目录补建「计划员」，
+  // 归 ROLE-06（计划员）。两库 position id 不同，各登记一条；build-o1 的 REAL 表也加了同一判定。
+  // TODO(债务)：gen-role-map.py 目前因「未分类：REAL CNC」中止（既有问题），本两条为手补，待生成器修好后重生成。
+  {positionId:'935fa09c-80f1-4fc2-b97d-2f238c0e524a', code:'POS-计划员', name:'计划员', tier:'REAL', roleId:'ROLE-06', basis:'计划员 → 计划员（实际承担派工计划）· shard_01'},
+  {positionId:'6de2b4d6-7001-4d31-9e17-b320924c1135', code:'POS-计划员', name:'计划员', tier:'REAL', roleId:'ROLE-06', basis:'计划员 → 计划员（实际承担派工计划）· 911_probe'},
+  // 2026-12-13 用户令：「企业管理」= 最高权限管理岗（相当于总经理/董事长），归 ROLE-25（经营/厂长）。
+  {positionId:'aea146f7-cfdd-486b-b0c5-33ceb881a3d1', code:'POS-企业管理', name:'企业管理', tier:'REAL', roleId:'ROLE-25', basis:'企业管理 → 经营/厂长（最高权限）· 911_probe'},
   {positionId:'1d475537-a006-52c0-ba51-37dfeecb002c', code:'1', name:'车间主任', tier:'REAL', roleId:'ROLE-07', basis:'车间主任 → 生产主管（管整个车间）'},
   {positionId:'89476f9a-d549-588c-a086-c9c0a297a2c3', code:'10', name:'技术科副主管', tier:'REAL', roleId:'ROLE-05', basis:'技术科副主管 → 工艺负责人'},
   {positionId:'d42c50a3-2040-5a55-be1a-08dd76604a38', code:'11', name:'技术工程师', tier:'REAL', roleId:'ROLE-05', basis:'技术工程师 → 工艺负责人（技术科，非产品设计）'},
@@ -61,7 +68,7 @@ export const ROLE_POSITION_MAP: RolePositionRow[] = [
   {positionId:'e379d706-b172-5620-a4be-2b671d2a24cf', code:'CNC技术员', name:'CNC技术员', tier:'LEG', roleId:'ROLE-09', basis:'工序操作岗（带技术员后缀，实为机床操作）→ 操作工'},
   {positionId:'76b6a0eb-a246-50f3-9b81-c99c3f70cd8d', code:'LEGACY_DEFAULT_position', name:'LEGACY_DEFAULT_position', tier:'LEG', roleId:'NONE', basis:'纯迁移锚点（无真实岗位语义），不得映射到任何角色'},
   {positionId:'a94cba8c-3538-5713-9ad2-58a98223c503', code:'MES系统支持', name:'MES系统支持', tier:'LEG', roleId:'ROLE-24', basis:'MES 系统支持 → 系统管理员'},
-  {positionId:'03558048-128f-5ae6-999f-902ee38f7b48', code:'主任', name:'主任', tier:'LEG', roleId:'ROLE-07', basis:'主任 → 生产主管（老系统车间主任）'},
+  {positionId:'03558048-128f-5ae6-999f-902ee38f7b48', code:'主任', name:'主任', tier:'LEG', roleId:'ROLE-07', basis:'主任 → 生产主管（现有系统车间主任）'},
   {positionId:'ddbafea9-4b8c-5807-b073-05f721bd1a99', code:'主机手', name:'主机手', tier:'LEG', roleId:'ROLE-09', basis:'挤压主机手 → 操作工'},
   {positionId:'f21f7f8e-73f5-5904-8310-97bb8b951007', code:'主校直', name:'主校直', tier:'LEG', roleId:'ROLE-09', basis:'校直工序 → 操作工'},
   {positionId:'14511a6c-6a6b-52cf-9cdf-58411c5d7fbc', code:'产销专员', name:'产销专员', tier:'LEG', roleId:'ROLE-01', basis:'产销专员 → 销售业务员'},

@@ -278,7 +278,7 @@ export function createFinanceHandlers(pool: Pool): Map<string, HandlerFn> {
       inCount: receive.cnt,
       outCount: pay.cnt,
       closingPayableEstimate: round2(Number(opening.rows[0]?.s ?? 0) + pay.amt - receive.amt),
-      source: ['legacy.full.hkhl', 'legacy.full.yfkqcye'],
+      source: ['资金流水', '应付余额账本'],
     };
   });
 
@@ -301,7 +301,7 @@ export function createFinanceHandlers(pool: Pool): Map<string, HandlerFn> {
     return {
       items: r.rows.map((x) => ({ id: x.key, ...x.doc })),
       total: Number(cnt.rows[0]?.c ?? 0), page, pageSize,
-      note: '老库 hkhl 汇率实测 100% 为 1（1,601/1,601），无外币流水；核销为新增能力',
+      note: '现有数据 hkhl 汇率实测 100% 为 1（1,601/1,601），无外币流水；核销为新增能力',
     };
   });
 
@@ -594,7 +594,7 @@ export function createFinanceHandlers(pool: Pool): Map<string, HandlerFn> {
       issuedOn: str(b.issuedOn) ?? new Date().toISOString().slice(0, 10),
       registeredAt: new Date().toISOString(), registeredBy: currentTenantId(),
       status: 'issued', version: '1',
-      _note: '老库 sailBillCat 为 0 行（无开票单头），此单为新登记实体',
+      _note: '现有数据 sailBillCat 为 0 行（无开票单头），此单为新登记实体',
     };
     await store.insert(KIND_INVOICE, invoiceNo, doc);
     return { ...doc, id: invoiceNo };
@@ -621,7 +621,7 @@ export function createFinanceHandlers(pool: Pool): Map<string, HandlerFn> {
         audit: auditMap.get(x.period) ?? null,
       })),
       total: r.rows.length,
-      note: 'period 取 billId 前 6 位（YYYYMM）；老库无开票单头，无法按开票日期分期间',
+      note: 'period 取 billId 前 6 位（YYYYMM）；现有数据没有开票单头，无法按开票日期分期间',
     };
   });
 
@@ -764,7 +764,7 @@ export function createFinanceHandlers(pool: Pool): Map<string, HandlerFn> {
       latest: prices[0] ?? null,
       closings: closings.map((c) => ({ id: c.key, ...c.doc })),
       _noLegacyPosition: true,
-      note: '老库 futureDetails=0 / futureReport=0，无期货持仓与套保台账；本页只提供铝价与自建平仓记录',
+      note: '现有数据 futureDetails=0 / futureReport=0，无期货持仓与套保台账；本页只提供铝价与自建平仓记录',
     };
   });
 

@@ -41,6 +41,135 @@ const PENDING_TABLES = [
   'equipment_maintenance_assignment',
 ] as const;
 
+/**
+ * 角色族指标卡的真值（2026-12-13 用户令：任何业务数字不许写死，指标卡也不能全「—」）。
+ *
+ * 只给**口径明确、能逐项说清来源**的角色；未列出的角色返回空数组，前端保持原样，
+ * 绝不为了填满卡片而编数。
+ *
+ * ROLE-25「企业管理」= 最高权限管理岗（总经理/董事长级）：看的是全厂跨部门卡点，
+ * 与 `ai/role-facts.ts` 的 ROLE-25 分支同源同口径（一处改，两处一致）。
+ */
+async function roleMetrics(
+  pool: Pool,
+  tenantId: string,
+  roleId: string,
+): Promise<Array<{ label: string; value: number; note: string; href?: string }>> {
+  // ── 计划（ROLE-06）：未交订单与排产覆盖 ─────────────────────────
+  // 与 ai/role-facts.ts ROLE-06 分支同口径；数字全部现算，不缓存。
+  if (roleId === 'ROLE-06') {
+    const del = await pool.query<{ pend: string; with_sch: string }>(
+      `with pend as (
+         select btrim(doc->>'wfddbh') as o
+           from records_data
+          where tenant_id = $1 and kind = 'legacy.full.khddnr'
+          group by 1
+         having coalesce(sum(nullif(doc->>'sjfhsl','')::numeric), 0) > 0
+            and coalesce(sum(nullif(doc->>'sjfhsl','')::numeric), 0)
+              < coalesce(sum(nullif(doc->>'dhsl','')::numeric), 0)
+       ), sch as (
+         select distinct btrim(doc->>'wfddbh') as o
+           from records_data where tenant_id = $1 and kind = 'legacy.full.khddcpzpgxb'
+       )
+       select count(*)::text as pend, count(sch.o)::text as with_sch
+         from pend left join sch on sch.o = pend.o`,
+      [tenantId],
+    );
+    const pend = Number(del.rows[0]?.pend ?? 0);
+    const withSch = Number(del.rows[0]?.with_sch ?? 0);
+    return [
+      { label: '未交订单', value: pend, note: 'khddnr 按工单汇总：已发 > 0 且 已发 < 订货 的订单数', href: '/planning/calendar' },
+      { label: '无排产记录', value: Math.max(pend - withSch, 0), note: '上述未交订单中，khddcpzpgxb 查不到排产工序的张数（需先补排产）', href: '/planning/calendar' },
+      { label: '已有排产工序', value: withSch, note: '上述未交订单中，已有排产工序可往下派工的张数', href: '/production/demand-allocation' },
+    ];
+  }
+
+  // ── 采购（ROLE-13 采购员 / ROLE-14 采购主管）：到货未收满 ─────────
+  if (roleId === 'ROLE-13' || roleId === 'ROLE-14') {
+    const r = await pool.query<{ rows: string; short: string; cgdh: string; short_cgdh: string; sup: string; short_sup: string }>(
+      `select count(*)::text as rows,
+              count(*) filter (where coalesce(nullif(doc->>'shsl','')::numeric, 0)
+                                 < coalesce(nullif(doc->>'cgsl','')::numeric, 0))::text as short,
+              count(distinct doc->>'cgdh')::text as cgdh,
+              count(distinct doc->>'cgdh') filter (where coalesce(nullif(doc->>'shsl','')::numeric, 0)
+                                 < coalesce(nullif(doc->>'cgsl','')::numeric, 0))::text as short_cgdh,
+              count(distinct doc->>'khdm')::text as sup,
+              count(distinct doc->>'khdm') filter (where coalesce(nullif(doc->>'shsl','')::numeric, 0)
+                                 < coalesce(nullif(doc->>'cgsl','')::numeric, 0))::text as short_sup
+         from records_data where tenant_id = $1 and kind = 'legacy.full.cljhcgdnr'`,
+      [tenantId],
+    );
+    const v = r.rows[0];
+    return [
+      { label: '未收满行', value: Number(v?.short ?? 0), note: `到货明细 ${Number(v?.rows ?? 0).toLocaleString('zh-CN')} 行中实收 < 采购量的行数`, href: '/purchase/order-review' },
+      { label: '未收满采购单', value: Number(v?.short_cgdh ?? 0), note: `全部采购单 ${Number(v?.cgdh ?? 0).toLocaleString('zh-CN')} 张中，仍欠量的单数`, href: '/purchase/order-review' },
+      { label: '未收满供应商', value: Number(v?.short_sup ?? 0), note: `全部供应商 ${Number(v?.sup ?? 0).toLocaleString('zh-CN')} 家中，仍有欠量的家数`, href: '/purchase/journeys' },
+    ];
+  }
+
+  if (roleId !== 'ROLE-25') return [];
+
+  // ① 交付端：未交订单总数 与 其中无排产记录数（口径同 ROLE-06 / role-facts）
+  const del = await pool.query<{ pend: string; with_sch: string }>(
+    `with pend as (
+       select btrim(doc->>'wfddbh') as o
+         from records_data
+        where tenant_id = $1 and kind = 'legacy.full.khddnr'
+        group by 1
+       having coalesce(sum(nullif(doc->>'sjfhsl','')::numeric), 0) > 0
+          and coalesce(sum(nullif(doc->>'sjfhsl','')::numeric), 0)
+            < coalesce(sum(nullif(doc->>'dhsl','')::numeric), 0)
+     ), sch as (
+       select distinct btrim(doc->>'wfddbh') as o
+         from records_data where tenant_id = $1 and kind = 'legacy.full.khddcpzpgxb'
+     )
+     select count(*)::text as pend, count(sch.o)::text as with_sch
+       from pend left join sch on sch.o = pend.o`,
+    [tenantId],
+  );
+  const pend = Number(del.rows[0]?.pend ?? 0);
+  const withSch = Number(del.rows[0]?.with_sch ?? 0);
+
+  // ② 采购端：到货明细中未收满行数
+  const buy = await pool.query<{ rows: string; short: string }>(
+    `select count(*)::text as rows,
+            count(*) filter (
+              where coalesce(nullif(doc->>'shsl','')::numeric, 0)
+                  < coalesce(nullif(doc->>'cgsl','')::numeric, 0))::text as short
+       from records_data where tenant_id = $1 and kind = 'legacy.full.cljhcgdnr'`,
+    [tenantId],
+  );
+
+  // ③ 生产端：全厂近 90 天报工笔数（管理岗看全厂，不看本人）
+  const lab = await pool.query<{ reports: string }>(
+    `select count(*)::text as reports
+       from labor_entry l join production_report r on r.id = l.report_id
+      where l.tenant_id = $1 and r.business_date >= current_date - interval '90 days'`,
+    [tenantId],
+  );
+
+  return [
+    {
+      label: '未交订单无排产',
+      value: Math.max(pend - withSch, 0),
+      note: `未交订单 ${pend.toLocaleString('zh-CN')} 张中，无排产工序（现场无工序可执行）的张数`,
+      href: '/planning/calendar',
+    },
+    {
+      label: '采购未收满行',
+      value: Number(buy.rows[0]?.short ?? 0),
+      note: `到货明细 ${Number(buy.rows[0]?.rows ?? 0).toLocaleString('zh-CN')} 行中，实收 < 采购量的行数`,
+      href: '/purchase/order-review',
+    },
+    {
+      label: '全厂近90天报工',
+      value: Number(lab.rows[0]?.reports ?? 0),
+      note: 'labor_entry × production_report，近 90 天全厂报工笔数',
+      href: '/production/output-summary',
+    },
+  ];
+}
+
 export function createRoleWorkbenchHandlers(pool: Pool): Map<string, HandlerFn> {
   const routes = new Map<string, HandlerFn>();
 
@@ -84,11 +213,12 @@ export function createRoleWorkbenchHandlers(pool: Pool): Map<string, HandlerFn> 
               p.code,
               p.name,
               coalesce(d.name, '未分部门')                       as department,
-              count(distinct a.employee_id)::text                 as headcount
+              count(distinct e.id)::text                          as headcount
          from position p
          left join department d on d.id = p.department_id
          left join employment_assignment a
                 on a.position_id = p.id and a.tenant_id = $1
+         left join employee e on e.id = a.employee_id and e.status = 'active'
         where p.id = any($2::uuid[])
         group by p.id, p.code, p.name, d.name`,
       [tenantId, ids],
@@ -110,6 +240,7 @@ export function createRoleWorkbenchHandlers(pool: Pool): Map<string, HandlerFn> 
     const headRow = await pool.query<{ n: string }>(
       `select count(distinct a.employee_id)::text as n
          from employment_assignment a
+         join employee e on e.id = a.employee_id and e.status = 'active'
         where a.tenant_id = $1 and a.position_id = any($2::uuid[])`,
       [tenantId, ids],
     );
@@ -118,6 +249,7 @@ export function createRoleWorkbenchHandlers(pool: Pool): Map<string, HandlerFn> 
       `select coalesce(d.name, '未分部门') as name,
               count(distinct a.employee_id)::text as n
          from employment_assignment a
+         join employee e on e.id = a.employee_id and e.status = 'active'
          join position p on p.id = a.position_id
          left join department d on d.id = p.department_id
         where a.tenant_id = $1 and a.position_id = any($2::uuid[])
@@ -142,6 +274,7 @@ export function createRoleWorkbenchHandlers(pool: Pool): Map<string, HandlerFn> 
       departments: deptRows.rows.map((r) => ({name: r.name, headcount: Number(r.n)})),
       pendingSupported,
       pendingRows,
+      metrics: await roleMetrics(pool, tenantId, roleId),
       note: pendingSupported
         ? '派工表已有数据，可按岗位接待办'
         : '库内无岗位待办：5 张派工表全 0 行，production_order 无责任岗字段（页面应显示空态，不放假任务）',

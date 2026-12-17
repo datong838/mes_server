@@ -141,7 +141,7 @@ export function createMaterialOutboundListHandlers(pool: Pool): Map<string, Hand
       returnCount: Number(agg.rows[0]?.ret ?? 0),
       dateRange: { from: agg.rows[0]?.d1 ?? '', to: agg.rows[0]?.d2 ?? '' },
       page, pageSize,
-      note: '老库 clckdml（一行一单）。出库类型与记账状态按 pubdmxx 字典翻译（CKLX / JZZT）；'
+      note: '现有数据 clckdml（一行一单）。出库类型与记账状态按 pubdmxx 字典翻译（CKLX / JZZT）；'
         + '字典缺失的代码原样返回空名称，不推断。本端点只读，不产生任何出库或库存变动。',
     };
   });

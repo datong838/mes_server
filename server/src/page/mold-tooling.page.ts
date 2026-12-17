@@ -218,6 +218,8 @@ export function createMoldToolingHandlers(pool: Pool): Map<string, HandlerFn> {
         finishedAt,
         isOpen: finishedAt === '',
         amount: round2(n(d.amount)),
+        // P10/F33：费用缺值标记（n() 默认 0，需区分「真 0」与「没填」——老库空串/undefined 才算没填）
+        hasAmount: d.amount !== undefined && d.amount !== null && String(d.amount).trim() !== '',
         receiver: String(d.jsr ?? ''),
         maker: String(d.zdr ?? ''),
         source: 'legacy.full.modelInOut',
@@ -257,6 +259,8 @@ export function createMoldToolingHandlers(pool: Pool): Map<string, HandlerFn> {
       qualityCount: all.filter((x) => x.category === 'quality').length,
       qualityAmount: round2(all.filter((x) => x.category === 'quality').reduce((s2, x) => s2 + x.amount, 0)),
       openCount: all.filter((x) => x.isOpen).length,
+      // P10/F33：费用缺值行数（页面口径说明用，原来誊写死 32）
+      noAmount: all.filter((x) => !x.hasAmount).length,
       linkedCustomers: new Set(all.map((x) => x.customerCode).filter(Boolean)).size,
       attributed: all.filter((x) => x.customerCode !== '').length,
       unattributed: all.filter((x) => x.customerCode === '').length,
@@ -325,10 +329,10 @@ export function createMoldToolingHandlers(pool: Pool): Map<string, HandlerFn> {
       customerOptions,
       newHandoffs: openR.length,
       filters: { view, moldCode: moldCode || null, customerCode: customerCode || null, keyword: keyword || null },
-      note: '老库 modelInOut 没有"交接人"字段，只有 khdm（外协单位，169/169 命中 pubkhxx 且全是 khlb=02）'
+      note: '现有数据 modelInOut 没有"交接人"字段，只有 khdm（外协单位，169/169 命中 pubkhxx 且全是 khlb=02）'
         + '和 jsr（接收人代码）。inorout 169 行全是 1、值域无字典，不用于判出入。'
         + '原因分类按文本归：含「客户」→ 客户设变；含 不良/断裂/磨损/维修/返修 → 质量返修；其余 → 其他变更。'
-        + '客户归属走 mjdm → wlmz.wlxh → wlmz.khdm：mjdm 去重 57 个全部命中型材表，169 条记录 100% 可归客户。',
+        + '客户归属按「模具代码 → 型材号 → 客户编码」逐级对应：模具代码去重 57 个全部能对到型材，169 条记录 100% 可归到客户。',
     };
   });
 
@@ -406,7 +410,7 @@ export function createMoldToolingHandlers(pool: Pool): Map<string, HandlerFn> {
     const start = (page - 1) * pageSize;
     return {
       items: items.slice(start, start + pageSize), total: items.length, page, pageSize,
-      note: '老库无退役流程表；score<60 建议复评（阈值 60 是业务口径，可按需调整）',
+      note: '现有数据没有退役流程表；score<60 建议复评（阈值 60 是业务口径，可按需调整）',
     };
   });
 
@@ -461,7 +465,7 @@ export function createMoldToolingHandlers(pool: Pool): Map<string, HandlerFn> {
     }));
     return {
       items, total: r.total, page, pageSize,
-      note: '老库无试模表：本页取 mjsyjl 的使用记录（rbdh 日报号 + factMz 模数）；result 无数据源，恒 UNKNOWN',
+      note: '现有数据没有试模表：本页取 mjsyjl 的使用记录（rbdh 日报号 + factMz 模数）；result 无数据源，恒 UNKNOWN',
     };
   });
 
@@ -630,7 +634,7 @@ export function createMoldToolingHandlers(pool: Pool): Map<string, HandlerFn> {
       maintenances: repairs.map((r) => ({ id: r.key, ...(r.doc as Record<string, unknown>) })),
       molds: items.slice(start, start + pageSize),
       total: items.length, page, pageSize,
-      note: 'overdueMaintenance 恒 0：老库无保养计划表（mold 模块只记返修），要算逾期需先建保养周期',
+      note: 'overdueMaintenance 恒 0：现有数据没有保养计划表（mold 模块只记返修），要算逾期需先建保养周期',
     };
   });
 
@@ -777,7 +781,7 @@ export function createMoldToolingHandlers(pool: Pool): Map<string, HandlerFn> {
       },
       filters: { view, keyword: keyword || null, reason: reason || null },
       note: 'mjsyjl 是模具处置登记（每付模具约 1 条），不是使用流水。'
-        + 'mjzt 码值老库无字典，按与 bz 的交叉分布标注为 初始化/技术处置/商务处置/启用报废模具，'
+        + 'mjzt 码值现有数据没有字典，按与 bz 的交叉分布标注为 初始化/技术处置/商务处置/启用报废模具，'
         + '属推断而非字典结论。scbz（生产班组）91% 为空、produceWeight 94% 为 0，如实标缺。',
     };
   });
@@ -845,7 +849,7 @@ export function createMoldToolingHandlers(pool: Pool): Map<string, HandlerFn> {
       molds: recent.slice(start, start + pageSize),
       tasks: tasks.map((t) => ({ id: t.key, ...(t.doc as Record<string, unknown>) })),
       total: usage.size, page, pageSize,
-      note: '老库无模具任务表；tasks 来自新实体 toolingTask，molds 来自 mjsyjl 使用记录',
+      note: '现有数据没有模具任务表；tasks 来自本系统记录 toolingTask，molds 来自 mjsyjl 使用记录',
     };
   });
 

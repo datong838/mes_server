@@ -108,17 +108,29 @@ export function createProductionSourceRealityHandlers(pool: Pool): Map<string, H
     }));
 
     const sourceOrigins = num(c.source_origins);
+    const orderTotal = num(c.production_orders);
+    const draftOrders = num(c.draft_orders);
+    const ordersWithOrigin = num(c.orders_with_origin);
+    const bomMissing = num(c.bom_missing);
+    const fmtN = (v: number) => v.toLocaleString('zh-CN');
+    const draftText = draftOrders === orderTotal
+      ? `全部 draft（${fmtN(draftOrders)} 张）`
+      : `draft ${fmtN(draftOrders)} 张、已发布 ${fmtN(orderTotal - draftOrders)} 张`;
+    // 来源底表按库现算：B06 起由服务端来源发布链路写入，不再写死「0 行」。
+    const originText = sourceOrigins === 0
+      ? 'production_source_origin 0 行（没有任何一张工单记录了「从哪张订单来」）'
+      : `production_source_origin ${fmtN(sourceOrigins)} 行（${fmtN(ordersWithOrigin)} 张工单有来源记录，其余工单仍查不到来源）`;
     return {
       summary: {
-        productionOrders: num(c.production_orders),
-        draftOrders: num(c.draft_orders),
+        productionOrders: orderTotal,
+        draftOrders,
         qtyGt0: num(c.qty_gt0),
         qtyZero: num(c.qty_zero),
-        bomMissing: num(c.bom_missing),
+        bomMissing,
         specMissing: num(c.spec_missing),
         routeMissing: num(c.route_missing),
         sourceOrigins,
-        ordersWithOrigin: num(c.orders_with_origin),
+        ordersWithOrigin,
         salesOrders: num(c.sales_orders),
         specs: num(c.specs),
         specRevisions: num(c.spec_revisions),
@@ -126,16 +138,20 @@ export function createProductionSourceRealityHandlers(pool: Pool): Map<string, H
       },
       orders,
       orderListNote: '按交期倒序取最近 20 张有计划量的真实工单；计划量为 0 的工单不入列表。',
-      // 来源追溯 0 行 → 本页任何「编制/批准/发布」都没有前置原件。
+      // 本页编制/批准/发布仍为页面演练，正式落库走服务端来源发布端点（page/production-source/*）。
       authoringAvailable: false,
       authoringBlockedReason:
-        `真库没有来源追溯与齐套依据，不能发布：production_source_origin 0 行（${num(c.orders_with_origin)} 张工单有来源记录）、`
-        + `bom_revision_id 空 ${num(c.bom_missing).toLocaleString('zh-CN')} / ${num(c.production_orders).toLocaleString('zh-CN')} 张，`
-        + `工单状态全部为 draft（${num(c.draft_orders).toLocaleString('zh-CN')} 张）。`,
-      note: `生产工单 ${num(c.production_orders).toLocaleString('zh-CN')} 张（全部 draft，有计划量 ${num(c.qty_gt0).toLocaleString('zh-CN')} 张）、`
-        + `产品规格 ${num(c.specs).toLocaleString('zh-CN')}（规格版本 ${num(c.spec_revisions).toLocaleString('zh-CN')}）、`
-        + `工艺路线版本 ${num(c.route_revisions).toLocaleString('zh-CN')}、销售订单 ${num(c.sales_orders).toLocaleString('zh-CN')}。`
-        + `而来源追溯 ${sourceOrigins} 条、有来源的工单 ${num(c.orders_with_origin)} 张 —— 工单在，但查不到它从哪张订单来。`,
+        `本页编制与发布为流程演练，正式来源发布须走服务端来源发布端点（page/production-source/drafts）。`
+        + `当前库内：${originText}；`
+        + `bom_revision_id 空 ${fmtN(bomMissing)} / ${fmtN(orderTotal)} 张；`
+        + `生产工单状态 ${draftText}。`,
+      note: `生产工单 ${fmtN(orderTotal)} 张（${draftText}，有计划量 ${fmtN(num(c.qty_gt0))} 张）、`
+        + `产品规格 ${fmtN(num(c.specs))}（规格版本 ${fmtN(num(c.spec_revisions))}）、`
+        + `工艺路线版本 ${fmtN(num(c.route_revisions))}、销售订单 ${fmtN(num(c.sales_orders))}。`
+        + `来源追溯 ${fmtN(sourceOrigins)} 条、有来源的工单 ${fmtN(ordersWithOrigin)} 张`
+        + (sourceOrigins > 0
+          ? '（由服务端来源发布链路写入）；其余工单仍查不到它从哪张订单来。'
+          : ' —— 工单在，但查不到它从哪张订单来。'),
     };
   });
 

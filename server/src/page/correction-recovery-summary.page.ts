@@ -101,7 +101,7 @@ export function createCorrectionRecoverySummaryHandlers(pool: Pool): Map<string,
       },
       note: '更正与恢复的契约表 14 张全部 0 行（更正计划 / 应用 / 范围 / 载荷 / 领域绑定 / '
         + '工程变更计划与目标 / 盘点差异调整 / 工资调整 / 报工更正 / 实物更正 / 劳动成本处理 / 核销反向），'
-        + '老库也没有独立更正单表（billCancel、wlztz、wlpdjl 等只有 1 行 schema 探针）。'
+        + '现有数据也没有独立更正单表（billCancel、wlztz、wlpdjl 等只有 1 行 schema 探针）。'
         + '可以更正、但从未被更正的业务底数是真的：报工记录、日工时、付款明细、盘点单及其明细。'
         + '本页的五个更正家族与所有 DRILL- 编号均为办理流程演练，不是任何一次真实更正结果。',
     };

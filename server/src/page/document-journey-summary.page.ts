@@ -74,7 +74,7 @@ export function createDocumentJourneySummaryHandlers(pool: Pool): Map<string, Ha
         latestUpload: String(x.latest_upload ?? ''),
         siteName: String(x.site_name ?? ''),
       },
-      note: '文件来自老库 docFileDetails（22 行，待审 18 / 已审 4，全部 A0 版，上传 2023-05-22）；'
+      note: '文件来自现有数据 docFileDetails（22 行，待审 18 / 已审 4，全部 A0 版，上传 2023-05-22）；'
         + 'kb_article 0 行（知识库没有文章）、report_output_job 0 行（没有受控输出任务）；'
         + '新库 document 只有 2 行且都是 draft（其中 1 行是 LEGACY 锚点），不当作业务单据。',
     };

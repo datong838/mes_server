@@ -71,7 +71,7 @@ export function createExpensesSummaryHandlers(pool: Pool): Map<string, HandlerFn
       },
       note: '费用域一条数据都没有：expense_document、expense_lifecycle_control、expense_lifecycle_event、'
         + 'transport_freight_expense_application、commission_expense_allocation、'
-        + 'mold_maintenance_expense_allocation 全部 0 行；老库的其他销售费用目录/明细也只有 1 行 schema 探针，'
+        + 'mold_maintenance_expense_allocation 全部 0 行；现有的其他销售费用目录/明细也只有 1 行 schema 探针，'
         + '没有真实费用数据被导入。本页的费用出生、使用资格、已发生成本与付款均为办理流程演练。',
     };
   });

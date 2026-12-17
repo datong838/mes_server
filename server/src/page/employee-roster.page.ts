@@ -17,6 +17,7 @@ import type { Pool } from 'pg';
 import type { HandlerFn } from '../http/server.js';
 import { asPageInput } from './page-support.js';
 import { currentTenantId } from '../http/request-context.js';
+import { ROLE_POSITION_MAP } from './role-position-map.js';
 
 export interface EmployeeRosterRouteDef {
   path: string;
@@ -33,6 +34,7 @@ interface Row {
   name: string | null;
   department: string | null;
   status: string | null;
+  positions: Array<{ id: string; code: string | null; name: string | null; department: string | null; kind: string | null }> | null;
 }
 
 export function createEmployeeRosterHandlers(pool: Pool): Map<string, HandlerFn> {
@@ -85,7 +87,22 @@ export function createEmployeeRosterHandlers(pool: Pool): Map<string, HandlerFn>
     );
 
     const list = await pool.query<Row>(
-      `select e.code, e.name, coalesce(d.name, '未分部门') as department, e.status
+      `select e.code, e.name, coalesce(d.name, '未分部门') as department, e.status,
+              coalesce((
+                select json_agg(json_build_object(
+                         'id', p.id,
+                         'code', p.code,
+                         'name', p.name,
+                         'department', coalesce(pd.name, '未分部门'),
+                         'kind', a.assignment_kind)
+                       order by (a.assignment_kind = 'primary') desc, a.valid_from)
+                  from employment_assignment a
+                  join position p on p.id = a.position_id
+                  left join department pd on pd.id = p.department_id
+                 where a.employee_id = e.id
+                   and a.tenant_id = e.tenant_id
+                   and (a.valid_to is null or a.valid_to >= current_date)
+              ), '[]'::json) as positions
          from employee e
          left join department d on d.id = e.department_id
         where e.tenant_id = $1
@@ -118,13 +135,22 @@ export function createEmployeeRosterHandlers(pool: Pool): Map<string, HandlerFn>
         name: r.name ?? '',
         department: r.department ?? '未分部门',
         status: r.status ?? '',
+        /** P11：本人有效任职（employment_assignment，valid_to 为空或未过期）——登录页岗位下拉只许从这里选 */
+        positions: (r.positions ?? []).map((p) => ({
+          id: p.id,
+          code: p.code ?? '',
+          name: p.name ?? '',
+          department: p.department ?? '未分部门',
+          kind: p.kind ?? '',
+          // 岗位→25 角色族唯一来源（role-position-map，O1 定版）；NONE 表示确实没有对应视图
+          roleId: ROLE_POSITION_MAP.find((m) => m.positionId === p.id)?.roleId ?? 'NONE',
+        })),
       })),
-      note: '人员与部门取自 employee / department 真实表（在岗 3,460 / 离职 570）。'
-        + '岗位（ROLE-01..25）与员工之间还没有映射：user_account 466 行的 employee_id 全部为空、'
-        + 'user_role 只有 5 行，所以页面不按岗位列人，也不显示「某岗位的负责人」。'
-        + '登录人只能从这份真实名册里选，不再有写死的示例姓名。'
-        + '注意员工主档本身不规范：' + '3,011 人落在 LEGACY_DEFAULT_department（迁移兜底部门），'
-        + '部分姓名是数字或把备注写进了姓名字段 —— 这是老系统原样数据，按部门筛选后再选人。',
+      note: `人员与部门取自 employee / department 真实表（在岗 ${Number(c?.active ?? 0).toLocaleString('zh-CN')} / `
+        + `离职 ${Number(c?.left ?? 0).toLocaleString('zh-CN')}）。`
+        + '岗位由 employment_assignment 现有数据任职给出，登录页选人后只许选本人在职岗位，不再自由选岗。'
+        + '员工主档本身不规范：相当一部分人落在 LEGACY_DEFAULT_department（迁移兜底部门），'
+        + '部分姓名把备注写进了姓名字段 —— 这是现有系统原样数据，按部门筛选后再选人。',
     };
   });
 

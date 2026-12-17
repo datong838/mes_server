@@ -121,7 +121,7 @@ export class LlmError extends Error {
 export async function callLlm(
   cfg: AiConfig,
   messages: LlmMessage[],
-  opts: { timeoutMs?: number; temperature?: number } = {},
+  opts: { timeoutMs?: number; temperature?: number; maxTokens?: number } = {},
 ): Promise<LlmResult> {
   if (!cfg.enabled) throw new LlmError('AI_MODULE_DISABLED', 'AI 模块未启用（无 .env 或 MES_AI_ENABLED=false）', 503);
   const timeoutMs = opts.timeoutMs ?? 60_000;
@@ -139,7 +139,9 @@ export async function callLlm(
         // 推理模型（deepseek-v4-flash 等）不传 max_tokens 时默认上限太短：
         // 全部 token 花在 reasoning_content、content 为空（实测 PONG 用了 132 completion）。
         // 给足上限让 answer 出来；非推理模型不受影响。
-        max_tokens: 4096,
+        // 2026-12-13 L2 演练：ROLE-25（跨部门长事实）与 ROLE-04 出现 content 空返回——
+        // 4096 被 reasoning 吃光。提到 8192，并让空返回带 finish_reason 便于诊断。
+        max_tokens: opts.maxTokens ?? 8192,
       }),
       signal: controller.signal,
     });
@@ -149,12 +151,16 @@ export async function callLlm(
       throw new LlmError('AI_HTTP_ERROR', `provider HTTP ${res.status}（key 已遮蔽；body 前 200 字：${text.slice(0, 200)}）`, 502);
     }
     const d = (await res.json()) as {
-      choices?: Array<{ message?: { content?: string } }>;
+      choices?: Array<{ message?: { content?: string; reasoning_content?: string }; finish_reason?: string }>;
       usage?: { prompt_tokens?: number; completion_tokens?: number; prompt_cache_hit_tokens?: number };
     };
     const content = d.choices?.[0]?.message?.content;
     if (typeof content !== 'string' || content.length === 0) {
-      throw new LlmError('AI_BAD_RESPONSE', 'provider 返回体无 content');
+      const fr = d.choices?.[0]?.finish_reason ?? '未知';
+      const rc = (d.choices?.[0]?.message?.reasoning_content ?? '').length;
+      const done = d.usage?.completion_tokens ?? 0;
+      throw new LlmError('AI_BAD_RESPONSE',
+        `provider 返回体无 content（finish_reason=${fr}，reasoning ${rc} 字，completion ${done} tokens）`);
     }
     return {
       content,

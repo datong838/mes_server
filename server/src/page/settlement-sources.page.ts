@@ -65,8 +65,8 @@ const KIND_META: Array<{
     truth: 'legacy',
     blockedReason: '',
     missing: [],
-    note: '老库 clrkdml/clrkdnr：量 sl、单价 dj、税率 tax、金额 je、税额 se 齐；'
-      + '新库已承接 4,610/9,808 行，但采购订单行 unit_price 全空，故价税取老库明细。行版本用内容哈希（老库无版本列）。',
+    note: '现有数据 clrkdml/clrkdnr：量 sl、单价 dj、税率 tax、金额 je、税额 se 齐；'
+      + '新库已承接 4,610/9,808 行；D-85 已把 5,244 行 confirmed 修订回填采购订单行主表（3,965 行 pending 保持空），本类价税仍与原单据明细一致，行版本用内容哈希（现有数据没有版本列）。',
   },
   {
     kind: 'subcontract',
@@ -75,7 +75,7 @@ const KIND_META: Array<{
     truth: 'legacy',
     blockedReason: '',
     missing: ['unitPrice', 'uom'],
-    note: '老库 outDoRkdCata：数量 iQuantity、重量 iWeight、金额 amount（实测 0）；'
+    note: '现有数据 outDoRkdCata：数量 iQuantity、重量 iWeight、金额 amount（实测 0）；'
       + '无单价、无单位（单位不是本表字段，物料主数据也无物料码可关联）。新库 subcontract_receipt 只承接了 1 行。',
   },
   {
@@ -83,9 +83,9 @@ const KIND_META: Array<{
     label: '运输结算',
     direction: 'payable',
     truth: '',
-    blockedReason: '真库无运输结算承载表：yfwlztz 77 行是金额调整（无运单/承运方/里程），xsfhdml 只有运输方式与车牌、没有运费金额。',
+    blockedReason: '现有数据没有运输结算承载表：yfwlztz 77 行是金额调整（无运单/承运方/里程），xsfhdml 只有运输方式与车牌、没有运费金额。',
     missing: ['docNo', 'quantity', 'unitPrice', 'taxRate'],
-    note: '本类不渲染量价表，只在页面显示"真库无承载单据（运输结算）"。',
+    note: '本类不渲染量价表，只在页面显示"现有数据没有承载单据（运输结算）"。',
   },
   {
     kind: 'delivery',
@@ -94,7 +94,7 @@ const KIND_META: Array<{
     truth: 'new',
     blockedReason: '',
     missing: [],
-    note: '新库 delivery/delivery_line（承接自老库 fhdml 20,823 张，delivery_no ↔ fhdh 全对上）：'
+    note: '新库 delivery/delivery_line（承接自现有数据 fhdml 20,823 张，delivery_no ↔ fhdh 全对上）：'
       + '数量 quantity、单位 uom_id、行版本 row_version 都是真的；价税经 sales_order_line，45,308/55,007 行有单价。',
   },
   {
@@ -104,7 +104,7 @@ const KIND_META: Array<{
     truth: 'legacy',
     blockedReason: '',
     missing: ['taxRate'],
-    note: '老库 xsfhdml.thbs=\'1\' 810 张 + xsfhdnr 明细（量 fhsl、价 fhjg、物料 wldm）；'
+    note: '现有数据 xsfhdml.thbs=\'1\' 810 张 + xsfhdnr 明细（量 fhsl、价 fhjg、物料 wldm）；'
       + '新库未承接。thjlml/thjlnr 各只有 1 行（实质空表），不当主表用。',
   },
   {
@@ -114,25 +114,25 @@ const KIND_META: Array<{
     truth: 'legacy',
     blockedReason: '',
     missing: [],
-    note: '老库 clrkdml.returnFlag=\'1\' 仅 4 张 + clrkdnr 明细；新库未承接。样本量 4 张，页面须显性标注总量。',
+    note: '现有数据 clrkdml.returnFlag=\'1\' 仅 4 张 + clrkdnr 明细；新库未承接。样本量 4 张，页面须显性标注总量。',
   },
   {
     kind: 'allowance',
     label: '折让',
     direction: 'receivable',
     truth: '',
-    blockedReason: '真库无折让审批表：yfwlztz 77 行形态是金额调整（无审批回执、无原财务行、无原价税快照），inspectSelection 要求的三条断言链（approvedReceiptId / originalLine / originalPriceSnapshot / approvalPolicy）整条不存在。',
+    blockedReason: '现有数据没有折让审批表：yfwlztz 77 行形态是金额调整（无审批回执、无原财务行、无原价税快照），inspectSelection 要求的三条断言链（approvedReceiptId / originalLine / originalPriceSnapshot / approvalPolicy）整条不存在。',
     missing: ['approvedReceiptId', 'originalLine', 'originalPriceSnapshot', 'approvalPolicy'],
-    note: '本类不渲染量价表，只显示"真库无承载单据（折让审批）"。',
+    note: '本类不渲染量价表，只显示"现有数据没有承载单据（折让审批）"。',
   },
   {
     kind: 'financial_adjustment',
     label: '财务差异调整',
     direction: '',
     truth: '',
-    blockedReason: '真库无财务差异承载表：czrz 19,124 行是操作日志（xname/xdatetime/cs1..5），不是财务行；原财务行、价税快照、来源闭包、差异依据全缺。',
+    blockedReason: '现有数据没有财务差异承载表：czrz 19,124 行是操作日志（xname/xdatetime/cs1..5），不是财务行；原财务行、价税快照、来源闭包、差异依据全缺。',
     missing: ['sourceFinancialLineId', 'priceSnapshotId', 'originalSourceClosure', 'differenceProof'],
-    note: '本类不渲染量价表，只显示"真库无承载单据（财务差异）"。',
+    note: '本类不渲染量价表，只显示"现有数据没有承载单据（财务差异）"。',
   },
 ];
 
@@ -351,8 +351,8 @@ export function createSettlementSourcesHandlers(pool: Pool): Map<string, Handler
         kinds,
         evidence: await evidence(tenantId),
         historyComplete: false,
-        note: '8 类来源逐类对真库：5 类有真行、3 类无承载表。'
-          + '已结算历史（每行已结多少）老库无回指表、新库 trade_settlement/settlement_allocation 全 0 行，'
+        note: '8 类来源逐类对现有数据：5 类有真行、3 类无承载表。'
+          + '已结算历史（每行已结多少）现有数据没有回指表、新库 trade_settlement/settlement_allocation 全 0 行，'
           + '所以 historyComplete 一律 false —— 可结余量算不出来，页面按"历史全集未采齐"显式阻断，不补 0。',
       };
     }
@@ -394,7 +394,7 @@ export function createSettlementSourcesHandlers(pool: Pool): Map<string, Handler
       missing: meta.missing,
       note: meta.note,
       historyComplete: false,
-      uomOrigin: kind === 'subcontract' ? 'none' : 'item.primary_uom_id（老库明细无单位列，取物料主单位）',
+      uomOrigin: kind === 'subcontract' ? 'none' : 'item.primary_uom_id（现有明细无单位列，取物料主单位）',
       partnerOrigin: 'business_partner.code 解析',
       rows: rows.rows.map((r: Record<string, unknown>) => ({
         id: str(r.id),

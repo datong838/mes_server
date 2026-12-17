@@ -118,7 +118,7 @@ export function createProcessStandardHandlers(pool: Pool): Map<string, HandlerFn
         updatedAt: x.updated_at,
       })),
       total, page, pageSize,
-      note: '标准成品率 = 工艺应达成的产出率（%）；老系统 productionrate 表存在但 0 行，本表为新建档，不来自历史迁移。',
+      note: '标准成品率 = 工艺应达成的产出率（%）；现有系统 productionrate 表 0 行，本表已承接老库物料级成品率 wlmz.qcRate 的非零真实值（0/NULL 未补录，待业务确认），其余由工艺岗维护。',
     };
   });
 
@@ -202,7 +202,7 @@ export function createProcessStandardHandlers(pool: Pool): Map<string, HandlerFn
         note: x.note ?? '',
       })),
       total, page, pageSize,
-      note: '单支重 = 每支重量(kg)；老库 pubclxx.gg 格式自由无法推导，本表为新建档。',
+      note: '单支重 = 每支重量(kg)；现有数据 pubclxx.gg 格式自由无法推导，本表为新建档。',
     };
   });
 

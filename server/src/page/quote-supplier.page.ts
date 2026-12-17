@@ -232,7 +232,7 @@ export function createQuoteSupplierHandlers(pool: Pool): Map<string, HandlerFn> 
       customers: custs.rows.map((c) => ({ code: c.code, name: c.name || c.code })),
       filters: { keyword: keyword || null, customerCode: customerCode || null },
       note: 'sailprice 一行 = 一条报价明细；本接口按 bjdh 聚合成单。'
-        + 'totalFee 是加工价（含税/不含税两态混标，税额换算做不了：老库无税率表）。'
+        + 'totalFee 是加工价（含税/不含税两态混标，税额换算做不了：现有数据没有税率表）。'
         + '行金额不能跨单加总——明细单价单位不统一，这里只给单内加工价合计。',
     };
   });
@@ -401,7 +401,7 @@ export function createQuoteSupplierHandlers(pool: Pool): Map<string, HandlerFn> 
       duplicateSkus: dup.rows.map((x) => ({ materialCode: x.wldm, quoteCount: Number(x.cnt), taxFlags: x.flags })),
       filters: { sku: sku ?? null },
       total: g.rows.length,
-      note: '报价加工价取 totalFee（总费用→加工价）；bjcz 是表面材质不是价格；老库无税率表，只按 taxFlag 分组不做税额换算',
+      note: '报价加工价取 totalFee（总费用→加工价）；bjcz 是表面材质不是价格；现有数据没有税率表，只按 taxFlag 分组不做税额换算',
     };
   });
 
@@ -499,7 +499,7 @@ export function createQuoteSupplierHandlers(pool: Pool): Map<string, HandlerFn> 
     return {
       items, total: Number(cnt.rows[0]?.c ?? 0), page, pageSize,
       nameMissingCount: items.filter((x) => x.nameMissing).length,
-      note: '老库无供应商主数据表；从 cljhcgdnr.khdm 去重，名称取 pubkhxx（缺名称标 nameMissing）',
+      note: '现有数据没有供应商主数据表；从 cljhcgdnr.khdm 去重，名称取 pubkhxx（缺名称标 nameMissing）',
     };
   });
 
@@ -1046,7 +1046,7 @@ export function createQuoteSupplierHandlers(pool: Pool): Map<string, HandlerFn> 
         roadMap: x.doc.roadMapDetails ?? null,
       })),
       total: r.rows.length,
-      note: 'BOM 版本 = 排模号 pmNO；roadMapDetails 是老库唯一的工艺路线文本',
+      note: 'BOM 版本 = 排模号 pmNO；roadMapDetails 是现有数据唯一的工艺路线文本',
     };
   });
 
@@ -1150,7 +1150,7 @@ export function createQuoteSupplierHandlers(pool: Pool): Map<string, HandlerFn> 
         headcount: n(d.bmrs),
       })),
       total: r.total, page, pageSize,
-      note: '老库无"厂区"表；factories 用部门层级（pubbmxx 26 行）表达',
+      note: '现有数据没有"厂区"表；factories 用部门层级（pubbmxx 26 行）表达',
     };
   });
 
@@ -1318,10 +1318,10 @@ export function createQuoteSupplierHandlers(pool: Pool): Map<string, HandlerFn> 
         },
       },
       filters: { view, keyword: keyword || null },
-      note: 'pubkhxx 是客户/供应商合表：572 行里纯供应商 521 行，真实客户只有 '
+      note: '客户与供应商登记在同一份档案里：572 条记录中纯供应商 521 条，真实客户只有 '
         + `${Number((pm?.cust ?? '0')) + Number((pm?.both ?? '0'))} 家（khlb=01 纯客户 + khlb=03 兼有）。`
-        + '信用额度 xyed 全部为 0，等于老库没有授信管理；jsfs 码值老库无字典，按账期天数佐证标注，不硬给业务名。'
-        + '应收账本不存在（只有应付 temp_yfkqc/yfkqce），本页不给"客户欠款"。',
+        + '信用额度全部为 0，等于现有数据没有授信管理；结算方式的代码没有对照字典，按账期天数佐证标注，不硬给业务名。'
+        + '应收账本不存在（只有应付余额与应付期间账本），本页不给"客户欠款"。',
     };
   });
 
@@ -1523,7 +1523,7 @@ export function createQuoteSupplierHandlers(pool: Pool): Map<string, HandlerFn> 
         committedAt: x.last,
       })),
       total: Number(cnt.rows[0]?.c ?? 0), page, pageSize,
-      note: '老库无派工承诺表；按工序聚合完工量作为承诺基线',
+      note: '现有数据没有派工承诺表；按工序聚合完工量作为承诺基线',
     };
   });
 

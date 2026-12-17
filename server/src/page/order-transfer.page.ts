@@ -146,7 +146,7 @@ export function createOrderTransferHandlers(pool: Pool): Map<string, HandlerFn> 
         createdAt: x.created_at,
       })),
       total, page, pageSize, counts,
-      note: '调拨单为新系统新增业务（老库 182 表无此对象）。批准=占库存(reserved)，发货=扣减，取消=释放；不改原订单数量。',
+      note: '调拨单为新系统新增业务（现有数据 182 表无此对象）。批准=占库存(reserved)，发货=扣减，取消=释放；不改原订单数量。',
     };
   });
 

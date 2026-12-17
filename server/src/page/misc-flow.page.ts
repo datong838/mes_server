@@ -506,7 +506,7 @@ export function createMiscHandlers(pool: Pool): Map<string, HandlerFn> {
       items: rows.slice(start, start + pageSize),
       total: rows.length, page, pageSize,
       drafts: drafts.map((d) => ({ id: d.key, ...d.doc })),
-      note: 'temp_* 是导入暂存表；生效仍需写目标主数据（本系统走 legacy 只读 + 新实体）',
+      note: 'temp_* 是导入暂存表；生效仍需写目标主数据（本系统走 legacy 只读 + 本系统记录）',
     };
   });
 

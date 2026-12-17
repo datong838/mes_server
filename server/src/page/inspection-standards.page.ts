@@ -53,7 +53,7 @@ export function createInspectionStandardsHandlers(pool: Pool): Map<string, Handl
       standards: [],
       totalStandards: 0,
       sourceCounts: { qaItem: Number(cnt.rows[0]?.items ?? 0), qaItemRecorder: Number(cnt.rows[0]?.recs ?? 0) },
-      note: '老库只有 7 个检验项类型（化学成分/外观质量/机械性能等）；检验项与检验记录表只有表结构记录、没有任何数据，'
+      note: '现有数据只有 7 个检验项类型（化学成分/外观质量/机械性能等）；检验项与检验记录表只有表结构记录、没有任何数据，'
         + '所以标准清单为空。这里不生成示意标准，编制标准请在前端工作区按固定方法流程办理。',
     };
   });

@@ -31,6 +31,13 @@ const OUT = path.join(
 );
 
 const BANNED = ['临时', '测试', '演示', '示例', 'mock', 'Mock'];
+// 按路由豁免的合法业务术语（与 checks/page_probe.mjs BANNED_EXEMPT 同口径）：
+//   「临时占用」ADM03 恢复域名词；「实际测试/测试映射」EQ03 验收术语；「临时设备」ADM02 业务字段
+const BANNED_EXEMPT = {
+  '/page/correction-recovery': ['临时'],
+  '/page/equipment-qualification': ['测试'],
+  '/page/terminal-governance': ['临时'],
+};
 
 function readList() {
   const all = arg('all', false);
@@ -129,7 +136,7 @@ async function inspect(page) {
     rows: info.rows || 0,
     notFound: info.notFound ? 'Y' : '',
     emptyHint: info.hasEmptyHint ? 'Y' : '',
-    banned: BANNED.filter((w) => text.includes(w)).join('/'),
+    banned: BANNED.filter((w) => !((BANNED_EXEMPT[page.page] || []).includes(w)) && text.includes(w)).join('/'),
   };
 }
 

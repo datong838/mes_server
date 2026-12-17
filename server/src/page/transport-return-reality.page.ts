@@ -80,8 +80,8 @@ export function createTransportReturnHandlers(pool: Pool): Map<string, HandlerFn
       summary.returnAuths > 0 || summary.returnsReal > 0 || summary.transports > 0 || summary.freightApps > 0;
 
     const reason = available
-      ? '真库已有退回许可/退货单/运输记录，可按实际单据办理。'
-      : `真库没有退回许可与退货单：return_authorization ${summary.returnAuths} 条、`
+      ? '现有数据已有退回许可/退货单/运输记录，可按实际单据办理。'
+      : `现有数据没有退回许可与退货单：return_authorization ${summary.returnAuths} 条、`
         + `真退货单 ${summary.returnsReal} 张（sales_return 仅 ${summary.returnsTotal} 条 LEGACY 锚点）、退货行 ${summary.returnLines} 行、`
         + `退回履行 ${summary.returnFulfillments} 条、退回处置 ${summary.returnDispositions} 条；`
         + `运输记录 ${summary.transports} 条、运费核费 ${summary.freightApps} 条、费用单 ${summary.expenseDocs} 张、收款 ${summary.payments} 条。`

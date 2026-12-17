@@ -195,10 +195,10 @@ export function createP2GapHandlers(pool: Pool): Map<string, HandlerFn> {
       page,
       pageSize,
       note:
-        '口径：一行 = 一趟车（车牌 + 发货日）。老库 xsfhdml 一行是一个发货单，'
+        '口径：一行 = 一趟车（车牌 + 发货日）。现有数据 xsfhdml 一行是一个发货单，'
         + '一辆车一天送多单时这里合并，cargoSummary 写张数与客户数。'
-        + '司机姓名/电话老库没有（jsrdm 是接收人代码，不是司机），两列为空。'
-        + 'consignmentNo 填的是该车次首张发货单号 —— 老库没有托运单号。'
+        + '司机姓名/电话现有数据没有（jsrdm 是接收人代码，不是司机），两列为空。'
+        + 'consignmentNo 填的是该车次首张发货单号 —— 现有数据没有托运单号。'
         + 'status 按发货日期派生（早于今天=已交付、当天=运输中、未来=待交接），不是回单状态。',
     };
   });
@@ -311,9 +311,9 @@ export function createP2GapHandlers(pool: Pool): Map<string, HandlerFn> {
       summary,
       note:
         '口径：一行 = 一张票据（hkhl 货款回笼 1,601 行）。'
-        + 'billNo 用的是票据ID pjid —— 老库票据号 pjhm 实测 0/1,601 全空，pjid 1,601 个唯一值。'
+        + 'billNo 用的是票据ID pjid —— 现有数据票据号 pjhm 实测 0/1,601 全空，pjid 1,601 个唯一值。'
         + '出票行（billBankName）只有 9.5% 有值，到期日（payDate）只有 9.6% 有值，缺的列显示「来源缺失」。'
-        + `status 按有无付款日派生：有=已结清、无=已出票（今天 ${today}）；老库没有票据状态字段（auditState 全是 00），`
+        + `status 按有无付款日派生：有=已结清、无=已出票（今天 ${today}）；现有数据没有票据状态字段（auditState 全是 00），`
         + '背书/贴现/作废无记录，不编。currency 固定 CNY（汇率 hl 1,601 行全为 1）。',
     };
   };
@@ -413,9 +413,9 @@ export function createP2GapHandlers(pool: Pool): Map<string, HandlerFn> {
       orderNo,
       materials,
       note:
-        '口径：orderNo = 来料入库单号 rkdh（老库 clrkdnr.ddh 订单号实测 0/9,808 全空，rkdh 9,808/9,808 唯一）。'
-        + '批次 ph 只有 5.8% 有值、供应商（采购单号 join）0 命中、老库也没有计量单位字段 —— 这三处如实留空。'
-        + 'inspectionStatus 默认 PENDING：老库没有检验记录表，检验结论是本系统新能力（提交后写 inspectionResult）。',
+        '口径：orderNo = 来料入库单号 rkdh（现有数据 clrkdnr.ddh 订单号实测 0/9,808 全空，rkdh 9,808/9,808 唯一）。'
+        + '批次 ph 只有 5.8% 有值、供应商（采购单号 join）0 命中、现有也没有计量单位字段 —— 这三处如实留空。'
+        + 'inspectionStatus 默认 PENDING：现有数据没有检验记录表，检验结论是本系统新能力（提交后写 inspectionResult）。',
     };
   });
 
@@ -544,7 +544,7 @@ export function createP2GapHandlers(pool: Pool): Map<string, HandlerFn> {
         actualQty: actualw,
         diffQty: diff,
         // 差异原因老库没有（完工表 badReason 是废品原因）：同样因前端必填校验填占位说明
-        diffReason: '待跟进核实（老库无差异原因）',
+        diffReason: '待跟进核实（现有数据没有差异原因）',
         status: follow?.status ?? (Math.abs(diff) > 0 ? 'OPEN' : 'CLOSED'),
         // 负责人老库没有（计划表 makePerson 是制单人）
         owner: '未指派',
@@ -570,10 +570,10 @@ export function createP2GapHandlers(pool: Pool): Map<string, HandlerFn> {
         '口径：一行 = 一个排产项目 prjNo（YYYYMMNNNN）。计划量 = khddPmDetails 的压排重量 ypczl 汇总'
         + '（页面字段jhcgzl实测0/4,973全空）；实际量 = produceFinishDetails 按同 prjNo 汇总的完工重量；'
         + 'diffQty>0 为欠产、<0 为超产，都算差异。'
-        + '老库没有工单号（productionOrderNo 填排产项目号）、没有批次列、没有差异原因、没有负责人——'
+        + '现有数据没有工单号（productionOrderNo 填排产项目号）、没有批次列、没有差异原因、没有负责人——'
         + '这些列留空或按上法解释。跟进是本系统新能力（写 correctionFollowUp），'
         + '注意：完工表只有 3.1% 的行带 prjNo（9,417/307,199），带不上 prjNo 的完工行（多为早期数据）'
-        + '不计入本页对照——这是老库数据现状，不是查询遗漏。',
+        + '不计入本页对照——这是现有数据现状，不是查询遗漏。',
     };
   });
 
@@ -802,7 +802,7 @@ export function createP2GapHandlers(pool: Pool): Map<string, HandlerFn> {
       page,
       pageSize,
       note:
-        '来料跨岗交接台账（本系统新能力——老库来料 9,808 行没有交接人字段，jsPerson 全空）。'
+        '来料跨岗交接台账（本系统新能力——现有数据来料 9,808 行没有交接人字段，jsPerson 全空）。'
         + '登记入口：POST incoming-handoff（收货时填物料/数量/交出与接收岗位与人员）。'
         + '接收方在本页 accept/reject 确认——「谁交给谁」从此可追溯。',
     };
@@ -1084,9 +1084,9 @@ export function createP2GapHandlers(pool: Pool): Map<string, HandlerFn> {
       page,
       pageSize,
       note:
-        '工程文档来自老库 docFileDetails（22 行真实文档）；确认状态是本系统新能力——'
+        '工程文档来自现有数据 docFileDetails（22 行真实文档）；确认状态是本系统新能力——'
         + 'POST page/customerConfirm/{id}/status 手工标记（pending/confirmed/objection）。'
-        + '老库没有客户确认记录，未标记时显示「待确认」。',
+        + '现有数据没有客户确认记录，未标记时显示「待确认」。',
     };
   });
 
@@ -1180,7 +1180,7 @@ export function createP2GapHandlers(pool: Pool): Map<string, HandlerFn> {
       pageSize,
       note:
         '在用模具清单（有外发维修或试模记录的模具）+ 设计寿命录入口（决策 4.3=A）。'
-        + '**老库 1,692 套模具全部没有设计寿命字段**——未录入的显示 null，'
+        + '**现有数据 1,692 套模具全部没有设计寿命字段**——未录入的显示 null，'
         + '剩余寿命在 tooling-lifecycle 页 = 设计寿命 − 已用模次（未录入则该页显示 —）。',
     };
   });

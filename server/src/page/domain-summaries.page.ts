@@ -64,7 +64,7 @@ export function createDomainSummariesHandlers(pool: Pool): Map<string, HandlerFn
         legacyUsage: num(x.legacy_usage),
         legacyMoldInfo: num(x.legacy_mold_info),
       },
-      note: '模具主数据是真的：新库 mold 10,924 副、老库模具信息 1,692 条、模具使用记录 mjsyjl 6,805 条。'
+      note: '模具主数据是真的：新库 mold 10,924 副、现有数据模具信息 1,692 条、模具使用记录 mjsyjl 6,805 条。'
         + '但模具验收与保管控制在库里是 0（mold_acceptance 0、mold_custody_control 0）——'
         + '模具在册，验收与领用保管这条链没有记录。本页的寿命评估、验收与保管均为办理流程演练。',
     };
@@ -97,7 +97,7 @@ export function createDomainSummariesHandlers(pool: Pool): Map<string, HandlerFn
       note: '报表域一条都没有：report_definition_revision、report_dataset_revision、report_data_snapshot、'
         + 'report_control_state、report_execution_binding、payroll_employee_statement 全部 0 行 —— '
         + '连一张报表定义、一份工资单都没有生成过。报表编制、更正与发布在本系统没有承接表，页面不展示这些动作的结果；'
-        + '真实的量只有老库报工完工明细（produceFinishDetails 307,199 行，按日报号归并成 1,462 张日报）。',
+        + '真实的量只有现有报工完工明细（produceFinishDetails 307,199 行，按日报号归并成 1,462 张日报）。',
     };
   });
 
@@ -128,7 +128,7 @@ export function createDomainSummariesHandlers(pool: Pool): Map<string, HandlerFn
         legacyReturnLineProbe: num(x.legacy_return_line_probe),
       },
       note: '售后与退回一条都没有：return_authorization、return_authorization_line、'
-        + 'return_disposition_application 全 0 行；老库退货记录 thjlml / thjlnr 各只有 1 行 schema 探针，'
+        + 'return_disposition_application 全 0 行；现有退货记录 thjlml / thjlnr 各只有 1 行 schema 探针，'
         + '退货数据没有迁移过来。可售后底数是真的：销售订单 31,734 张。'
         + '本页的售后受理、退回授权与处置均为办理流程演练。',
     };

@@ -130,12 +130,12 @@ export function createJobStationHandlers(pool: Pool): Map<string, HandlerFn> {
         employeeTotal: Number(empAgg.rows[0]?.total ?? 0),
       },
       page, pageSize,
-      note: '岗位目录来自老库 pubJobStation（39 个岗位，含工时/班次/提成比例/级别/晋升岗位/可休天数）。'
-        + '**fixedSalary 在 39 个岗位里全部为 0 —— 老库从未填过薪资，故返回 null 而不是 0**（0 元工资是假信息）。'
+      note: '岗位目录来自现有数据 pubJobStation（39 个岗位，含工时/班次/提成比例/级别/晋升岗位/可休天数）。'
+        + '**fixedSalary 在 39 个岗位里全部为 0 —— 现有数据从未填过薪资，故返回 null 而不是 0**（0 元工资是假信息）。'
         + 'produceRatio（生产提成比例）有 19 个岗位 > 0，是真值。'
         + 'headcount 来自 employeeStation 的在岗记录，**只覆盖 11/39 个岗位、1,007/4,030 人**，'
         + '0 人的岗位照常列出（没有在岗记录 ≠ 没有这个岗位）。'
-        + 'employeeStation.dataType 老库未标含义（1: 1,019 条 / 0: 257 条），本端点不推断、不用于过滤。',
+        + 'employeeStation.dataType 现有数据未标含义（1: 1,019 条 / 0: 257 条），本端点不推断、不用于过滤。',
     };
   });
 

@@ -483,7 +483,7 @@ export function createSubcontractViewHandlers(pool: Pool): Map<string, HandlerFn
     return {
       items: items.slice(start, start + pageSize),
       total: items.length, page, pageSize,
-      note: '老库没有独立"退货单"，退货写在 outDoRkDetails.bz（实测：退货/素材退回/返工回厂/加工报废/加工不良）',
+      note: '现有数据没有独立"退货单"，退货写在 outDoRkDetails.bz（实测：退货/素材退回/返工回厂/加工报废/加工不良）',
     };
   };
   routes.set('GET subcontract/return', returnList);
@@ -567,7 +567,7 @@ export function createSubcontractViewHandlers(pool: Pool): Map<string, HandlerFn
       items: items.slice(start, start + pageSize),
       total: items.length, page, pageSize,
       reasons: ABNORMAL_BZ,
-      note: '返工来自 outDoRkDetails.bz 的异常值（实测 5 类），老库无返工单表',
+      note: '返工来自 outDoRkDetails.bz 的异常值（实测 5 类），现有数据没有返工单表',
     };
   });
 

@@ -133,7 +133,7 @@ export function createDocumentHandlers(pool: Pool): Map<string, HandlerFn> {
       }),
       total: r.total, page, pageSize,
       facets: stateCount.rows.map((x) => ({ state: x.v, count: Number(x.c) })),
-      note: '老库 docCata=0（无分类树），本接口按 fileState 与关键字检索',
+      note: '现有数据 docCata=0（无分类树），本接口按 fileState 与关键字检索',
     };
   });
 

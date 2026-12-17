@@ -123,7 +123,7 @@ const SPECS: LedgerSpec[] = [
       APPROVED: ['RECOVERED'],
     },
     note:
-      '受准更正与临时占用恢复台账：老库没有「更正申请」流程，这是本系统新能力。'
+      '受准更正与临时占用恢复台账：现有数据没有「更正申请」流程，这是本系统新能力。'
       + '申请（REQUESTED）→ 审批（APPROVED/REJECTED）→ 恢复（RECOVERED）。',
   },
   {
@@ -142,7 +142,7 @@ const SPECS: LedgerSpec[] = [
       FAILED: ['RETRYING'],
     },
     note:
-      '同步记录台账：**老库没有同步日志**——同步发生在终端与中心之间，本台账记录「重试请求与结果」'
+      '同步记录台账：**现有数据没有同步日志**——同步发生在终端与中心之间，本台账记录「重试请求与结果」'
       + '（终端上报或人工登记），不是中心造的假队列。',
   },
   {
@@ -173,7 +173,7 @@ const SPECS: LedgerSpec[] = [
     statusValues: ['draft', 'confirmed'],
     transitions: { draft: ['confirmed'] },
     note:
-      '能源共享台账：老库没有电表/能源数据，这是录入型台账（问询单 C1——有表可对接前先手工录）。',
+      '能源共享台账：现有数据没有电表/能源数据，这是录入型台账（问询单 C1——有表可对接前先手工录）。',
   },
   {
     kind: KIND_ENERGY_USAGE_DRAFT,
@@ -205,7 +205,7 @@ const SPECS: LedgerSpec[] = [
     transitions: { draft: ['submitted'] },
     note:
       '不合格品处置草稿：dispositionType ∈ rework/scrap/return/concession；'
-      + '老库的不合格处理散在完工明细 badReason 里，没有独立处置流程，这是新能力。',
+      + '现有的不合格处理散在完工明细 badReason 里，没有独立处置流程，这是新能力。',
   },
   {
     kind: KIND_METER_READING,
@@ -222,7 +222,7 @@ const SPECS: LedgerSpec[] = [
     transitions: { draft: ['confirmed'] },
     note:
       '抄表台账（决策 C1：能源按产品能力做，源头=人工/远传抄表后置）。'
-      + '录入入口 POST meter-readings（表号/读数/日期）；无数据是正常态——老库没有电表水表台账。',
+      + '录入入口 POST meter-readings（表号/读数/日期）；无数据是正常态——现有数据没有电表水表台账。',
   },
   {
     kind: KIND_QUALITY_STANDARD,
@@ -240,7 +240,7 @@ const SPECS: LedgerSpec[] = [
     transitions: { draft: ['active'], active: ['retired'] },
     note:
       '来料检验标准台账（决策 C3：标准全列——国标/客户特殊要求/不免检由质量部录）。'
-      + '老库只有 7 行检验项目类型字典，无抽样方案与 AQL。',
+      + '现有数据只有 7 行检验项目类型字典，无抽样方案与 AQL。',
   },
   {
     kind: KIND_QUALITY_EXEMPTION,
@@ -566,7 +566,7 @@ export function createP3SkeletonHandlers(pool: Pool): Map<string, HandlerFn> {
       ok: true,
       note:
         '会话预览：按 sessionId 取该会话的任务序列。任务是本系统录入（sessionTask 台账），'
-        + '老库没有「会话/工作流」概念——这不是 legacy 映射页。',
+        + '现有数据没有「会话/工作流」概念——这不是 legacy 映射页。',
     };
   });
 

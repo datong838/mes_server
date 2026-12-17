@@ -118,13 +118,13 @@ export function createEquipmentMaintenanceRealityHandlers(pool: Pool): Map<strin
       })),
       available: ordersReal > 0,
       reason: ordersReal > 0
-        ? `真库有 ${ordersReal} 张维修工单，可按实际工单办理报障、承责与完工。`
-        : `真库没有有效维修工单：maintenance_order 共 ${num(c.orders)} 行且全部是 LEGACY_DEFAULT 占位；`
+        ? `现有数据有 ${ordersReal} 张维修工单，可按实际工单办理报障、承责与完工。`
+        : `现有数据没有有效维修工单：maintenance_order 共 ${num(c.orders)} 行且全部是 LEGACY_DEFAULT 占位；`
           + `equipment_maintenance_event ${num(c.events)}、control ${num(c.controls)}、`
           + `completion ${num(c.completions)}、assignment ${num(c.assignments)}、`
           + `part_use ${num(c.part_uses)}、equipment_downtime ${num(c.downtimes)} —— `
           + '没有原工单就没有可办理的报障、承责与完工。',
-      note: `真库设备 ${num(c.equipments)} 台是真实主数据（设备编号与状态可核），`
+      note: `现有数据设备 ${num(c.equipments)} 台是真实主数据（设备编号与状态可核），`
         + '但维修侧八张表全空或仅占位；本页不预置任何本地维修案例，也不按写死的停机时长与领料量推算。',
     };
   });

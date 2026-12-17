@@ -98,9 +98,9 @@ export function createQualityCaseSummaryHandlers(pool: Pool): Map<string, Handle
       note: '客诉与质量案件的库全是空的：quality_case、quality_case_measure、'
         + 'quality_disposition_decision、quality_effectiveness_check、nonconformance、inspection_result '
         + '全部 0 行；检验单头只有 1 张、没有检验结果行。'
-        + '老库只有 7 类检验项目字典（qaItemType）可用；独立检验台账（jcyzl / qaItem / qaItemRecorder）'
+        + '现有数据只有 7 类检验项目字典（qaItemType）可用；独立检验台账（jcyzl / qaItem / qaItemRecorder）'
         + '源表本身就是 0 行（JSONL row_count=0、empty=true），但检验结论没有丢：'
-        + '老系统把它记在完工明细的状态字段 qaState 上 —— 完工明细 307,199 行中 qaState=1 有 3,509 行、'
+        + '现有系统把它记在完工明细的状态字段 qaState 上 —— 完工明细 307,199 行中 qaState=1 有 3,509 行、'
         + '=2 有 26,070 行、=0（未检验）277,620 行；新库 inspection_result 尚未承接该字段（0 行）。'
         + '本页的客诉案件、措施与效果验证均为办理流程演练。',
     };

@@ -266,7 +266,7 @@ export function createRouteAliasHandlers(pool: Pool): Map<string, HandlerFn> {
       lineAmount: round2(items.reduce((s, x) => s + x.amount, 0)),
       items,
       total: items.length,
-      note: 'headAmount 是老库单头 cgzje（常为 0），lineAmount 是行「数量×单价」汇总。',
+      note: 'headAmount 是现有数据单头 cgzje（常为 0），lineAmount 是行「数量×单价」汇总。',
     };
   });
 
@@ -604,7 +604,7 @@ export function createRouteAliasHandlers(pool: Pool): Map<string, HandlerFn> {
         maxAbsExposure: items.length ? Math.max(...items.map((x) => Math.abs(x.basis))) : 0,
         positionMissing: true,
       },
-      note: '老库 futureDetails/futureReport 均 0 行，无持仓数据；exposure 按 top-down 价差体现，positionTons 恒 0',
+      note: '现有数据 futureDetails/futureReport 均 0 行，无持仓数据；exposure 按 top-down 价差体现，positionTons 恒 0',
     };
   };
   routes.set('GET exposure', aluminium);
@@ -695,7 +695,7 @@ export function createRouteAliasHandlers(pool: Pool): Map<string, HandlerFn> {
         latestAlPrice: latestPrice,
       },
       page, pageSize,
-      note: 'frozen 恒 0：老库无冻结/占用字段；估值 = 结存kg/1000 × 当日铝价',
+      note: 'frozen 恒 0：现有数据没有冻结/占用字段；估值 = 结存kg/1000 × 当日铝价',
     };
   });
 

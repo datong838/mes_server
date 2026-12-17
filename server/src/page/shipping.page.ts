@@ -248,7 +248,7 @@ export function createShippingHandlers(pool: Pool): Map<string, HandlerFn> {
         to: to || null,
       },
       note: '用销售发货单 xsfhdml（7,359 单 / 装车粒度，带客户·车牌·退货标志·拣配批次）。'
-        + '老库另有一套订单级发货执行单 fhdml/fhdnr（20,823 单，ddbh 100% 有订单号、sjfhsl 实际发货数），'
+        + '现有另有一套订单级发货执行单 fhdml/fhdnr（20,823 单，ddbh 100% 有订单号、sjfhsl 实际发货数），'
         + '单号与 xsfhd 重叠 7,119，覆盖订单几乎相同（10,233 vs 10,109，交集 10,109）——'
         + 'fhd 是"一车拆多单"的执行行，**不能拿来当发货单数**。'
         + '数量口径：hssl 是支数（0 行小数）、fhsl 是重量 kg（29,586 行带小数），单支重均值 0.395kg。'

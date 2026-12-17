@@ -75,7 +75,7 @@ export function createManagementOverviewHandlers(pool: Pool): Map<string, Handle
           state: 'known',
           value: pendingTons,
           unit: '吨',
-          note: `老库客户订单行未发量合计 ${pendingTons} 吨（khddnr ${num(c.order_lines, 0).toLocaleString('zh-CN')} 行，按 fhsl−sjfhsl 逐行取非负后求和）。`,
+          note: `现有客户订单行未发量合计 ${pendingTons} 吨（khddnr ${num(c.order_lines, 0).toLocaleString('zh-CN')} 行，按 fhsl−sjfhsl 逐行取非负后求和）。`,
         },
         production: {
           state: 'known',
@@ -99,7 +99,7 @@ export function createManagementOverviewHandlers(pool: Pool): Map<string, Handle
           state: 'known',
           value: String(yuan.toFixed(2)),
           unit: 'CNY',
-          note: `这是老库客户往来余额合计 ${yuan.toLocaleString('zh-CN')} 元（${num(c.ar_customers, 0)} 个客户），**不是逾期金额**：库里没有到期日字段，逾期部分无法判定，因此不给逾期数、也不给逾期占比。`,
+          note: `这是现有数据客户往来余额合计 ${yuan.toLocaleString('zh-CN')} 元（${num(c.ar_customers, 0)} 个客户），**不是逾期金额**：库里没有到期日字段，逾期部分无法判定，因此不给逾期数、也不给逾期占比。`,
         },
         cost: {
           state: 'zero',

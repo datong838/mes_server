@@ -104,7 +104,7 @@ export function createMaterialRequisitionHandlers(pool: Pool): Map<string, Handl
     const notes = {
       qty: '需求/已审/已发数量为源值，跨单位不相加',
       uom: '源数据单位为空时返回空字符串，页面显示 —',
-      status: 'status 为聚合枚举，raw_status 为老系统原码 01-05',
+      status: 'status 为聚合枚举，raw_status 为现有系统原码 01-05',
     };
 
     if (isHead) {

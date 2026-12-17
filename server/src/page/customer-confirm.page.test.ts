@@ -18,7 +18,7 @@ import { withRequestContext } from '../http/request-context.js';
 
 const DB = process.env.MES_TEST_DATABASE_URL
   ?? 'postgres://mrpmes@127.0.0.1:5432/mes_shard_01_test';
-const TENANT = '22222222-2222-4222-8222-222222222222';
+const TENANT = '22222222-2222-4222-8222-22222222c001'; // 2026-12-14：独立租户，避免与其他测试文件共享 tenant 并行时互相清库
 
 let pool: Pool;
 let list: (input: unknown) => Promise<unknown>;
@@ -37,12 +37,20 @@ function seed(id: string, status: 'DRAFT' | 'CONFIRMED' = 'DRAFT', version = '1'
 
 beforeAll(async () => {
   pool = new Pool({ connectionString: DB, max: 4 });
+  // 2026-12-14（P16 R1）：独立测试租户要先在 auth.tenant 落一行，否则 records_data 的 tenant 外键会拒绝写入
+  await pool.query(
+    `insert into auth.tenant (tenant_id, name, status) values ($1,'customer-confirm','active')
+     on conflict (tenant_id) do nothing`,
+    [TENANT],
+  );
   const routes = createCustomerConfirmHandlers(pool);
   list = routes.get('GET page/customerConfirm/list')!;
   confirm = routes.get('POST page/customerConfirm/confirm')!;
 });
 
 afterAll(async () => {
+  await pool.query('delete from records_data where tenant_id = $1', [TENANT]);
+  await pool.query('delete from auth.tenant where tenant_id = $1', [TENANT]);
   await pool.end();
 });
 

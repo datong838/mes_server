@@ -250,7 +250,7 @@ export function createMaterialInboundHandlers(pool: Pool): Map<string, HandlerFn
       _history: [...(d._history ?? []), {
         at: new Date().toISOString(), action: 'confirm', by: currentTenantId(),
         from: 'draft', to: 'confirmed',
-        note: `${stockEffect ? '并入库存' : '不动库存（老系统行为）'}${cur.doc.isReturn ? '｜退货' : ''}`,
+        note: `${stockEffect ? '并入库存' : '不动库存（现有系统行为）'}${cur.doc.isReturn ? '｜退货' : ''}`,
       }],
     }));
       if (!up) throw pageFail('VERSION_CONFLICT', '并发修改，请重试', 409);

@@ -303,7 +303,7 @@ export function createOrderProductionHandlers(pool: Pool): Map<string, HandlerFn
     }));
     return {
       items, total: Number(cnt.rows[0]?.c ?? 0), page, pageSize,
-      note: '老库无变更单表；本页按 khddml 的 lastEditKhddbhDate / relationAdvanceWfddbh 两个真实痕迹列出变更范围',
+      note: '现有数据没有变更单表；本页按 khddml 的 lastEditKhddbhDate / relationAdvanceWfddbh 两个真实痕迹列出变更范围',
     };
   });
 
@@ -346,6 +346,28 @@ export function createOrderProductionHandlers(pool: Pool): Map<string, HandlerFn
             and coalesce(sum(nullif(doc->>'sjfhsl','')::numeric),0) < coalesce(sum(nullif(doc->>'dhsl','')::numeric),0)
        ) t`, [tenantId]);
     const cust = await customerMap(pool);
+    // P10/F33：未交订单真实汇总（页面原为 100/70/30 吨静态假数）。口径同上方 having 条件。
+    const sumR = await pool.query<{ c: string; ordered: string; shipped: string; pending: string }>(
+      `select count(*)::text c,
+              coalesce(sum(t.ordered),0)::text ordered,
+              coalesce(sum(t.shipped),0)::text shipped,
+              coalesce(sum(t.ordered - t.shipped),0)::text pending
+         from (
+           select coalesce(sum(nullif(doc->>'dhsl','')::numeric),0) ordered,
+                  coalesce(sum(nullif(doc->>'sjfhsl','')::numeric),0) shipped
+             from records_data where tenant_id=$1 and kind='legacy.full.khddnr'
+            group by btrim(coalesce(doc->>'wfddbh',''))
+           having coalesce(sum(nullif(doc->>'sjfhsl','')::numeric),0) > 0
+              and coalesce(sum(nullif(doc->>'sjfhsl','')::numeric),0) < coalesce(sum(nullif(doc->>'dhsl','')::numeric),0)
+         ) t`, [tenantId]);
+    const sumRow = sumR.rows[0] ?? {};
+    const summary = {
+      pendingOrders: Number(sumRow.c ?? 0),
+      orderedQty: round2(Number(sumRow.ordered ?? 0)),
+      shippedQty: round2(Number(sumRow.shipped ?? 0)),
+      pendingQty: round2(Number(sumRow.pending ?? 0)),
+    };
+
     const meta = await pool.query<{ wfddbh: string; khdm: string }>(
       `select btrim(coalesce(doc->>'wfddbh','')) wfddbh, coalesce(doc->>'khdm','') khdm
          from records_data where tenant_id=$1 and kind='legacy.full.khddml'`, [tenantId]);
@@ -367,7 +389,7 @@ export function createOrderProductionHandlers(pool: Pool): Map<string, HandlerFn
         updatedAt: x.last,
       };
     });
-    return { rows, total: Number(cnt.rows[0]?.c ?? 0), page, pageSize };
+    return { rows, total: Number(cnt.rows[0]?.c ?? 0), page, pageSize, summary };
   });
 
   routes.set('POST page/orderSecondDelivery/prepare', async (input) => {
@@ -420,7 +442,7 @@ export function createOrderProductionHandlers(pool: Pool): Map<string, HandlerFn
     return {
       items: rows.rows.map((r) => ({ id: r.key, ...r.doc })),
       total: Number(total.rows[0]?.c ?? 0), page, pageSize,
-      note: '老库 other_sellfee_catalog/details 均 0 行，本页数据全部来自新实体 salesFeeSettlement',
+      note: '现有数据 other_sellfee_catalog/details 均 0 行，本页数据全部来自本系统记录 salesFeeSettlement',
     };
   });
 
@@ -663,9 +685,11 @@ export function createOrderProductionHandlers(pool: Pool): Map<string, HandlerFn
       summary,
       orderNoSamples: custR.rows.map((x) => ({ code: x.code, count: Number(x.c) })),
       filters: { view, keyword: keyword || null, orderNo: orderNo || null, id: oneId || null },
-      note: '口径：这是老库客户订单行（khddnr）按 pmno×cpdm×khdm 聚合的「订单未派工」视图，不是 demand_request 的正式客户需求单据' + '（该表当前 0 行）。需求量 = 订单行订货量之和（finishsl 完工数 19,959 行全为空，无法判断已完工，故不给完工率）。'
-        + '派工写新实体 productionAllocation，不改老库；当前派工记录为本系统新增。'
-        + '分页在 SQL 层（limit/offset），view/keyword/orderNo 三个筛选同样下推。' + '注意：本快照没有客户编码字段（khdm 全空），所以按「客户订单号 khddbh」筛选，不存在按客户维度看的口径。',
+      // 2026-12-13 用户令：面向业务人员，只讲「现有数据怎样」，不提系统迭代史与表名字段名
+      note: '说明：这里把订单行按「排模号 + 产品代码 + 客户订单号」归成需求组，显示的是还没有派下去的数量。'
+        + '需求量是这些订单的订货总量，不是剩余未完工量；「已完工数量」这一项没有登记，所以不显示完工率。'
+        + '派工只在本系统登记到工序和人，不改动订单本身的订货数量。'
+        + '可以按客户订单号查；现有数据里没有客户编码，所以暂时不能按客户维度看。',
     };
   });
 
@@ -770,10 +794,10 @@ export function createOrderProductionHandlers(pool: Pool): Map<string, HandlerFn
         // 计划量为 0 的单：它们「余量≤0」并不是做完了，而是本来就没有计划量
         planZero: Number(ag.plan_zero_n ?? 0),
         unit: 'kg',
-        dataNote: '老库 khddnr.finishsl（完工数）19,959 行全为空 → 已完量恒为 0、余量等于计划量。'
+        dataNote: '现有数据 khddnr.finishsl（完工数）19,959 行全为空 → 已完量恒为 0、余量等于计划量。'
           + '这是源数据缺列，不是真的没完工；页面不得据此判断生产进度。',
       },
-      note: '口径：按老库客户订单行（khddnr.wfddbh）分组，计划量 = Σ dhsl，已完 = Σ finishsl，待排余量 = max(计划−已完, 0)；summary 为全库口径。',
+      note: '口径：按现有客户订单行（khddnr.wfddbh）分组，计划量 = Σ dhsl，已完 = Σ finishsl，待排余量 = max(计划−已完, 0)；summary 为全库口径。',
     };
   });
 

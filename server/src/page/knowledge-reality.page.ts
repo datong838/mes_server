@@ -77,9 +77,9 @@ export function createKnowledgeRealityHandlers(pool: Pool): Map<string, HandlerF
       })),
       available: articles > 0,
       reason: articles > 0
-        ? `真库有 ${articles} 篇知识库文章，可按实际文章办理。`
-        : '真库没有知识库文章（kb_article 0 行、kb_article_revision 0 行）：没有文章就没有待审阅、待复核或待编写的知识件。',
-      note: '岗位知识需要有文章本体与修订记录两样原件；真库这两张表都是 0 行，'
+        ? `现有数据有 ${articles} 篇知识库文章，可按实际文章办理。`
+        : '现有数据没有知识库文章（kb_article 0 行、kb_article_revision 0 行）：没有文章就没有待审阅、待复核或待编写的知识件。',
+      note: '岗位知识需要有文章本体与修订记录两样原件；现有这两张表都是 0 行，'
         + '本页不预置本地待办，也不按写死字数或作者生成内容。',
     };
   });

@@ -337,7 +337,7 @@ export function createPurchaseFlowHandlers(pool: Pool): Map<string, HandlerFn> {
     });
     return {
       items, total: Number(total.rows[0]?.c ?? 0), page, pageSize,
-      note: 'iState=05（已批复）且 hasBuyFlag<>1；buyFlagMissing=true 表示老系统从未标记是否已买（占 94%）',
+      note: 'iState=05（已批复）且 hasBuyFlag<>1；buyFlagMissing=true 表示现有系统从未标记是否已买（占 94%）',
     };
   });
 
@@ -463,7 +463,7 @@ export function createPurchaseFlowHandlers(pool: Pool): Map<string, HandlerFn> {
     return {
       items: rows.rows.map((r) => ({ id: r.key, ...r.doc })),
       total: Number(total.rows[0]?.c ?? 0), page, pageSize,
-      note: '老库无采购调价表，本页数据全部来自新实体 purchasePriceRevision',
+      note: '现有数据没有采购调价表，本页数据全部来自本系统记录 purchasePriceRevision',
     };
   });
 

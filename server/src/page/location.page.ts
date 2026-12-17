@@ -256,7 +256,7 @@ export function createLocationHandlers(pool: Pool): Map<string, HandlerFn> {
         zoneCode: 'DEFAULT', status: 'ACTIVE', capacity: 0, deleted: true, version: '1',
       };
       await store.insert<LocationDoc>(KIND_LOCATION, id, base);
-      return { deleted: true, code: id, note: '老库位为只读快照，删除以软删标记落新实体' };
+      return { deleted: true, code: id, note: '现有数据位为只读快照，删除以软删标记落本系统记录' };
     }
     const next = String(Number(cur.doc.version) + 1);
     const up = await store.patch<LocationDoc>(KIND_LOCATION, id, cur.doc.version,

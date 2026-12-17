@@ -113,8 +113,8 @@ export function createPartnerListHandlers(pool: Pool): Map<string, HandlerFn> {
         currencies: (st?.currencies ?? '').split(',').filter(Boolean),
       },
       filters: { keyword: keyword || null, role: role || null, status: status || null },
-      note: '商业伙伴主档（新实体 business_partner）。三用途是布尔列：customer_enabled / supplier_enabled / subcontractor_enabled。'
-        + '老库 khddnr 订单行快照没有客户码（khdm 全空），本主档不与订单行自动关联，页面不得按客户维度硬接。',
+      note: '商业伙伴主档（本系统记录 business_partner）。三用途是布尔列：customer_enabled / supplier_enabled / subcontractor_enabled。'
+        + '现有数据 khddnr 订单行快照没有客户码（khdm 全空），本主档不与订单行自动关联，页面不得按客户维度硬接。',
     };
   });
 

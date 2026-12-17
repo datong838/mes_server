@@ -84,6 +84,7 @@ export function createOrgCatalogHandlers(pool: Pool): Map<string, HandlerFn> {
       `select p.id, p.code, p.name, d.name as department_name, p.status, p.group_code,
               p.base_salary::text, p.standard_minutes::text,
               (select count(distinct a.employee_id) from employment_assignment a
+                 join employee e on e.id = a.employee_id and e.status = 'active'
                 where a.position_id = p.id)::text as headcount
          from position p
          left join department d on d.id = p.department_id
@@ -107,6 +108,7 @@ export function createOrgCatalogHandlers(pool: Pool): Map<string, HandlerFn> {
       const roleId = roleOf.get(p.id) ?? 'NONE';
       const groupCode = p.group_code ?? null;
       return {
+        id: p.id,
         code: p.code ?? '',
         name: p.name ?? '',
         department: p.department_name ?? '未分部门',
@@ -163,7 +165,7 @@ export function createOrgCatalogHandlers(pool: Pool): Map<string, HandlerFn> {
         + 'position.status 80/80 全为 draft，故不按状态过滤（按 active 筛会得 0 条）。'
         + '岗位→角色族映射来自 role-position-map.ts（O1 定版）。'
         + 'F27：40 个一线岗位归位 0299 车间工种（group_code=14 组目录）；'
-        + 'hasCatalog=false 表示老库 pubJobStation 无该岗档案（一线工种），如实标注；'
+        + 'hasCatalog=false 表示现有数据 pubJobStation 无该岗档案（一线工种），如实标注；'
         + '总经理/董事长/行政部经理标 pendingConfirm（用户定调：以实际为准，不删行）。'
         + 'LEGACY_DEFAULT_department 是迁移兜底部门（3,011 人落在这里），页面须如实标注。',
     };

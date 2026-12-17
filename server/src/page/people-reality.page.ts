@@ -134,8 +134,8 @@ export function createPeopleRealityHandlers(pool: Pool): Map<string, HandlerFn> 
       })),
       available: totals.assignments > 0 || totals.contracts > 0,
       reason: totals.assignments > 0 || totals.contracts > 0
-        ? `真库有 ${totals.employees} 名员工、${totals.assignments} 条任职、${totals.contracts} 份合同，可按原件核对。`
-        : '真库没有任职与合同原件。',
+        ? `现有数据有 ${totals.employees} 名员工、${totals.assignments} 条任职、${totals.contracts} 份合同，可按原件核对。`
+        : '现有数据没有任职与合同原件。',
       note: `员工 ${totals.employees}（在册 ${totals.employeesActive} / 非在册 ${totals.employeesInactive}）、`
         + `岗位 ${totals.positions}、部门 ${totals.departments}；`
         + `合同续签 ${totals.contractRenewals}、作业资格 ${totals.operatorQualifications}；`

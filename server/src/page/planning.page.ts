@@ -269,7 +269,7 @@ export function createPlanningHandlers(pool: Pool): Map<string, HandlerFn> {
       },
       planWeightMissing: true,
       unmatchedProcessNames: unmatchedNames,
-      note: 'scheduleTotalInfo.scheduleWeight 2,901 行全为 0（老系统只记完工不记计划）→ 不给达成率；score 是产能相对占比，estimatedDays = 需求 ÷ 日均产能',
+      note: 'scheduleTotalInfo.scheduleWeight 2,901 行全为 0（现有系统只记完工不记计划）→ 不给达成率；score 是产能相对占比，estimatedDays = 需求 ÷ 日均产能',
     };
   });
 
@@ -455,7 +455,7 @@ export function createPlanningHandlers(pool: Pool): Map<string, HandlerFn> {
     return {
       rows: items.slice(start, start + pageSize),
       total: items.length, page, pageSize,
-      note: 'quantity = 经过该工序的订单订货量（khddnr.gyPath 5,998/19,959 行有值）；progress = 完工/需求；按工序交期老库没有，dueDate 为空串',
+      note: 'quantity = 经过该工序的订单订货量（khddnr.gyPath 5,998/19,959 行有值）；progress = 完工/需求；按工序交期现有数据没有，dueDate 为空串',
     };
   });
 

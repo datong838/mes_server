@@ -89,7 +89,7 @@ export function createTerminalGovernanceSummaryHandlers(pool: Pool): Map<string,
         + `仪表绑定 ${fmt(s.meterBindings)} 条、内部通知 ${fmt(s.businessNotices)} 条 —— 这六张真表都没有记录；`
         + `能源表计真表 ${fmt(s.metersReal)} 台（energy_meter 全库另有 ${fmt(s.metersAnchor)} 行 LEGACY_DEFAULT 迁移占位，不是表计），`
         + `所以既没有真实表计，也没有任何绑定。`
-        + `老库设备台账是真的（设备信息 ${fmt(s.legacyDevices)} 台、临时设备 ${fmt(s.legacyDevicesTemp)} 台）、`
+        + `现有设备台账是真的（设备信息 ${fmt(s.legacyDevices)} 台、临时设备 ${fmt(s.legacyDevicesTemp)} 台）、`
         + `可登录账号 ${fmt(s.accounts)} 个 —— 设备与账号都在，但没有一台被登记为受控终端来源、也没有一条设备绑定。`
         + '本页的登记、绑定、撤销与通知只在本页草稿完成，不签发令牌证书、不改设备状态、不落库。',
     };

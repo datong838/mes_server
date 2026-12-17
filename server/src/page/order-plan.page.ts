@@ -106,7 +106,7 @@ export function createOrderPlanHandlers(pool: Pool): Map<string, HandlerFn> {
         productName: String(h.khcpmc ?? h.khcpdm ?? ''),
         plannedQty: round2(planned),
         deliveredQty: round2(delivered),
-        unit: '', // 老库无单位字段，诚实空
+        unit: '', // 现有数据没有单位字段，诚实空
         deliveredAt: null, // khddnr 无交付日期字段（发货日期在发货单流，本页不越权拼接）
         status: deriveDeliveryStatus(planned, delivered),
       };
@@ -124,7 +124,7 @@ export function createOrderPlanHandlers(pool: Pool): Map<string, HandlerFn> {
       page,
       pageSize,
       total,
-      note: '交付状态为按发货数推导（老库无状态字段）；客户名为代号（无名称字典）；交付日期老库无来源',
+      note: '交付状态为按发货数推导（现有数据没有状态字段）；客户名为代号（无名称字典）；交付日期现有数据没有来源',
     };
   });
 
@@ -132,11 +132,18 @@ export function createOrderPlanHandlers(pool: Pool): Map<string, HandlerFn> {
   routes.set('GET page/orderBatchPlanning/orderLines', async (input) => {
     const { query } = asPageInput(input);
     const sku = str(query?.sku);
+    // 2026-12-14（P16 §40）：支持按订单号过滤 —— 订单生命周期页要显示「这张单的明细」。
+    // 老库两个业务键并存：wfddbh（系统单号，如 2024082303）/ khddbh（客户单号）。
+    const orderNo = (str(query?.orderNo) ?? '').trim();
     const cap = Math.min(2000, Math.max(1, num(query?.limit, 1000)));
     const conds = [`tenant_id=$1`, `kind='legacy.full.khddnr'`,
       `nullif(doc->>'dhsl','') is not null`, `nullif(doc->>'dhsl','')::numeric > 0`];
     const args: unknown[] = [currentTenantId()];
     if (sku) { args.push(sku); conds.push(`doc->>'cpdm'=$${args.length}`); }
+    if (orderNo) {
+      args.push(orderNo);
+      conds.push(`(btrim(coalesce(doc->>'wfddbh',''))=$${args.length} or btrim(coalesce(doc->>'khddbh',''))=$${args.length})`);
+    }
     const rows = await pool.query<{ key: string; doc: Record<string, unknown>; jhsj: string | null }>(
       `select r.key, r.doc,
               (select m.doc->>'jhsj' from records_data m
@@ -155,18 +162,29 @@ export function createOrderPlanHandlers(pool: Pool): Map<string, HandlerFn> {
         if (!due) { excludedNoDueDate += 1; return false; }
         return true;
       })
-      .map(({ key, doc, due }) => ({
-        orderId: key,
-        sku: String(doc.cpdm ?? ''),
-        quantity: round2(n(doc.dhsl)),
-        dueDate: due,
-        priority: 0, // 老库无优先级概念，统一 0（页面排序退化为按交期）
-      }));
+      .map(({ key, doc, due }) => {
+        const ordered = round2(n(doc.dhsl));
+        const planned = round2(n(doc.jhfhsl));
+        const shipped = round2(n(doc.sjfhsl));
+        return {
+          orderId: key,
+          orderNo: String(doc.wfddbh ?? ''),
+          customerOrderNo: String(doc.khddbh ?? ''),
+          sku: String(doc.cpdm ?? ''),
+          quantity: ordered,
+          // 2026-12-14：把订单行真实的三个数量都给出来，页面才能做「变更前后对照」
+          plannedShipped: planned,
+          actualShipped: shipped,
+          unshipped: round2(Math.max(0, ordered - shipped)),
+          dueDate: due,
+          priority: 0, // 现有数据没有优先级概念，统一 0（页面排序退化为按交期）
+        };
+      });
     return {
       items,
       excludedNoDueDate, // 无交期被诚实排除的行数
       total: items.length,
-      note: 'priority 老库无概念统一 0；无交期行已排除并在 excludedNoDueDate 计数',
+      note: 'priority 现有数据没有概念统一 0；无交期行已排除并在 excludedNoDueDate 计数',
     };
   });
 

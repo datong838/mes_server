@@ -236,7 +236,7 @@ export function createMaterialOutboundHandlers(pool: Pool): Map<string, HandlerF
       _history: [...(d._history ?? []), {
         at: new Date().toISOString(), action: 'confirm', by: currentTenantId(),
         from: 'draft', to: 'confirmed',
-        note: `${OUTBOUND_KINDS[d.outboundKind] ?? d.outboundKind}｜${stockEffect ? '扣库存' : '不动库存（老系统行为）'}`,
+        note: `${OUTBOUND_KINDS[d.outboundKind] ?? d.outboundKind}｜${stockEffect ? '扣库存' : '不动库存（现有系统行为）'}`,
       }],
     }));
     if (!up) throw pageFail('VERSION_CONFLICT', '并发修改，请重试', 409);

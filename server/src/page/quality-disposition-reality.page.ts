@@ -120,8 +120,8 @@ export function createQualityDispositionHandlers(pool: Pool): Map<string, Handle
       summary.nonconformances > 0 && summary.dispositionScopes > 0 && summary.inspectionsReal > 0;
 
     const reason = caseAvailable
-      ? '真库存在不合格与隔离范围，可按实际批次办理。'
-      : '真库没有不合格单、没有隔离范围、也没有真检验单（不合格 0 条、处置范围 0 条、'
+      ? '现有数据存在不合格与隔离范围，可按实际批次办理。'
+      : '现有数据没有不合格单、没有隔离范围、也没有真检验单（不合格 0 条、处置范围 0 条、'
         + `真检验单 0 张；检验表仅 ${summary.inspectionsTotal} 条迁移锚点）；`
         + `物料批次 ${summary.lotsTotal.toLocaleString('zh-CN')} 批全部为「待检」。`
         + '因此本页没有可处置的隔离批次，四步办理（处置决定 → 独立审阅 → 用途放行 → 交接）不具备前置原件，不能登记。';
@@ -130,7 +130,7 @@ export function createQualityDispositionHandlers(pool: Pool): Map<string, Handle
       summary,
       caseAvailable,
       reason,
-      qaState: { total: finishTotal, buckets: qa, note: 'qaState 只有 0/1/2 三个值，老库无字典 → 只透出原值与计数，不编状态名。' },
+      qaState: { total: finishTotal, buckets: qa, note: 'qaState 只有 0/1/2 三个值，现有数据没有字典 → 只透出原值与计数，不编状态名。' },
       lots: [...lotMap.entries()].map(([state, n]) => ({ state, count: n })),
       sourceTables: [
         { table: 'quality_disposition_decision', rows: summary.dispositions },

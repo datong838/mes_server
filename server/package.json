@@ -12,6 +12,7 @@
     "entity:kinds": "tsx scripts/gen-entity-kind-map.ts && tsx scripts/gen-entity-kinds.ts",
     "serve:911": "./scripts/serve911.sh",
     "db:check": "node scripts/preflight-db.mjs",
+    "schedule:daily": "tsx scripts/run-daily-schedule.ts",
     "db:scan": "node scripts/preflight-db.mjs --scan"
   },
   "devDependencies": {

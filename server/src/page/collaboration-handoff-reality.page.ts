@@ -129,7 +129,7 @@ export function createCollaborationHandoffHandlers(pool: Pool): Map<string, Hand
           }
         : null,
       quote: null,
-      note: '真库没有交接事项表（0 行）：五条交接按各自业务域的最近一张真单取数，状态只写单据字段原值，不编「处理中/待核对」这类进度。',
+      note: '现有数据没有交接事项表（0 行）：五条交接按各自业务域的最近一张真单取数，状态只写单据字段原值，不编「处理中/待核对」这类进度。',
     };
   });
 

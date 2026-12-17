@@ -61,7 +61,7 @@ export function createSubcontractRealityHandlers(pool: Pool): Map<string, Handle
         receipts: num(x.receipts),
         directHandovers: num(x.handovers),
       },
-      note: '委外单是真的（subcontract_order 2,030 张，老库已迁移），但商务版本（协议版本）0 条、'
+      note: '委外单是真的（subcontract_order 2,030 张，现有数据已迁移），但商务版本（协议版本）0 条、'
         + '派工 0 条、派工明细 0 条、收货仅 1 条、直接交接 0 条 —— '
         + '所以「加工协议」在本库没有记录，页面不得展示编造的协议号、加工方、数量与加工费。',
     };

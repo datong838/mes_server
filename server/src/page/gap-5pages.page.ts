@@ -68,7 +68,7 @@ export function createGap5Handlers(pool: Pool): Map<string, HandlerFn> {
         colRange: r.sc || r.ec ? `${r.sc || '?'}-${r.ec || '?'}` : null,
       })),
       total: stores.rows.reduce((s, r) => s + Number(r.n), 0),
-      note: '库位来自老库 pubStorePosition（仓库名 + 库位 + 行列起止）；库房只有 pubStoreCata 2 条，未单独展开。',
+      note: '库位来自现有数据 pubStorePosition（仓库名 + 库位 + 行列起止）；库房只有 pubStoreCata 2 条，未单独展开。',
     };
   });
 
@@ -107,7 +107,7 @@ export function createGap5Handlers(pool: Pool): Map<string, HandlerFn> {
       total: Number(total.rows[0]?.c ?? 0),
       totalQty: Number(total.rows[0]?.qty ?? 0),
       page, pageSize,
-      note: '委外单来自新表 subcontract_order（老库委外单已迁移）。迁移占位行不计入；单位与供应商若为占位值，返回 null，页面显示 —。',
+      note: '委外单来自新表 subcontract_order（现有委外单已迁移）。迁移占位行不计入；单位与供应商若为占位值，返回 null，页面显示 —。',
     };
   });
 
@@ -135,7 +135,7 @@ export function createGap5Handlers(pool: Pool): Map<string, HandlerFn> {
         downPrice: r.down === '' ? null : Number(r.down),
       })),
       total: Number(cnt.rows[0]?.c ?? 0),
-      note: '老库只有铝价日记录（cjAlPrice：日期/上游价/下游价），没有期货成交、持仓与保证金数据；'
+      note: '现有只有铝价日记录（cjAlPrice：日期/上游价/下游价），没有期货成交、持仓与保证金数据；'
         + '页面上的持仓/盈亏列无源，返回 null。',
     };
   });

@@ -81,10 +81,10 @@ export function createQualityRealityHandlers(pool: Pool): Map<string, HandlerFn>
       },
       note:
         '库里没有独立检验单数据：inspection 仅 1 行探针、inspection_result 0 行。'
-        + '老系统的检验是报工完工明细上的状态字段 qaState —— produceFinishDetails 共 307,199 行，'
+        + '现有系统的检验是报工完工明细上的状态字段 qaState —— produceFinishDetails 共 307,199 行，'
         + 'qaState=0 有 277,620、=1 有 3,509、=2 有 26,070。'
         + '免检依据六张表（quality_exemption_basis_revision/member/control/use/use_reversal/resolution）也全是 0 行，'
-        + '老库没有对应的免检台账表（mj 开头那几张是模具器材与采购计划）。'
+        + '现有数据没有对应的免检台账表（mj 开头那几张是模具器材与采购计划）。'
         + '质量案件 quality_case / 案件措施 quality_case_measure / 响应事实 quality_case_response_fact 同样全 0 行，'
         + '客诉一次都没登记过。'
         + '所以质量页不得展示编好的检验单号、批次号、检验员姓名、免检单号与客诉单号。',
