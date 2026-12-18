@@ -67,7 +67,10 @@ export const ROLE_POSITION_MAP: RolePositionRow[] = [
   {positionId:'314dbd5e-89c3-5799-b38e-cde276f5afcc', code:'CNC', name:'CNC', tier:'LEG', roleId:'ROLE-09', basis:'工序操作岗 → 操作工'},
   {positionId:'e379d706-b172-5620-a4be-2b671d2a24cf', code:'CNC技术员', name:'CNC技术员', tier:'LEG', roleId:'ROLE-09', basis:'工序操作岗（带技术员后缀，实为机床操作）→ 操作工'},
   {positionId:'76b6a0eb-a246-50f3-9b81-c99c3f70cd8d', code:'LEGACY_DEFAULT_position', name:'LEGACY_DEFAULT_position', tier:'LEG', roleId:'NONE', basis:'纯迁移锚点（无真实岗位语义），不得映射到任何角色'},
-  {positionId:'a94cba8c-3538-5713-9ad2-58a98223c503', code:'MES系统支持', name:'MES系统支持', tier:'LEG', roleId:'ROLE-24', basis:'MES 系统支持 → 系统管理员'},
+  // 2026-12-18 用户令：老 MES 的系统占位账号（工号 system，岗位「MES系统支持」，部门 0299 车间工种/选人分组「系统占位账号」）
+  // 改用新增的 ROLE-26「系统运维管理」= 全站功能/页面/业务只读视角（原挂 ROLE-24 系统管理员，仅 3 个治理页，看不到全站）。
+  // ROLE-24 视图保留在 roleViews 里，供后续实际承担账号与权限的岗位挂接。
+  {positionId:'a94cba8c-3538-5713-9ad2-58a98223c503', code:'MES系统支持', name:'MES系统支持', tier:'LEG', roleId:'ROLE-26', basis:'MES 系统支持 → 系统运维管理（全站功能/页面/业务查看）'},
   {positionId:'03558048-128f-5ae6-999f-902ee38f7b48', code:'主任', name:'主任', tier:'LEG', roleId:'ROLE-07', basis:'主任 → 生产主管（现有系统车间主任）'},
   {positionId:'ddbafea9-4b8c-5807-b073-05f721bd1a99', code:'主机手', name:'主机手', tier:'LEG', roleId:'ROLE-09', basis:'挤压主机手 → 操作工'},
   {positionId:'f21f7f8e-73f5-5904-8310-97bb8b951007', code:'主校直', name:'主校直', tier:'LEG', roleId:'ROLE-09', basis:'校直工序 → 操作工'},

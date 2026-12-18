@@ -84,6 +84,23 @@ async function roleMetrics(
     ];
   }
 
+  // ── 系统运维管理（ROLE-26）：全站视角的系统规模真数 ───────────────
+  // 2026-12-18 用户令：给系统占位账号（MES系统支持岗位）一个能看全站功能/页面/业务的管理视角。
+  // 指标全部来自组织真表 count(*)；只描述系统规模，不编业务单据。
+  if (roleId === 'ROLE-26') {
+    const r = await pool.query<{ staff: string; posts: string; depts: string }>(
+      `select (select count(*) from employee where tenant_id = $1 and status = 'active')::text as staff,
+              (select count(*) from position where tenant_id = $1)::text as posts,
+              (select count(*) from department where tenant_id = $1)::text as depts`,
+      [tenantId],
+    );
+    return [
+      { label: '在岗人员', value: Number(r.rows[0]?.staff ?? 0), note: '员工主档 · 在职人数' },
+      { label: '岗位目录', value: Number(r.rows[0]?.posts ?? 0), note: '组织岗位目录 · 岗位数' },
+      { label: '组织部门', value: Number(r.rows[0]?.depts ?? 0), note: '组织架构 · 部门数' },
+    ];
+  }
+
   // ── 采购（ROLE-13 采购员 / ROLE-14 采购主管）：到货未收满 ─────────
   if (roleId === 'ROLE-13' || roleId === 'ROLE-14') {
     const r = await pool.query<{ rows: string; short: string; cgdh: string; short_cgdh: string; sup: string; short_sup: string }>(
