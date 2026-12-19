@@ -115,9 +115,9 @@ export function createSmallPagesSummariesHandlers(pool: Pool): Map<string, Handl
         employees: num(x.employees),
         laborDays: num(x.labor_days),
       },
-      note: '工资计算几乎没有数据：payroll_run 1 条（LEGACY 占位）、payroll_line 1 行、'
-        + 'payroll_adjustment 0、工资单 0 份；而在册员工 4,030 人、日工时 statWorkerDaily 95,486 行 —— '
-        + '工时数据海量，工资没算过。本页的工资来源、草算与提成均为办理流程演练。',
+      note: '工资计算几乎没有数据：工资批次 1 条（历史占位）、工资行 1 行、'
+        + '工资调整 0、工资单 0 份；而在册员工 4,030 人、日工时 95,486 行 —— '
+        + '工时数据海量，工资尚未核算。本页的工资来源、草算与提成以现有记录为准。',
     };
   });
 
