@@ -70,9 +70,9 @@ export function createProductionRemainderRealityHandlers(pool: Pool): Map<string
       available: assignments > 0,
       reason: assignments > 0
         ? '现有数据存在已派工作业，可按实际作业与余量办理。'
-        : `现有数据没有已派工作业：schedule_assignment ${assignments} 行、schedule_change ${num(c.changes)}、`
-          + `schedule_closure ${num(c.closures)}、schedule_action_snapshot ${num(c.snapshots)}、`
-          + `schedule_candidate_assignment ${num(c.candidates)}、schedule_booking_disposition ${num(c.dispositions)} —— `
+        : `现有数据没有已派工作业：原派工 ${assignments} 行、重排 ${num(c.changes)}、`
+          + `关闭 ${num(c.closures)}、状态快照 ${num(c.snapshots)}、`
+          + `候选 ${num(c.candidates)}、预约处置 ${num(c.dispositions)} —— `
           + '没有原作业就没有可处理余量。',
       note: '余量处理需要「原派工 → 完成归属 → 原关闭/移出 → 预约与材料」四段原件；现有数据这一段全空，'
         + '本页不预置任何本地余量案例，也不按写死的计划量推算余量。',
