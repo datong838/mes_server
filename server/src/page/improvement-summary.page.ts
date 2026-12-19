@@ -74,9 +74,9 @@ export function createImprovementSummaryHandlers(pool: Pool): Map<string, Handle
       note: `改进事件 ${fmt(s.events)}、事项 ${fmt(s.tasks)}、计划修订 ${fmt(s.planRevisions)}、`
         + `措施 ${fmt(s.measures)}、措施结果 ${fmt(s.measureResults)}、责任接收 ${fmt(s.assignments)}、`
         + `验证 ${fmt(s.verifications)}、指标对比 ${fmt(s.metricComparisons)}、`
-        + `领域结果关联 ${fmt(s.domainLinks)} —— improvement 九张表在现有都没有记录；`
-        + `车次台账 transport_trip 也是 ${fmt(s.transportTrips)} 行。`
-        + '本页的立案、计划、责任接收、措施、验证与关闭只在本页草稿推进，不落库。',
+        + `领域结果关联 ${fmt(s.domainLinks)} —— 改进事项、计划、措施与验证等记录当前均为空；`
+        + `车次台账 ${fmt(s.transportTrips)} 行。`
+        + '本页的立案、计划、责任接收、措施、验证与关闭为页面内草稿，暂未形成正式记录。',
     };
   });
 
