@@ -94,10 +94,10 @@ export function createEnergyQualificationHandlers(pool: Pool): Map<string, Handl
           + '本页的八种情形只作口径对照，不产生验收、恢复或停机记录。',
       allocationReason: summary.runs > 0
         ? '现有数据已有能源分摊运行，可按实际运行核对。'
-        : `现有数据没有能源边界与分摊运行：energy_boundary_revision ${summary.boundaries} 条、energy_allocation_run ${summary.runs} 条、`
-          + `分摊行 ${summary.lines} 条、能源计费事件 ${summary.charges} 条；真电表 ${summary.metersReal} 个`
-          + `（energy_meter 仅 ${summary.metersTotal} 条 LEGACY 锚点）。`
-          + '本页的三种情形只作口径对照，不产生边界、用量或费用记录。',
+        : `现有数据没有能源边界与分摊批次：能源边界 ${summary.boundaries} 条、分摊批次 ${summary.runs} 条、`
+          + `分摊明细 ${summary.lines} 条、能源计费记录 ${summary.charges} 条；真实电表 ${summary.metersReal} 个`
+          + `（电表台账仅 ${summary.metersTotal} 条历史迁移记录）。`
+          + '本页的三种情形只作规则对照，不产生边界、用量或费用记录。',
       sourceTables: [
         { table: 'equipment', rows: summary.equipments },
         { table: 'equipment_acceptance', rows: summary.acceptances },
