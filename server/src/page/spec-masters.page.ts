@@ -124,9 +124,9 @@ export function createSpecMastersHandlers(pool: Pool): Map<string, HandlerFn> {
         parameterDefinitions: Number(c.parameter_defs ?? 0),
         documents: Number(c.documents ?? 0),
       },
-      note: '单位表 53 行、过滤 1 条迁移占位后可用 52 条；物料 6,317 条（active）、产品规格 10,473 条、'
-        + '规格版本 329,493 行、商业伙伴 648 个、可用物料换算 17 条都是现有数据实算；参数定义 0 行、图纸原件 2 份，'
-        + '这两类没有真数据，页面按空态显示，不补样例。',
+      note: '单位表 53 条、有效 52 条（过滤 1 条历史迁移记录）；物料 6,317 条（在用）、产品规格 10,473 条、'
+        + '规格版本 329,493 条、商业伙伴 648 个、可用物料换算 17 条均按现有记录统计；参数定义 0 条、图纸原件 2 份，'
+        + '这两类暂无数据，页面按空态显示，不补样例。',
     };
   });
 

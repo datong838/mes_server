@@ -308,7 +308,7 @@ export function createMiscHandlers(pool: Pool): Map<string, HandlerFn> {
     return {
       items, total: r.total, page, pageSize,
       statusMappingMissing: true,
-      note: 'mjsyjl.mjzt 实测 01/02/03/08/13/14 六值，库内无字典；status 统一 idle，真实值在 statusRaw',
+      note: '模具状态有 6 种取值（01、02、03、08、13、14），现有资料没有对应的中文名称；页面按原代码展示，不推断含义。',
     };
   });
 
@@ -597,7 +597,7 @@ export function createMiscHandlers(pool: Pool): Map<string, HandlerFn> {
     return {
       items, total: r.total, page, pageSize,
       permissionNamesUnavailable: true,
-      note: 'useqx 是 0/1 位掩码（实测长度 150~214 不等），位与权限名的映射不在库内（无字典表），只给置位数量',
+      note: '权限位为 0/1 掩码（长度 150~214 不等），位与权限名的对应关系现有资料没有给出，只显示置位数量',
     };
   });
 

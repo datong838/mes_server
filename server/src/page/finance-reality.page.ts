@@ -107,10 +107,9 @@ export function createFinanceRealityHandlers(pool: Pool): Map<string, HandlerFn>
         demandRequests: num(x.demand_requests),
       },
       note:
-        '资金计划、资金流水、付款、报价、税票、信用政策、应收计息、工资单在本库都没有业务记录'
-        + '（fund_plan / cash_account_movement / payment / customer_quote / tax_document / '
-        + 'credit_policy_revision / receivable_interest_run 全 0 行；payroll_run 与 payroll_line 各 1 行是迁移占位）。'
-        + '真客户主数据 35 个。这些页面不得展示编好的计划号与金额，只能如实显示空态并说明缺少哪张表。',
+        '资金计划、资金流水、付款、报价、税票、信用政策、应收计息、工资单在现有数据都没有业务记录'
+        + '（当前均为 0 条；工资单与工资行各有 1 条历史迁移记录，不是已计算过的工资单）。'
+        + '现有客户主数据 35 个。这些页面不得展示编好的计划号与金额，只能如实显示空态并说明缺少哪类记录。',
     };
   });
 

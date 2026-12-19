@@ -83,10 +83,10 @@ export function createDocumentRevisionRealityHandlers(pool: Pool): Map<string, H
       })),
       available: valid > 0,
       reason: valid > 0
-        ? `现有数据有 ${valid} 条非占位文档，可按实际文档办理修订。`
-        : '现有数据没有非占位的文件记录（document 只有 LEGACY_DEFAULT 占位），没有任何文件可修订。',
-      note: `现有数据：document ${num(c.documents)} 行（非占位 ${valid} 行）、document_revision ${num(c.revisions)} 行、已发布 ${num(c.published)} 行。`
-        + '页面上的 DOC-/EMP-/SB- 前缀编号在现有数据 0 命中，本页不再编造待办；标题或版本缺失时如实显示「未填 / 未取得」。',
+        ? `现有数据有 ${valid} 份有效文件，可按实际文件办理修订。`
+        : '现有数据没有效的文件记录（文件记录只有历史默认记录），没有任何文件可修订。',
+      note: `现有数据：文件记录 ${num(c.documents)} 条（有效 ${valid} 条）、文件版本 ${num(c.revisions)} 条、已发布 ${num(c.published)} 条。`
+        + '页面按现有文件编号展示，现有记录未命中的编号不再编造待办；标题或版本缺失时如实显示「未填 / 未取得」。',
     };
   });
 

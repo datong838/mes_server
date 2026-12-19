@@ -139,7 +139,7 @@ export function createPeopleRealityHandlers(pool: Pool): Map<string, HandlerFn> 
       note: `员工 ${totals.employees}（在册 ${totals.employeesActive} / 非在册 ${totals.employeesInactive}）、`
         + `岗位 ${totals.positions}、部门 ${totals.departments}；`
         + `合同续签 ${totals.contractRenewals}、作业资格 ${totals.operatorQualifications}；`
-        + `工资草算 ${totals.payrollRuns}（迁移占位）、工资行 ${totals.payrollLines}、工时记录 ${totals.laborEntries} —— `
+        + `工资草算 ${totals.payrollRuns}（历史迁移记录）、工资行 ${totals.payrollLines}、工时记录 ${totals.laborEntries} —— `
         + '工资尚未真实计算过，本页不显示任何金额。',
     };
   });

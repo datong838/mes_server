@@ -118,9 +118,9 @@ export function createCostMonthlyHandlers(pool: Pool): Map<string, HandlerFn> {
       unitConsumptionNote: comparable
         ? null
         : '投入与产出主单位不一致或缺失，单耗不可比（禁止跨单位相除）',
-      outputNote: '完工产出取 produceFinishDetails.quantity，源表无统一单位字段，未做单位换算；如需吨位须用 weight 字段另行确认口径',
+      outputNote: '完工产出按完工明细的数量统计，现有资料没有统一单位，未做单位换算；如需按吨计算，须另行确认重量来源',
       costItems: materialAmt > 0
-        ? [{ key: 'material', name: '材料成本', category: '材料成本', amount: round2(materialAmt), currency: 'CNY', source: 'clpdbnr.price×hssl' }]
+        ? [{ key: 'material', name: '材料成本', category: '材料成本', amount: round2(materialAmt), currency: 'CNY', source: '盘点明细单价×回损量' }]
         : [],
       costItemsNote: materialAmt > 0
         ? '材料成本来自盘点明细；人工成本/制造费用/委外加工费库内无成本核算结果表，本页不提供'

@@ -141,11 +141,11 @@ export function createMasterImportsBoardHandlers(pool: Pool): Map<string, Handle
       drafts,
       retirements,
       evidence:
-        `逐表实测：legal_entity ${lr.rows.length} / site ${sr.rows.length} / business_partner ${num(t.partners)} / `
-        + `employee ${num(t.employees)} / label_template_revision ${num(t.label_templates)}；`
-        + `import_template_revision ${num(t.import_templates)} / import_target_manifest_revision ${num(t.manifest_revisions)} / `
-        + `import_target_manifest_item ${num(t.manifest_items)} → 受控导入模板未发布，导入预览与提交无模板可依；`
-        + `四类暂存 ${sources.map((s) => `${s.table} ${s.rowCount}`).join(' / ')}；`
+        `现有记录核对：法人主体 ${lr.rows.length}、场地 ${sr.rows.length}、业务伙伴 ${num(t.partners)}、`
+        + `员工 ${num(t.employees)}、标签模板 ${num(t.label_templates)}；`
+        + `受控导入模板 ${num(t.import_templates)}、导入目标清单 ${num(t.manifest_revisions)}、`
+        + `清单明细 ${num(t.manifest_items)} → 受控导入模板未发布，导入预览与提交无模板可依；`
+        + `四类暂存 ${sources.map((s) => `${s.label ?? s.table} ${s.rowCount}`).join('、')}；`
         + `已存导入草稿 ${drafts.length} 条、退役申请 ${retirements.length} 条、期初批次 ${num(t.openings)} 批。`,
     };
   });

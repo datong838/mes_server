@@ -86,8 +86,8 @@ export function createTerminalGovernanceSummaryHandlers(pool: Pool): Map<string,
       summary: s,
       note: `终端身份 ${fmt(s.terminalIdentities)} 个、终端实例 ${fmt(s.terminalInstances)} 个、`
         + `设备来源身份 ${fmt(s.sourceDeviceIdentities)} 个、设备绑定 ${fmt(s.sourceDeviceBindings)} 条、`
-        + `仪表绑定 ${fmt(s.meterBindings)} 条、内部通知 ${fmt(s.businessNotices)} 条 —— 这六张真表都没有记录；`
-        + `能源表计真表 ${fmt(s.metersReal)} 台（energy_meter 全库另有 ${fmt(s.metersAnchor)} 行 LEGACY_DEFAULT 迁移占位，不是表计），`
+        + `仪表绑定 ${fmt(s.meterBindings)} 条、内部通知 ${fmt(s.businessNotices)} 条 —— 这六类业务记录都还没有数据；`
+        + `能源表计 ${fmt(s.metersReal)} 台（其中 ${fmt(s.metersAnchor)} 条是历史迁移记录，不是真实表计），`
         + `所以既没有真实表计，也没有任何绑定。`
         + `现有设备台账是真的（设备信息 ${fmt(s.legacyDevices)} 台、临时设备 ${fmt(s.legacyDevicesTemp)} 台）、`
         + `可登录账号 ${fmt(s.accounts)} 个 —— 设备与账号都在，但没有一台被登记为受控终端来源、也没有一条设备绑定。`
