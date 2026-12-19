@@ -52,8 +52,8 @@ export function createEnergySummaryHandlers(pool: Pool): Map<string, HandlerFn> 
         activeMeters: Number(x?.active ?? 0),
       },
       meters: [],
-      note: '能源计量台账还没有建立：能源表计只有 1 条历史默认记录（不是真实表计）、'
-        + '表计绑定 0 条，旧系统的计量目录、部门、设备、抄表记录也只有初始化占位记录。'
+      note: '能源计量台账还没有建立：表计台账只有 1 条历史迁移占位（不是真实表计）、'
+        + '表计绑定 0 条，计量目录、部门、设备与抄表记录也暂无真实记录。'
         + '所以没有任何真实计量点、读数或分摊可展示，页面不预置表号与用量。',
     };
   });
