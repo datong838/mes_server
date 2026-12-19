@@ -196,9 +196,9 @@ export function createGap5Handlers(pool: Pool): Map<string, HandlerFn> {
       total: Number(agg.rows[0]?.c ?? 0),
       statuses: (agg.rows[0]?.bystatus ?? '').split(',').filter(Boolean),
       page, pageSize,
-      note: '现场任务来自新表 work_operation（工序级：工单 + 工序序号 + 计划量 + 状态）；'
-        + '工序名按 sequence_no 还原（<1000 时 sequence_no-1 即工序码，实测覆盖 99.65%），还原不出的留空。'
-        + '这不是「班组派工」，派工看 dispatch-commitments。',
+      note: '现场工序作业按工单、工序序号、计划量与状态逐道列出（共 69,322 道）；'
+        + '工序名按工序序号还原（约 99.65% 能对上），还原不出的留空。'
+        + '这只是工序作业事实，不是「班组派工」；派工要另看派工单。',
     };
   });
 
