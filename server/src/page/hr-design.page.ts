@@ -394,7 +394,7 @@ export function createHrDesignHandlers(pool: Pool): Map<string, HandlerFn> {
         deductionTotal: round2(n(r.doc.totalGross) - n(r.doc.totalNet)),
         avgNet: n(r.doc.employeeCount) > 0 ? round2(n(r.doc.totalNet) / n(r.doc.employeeCount)) : 0,
       }));
-    return { items, total: items.length, note: '工资单来自 payrollRun；现有数据 worker 时薪/考勤无台账，偏差只做单内一致性' };
+    return { items, total: items.length, note: '工资单来自现有工资记录；现有数据中员工时薪/考勤无台账，偏差只做单内一致性' };
   });
 
   // ── 工时录入（produceWorkers 459,860）───────────────────
