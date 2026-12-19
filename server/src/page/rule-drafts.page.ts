@@ -55,9 +55,9 @@ export function createRuleDraftsHandlers(pool: Pool): Map<string, HandlerFn> {
     const ruleKey = str(b.ruleKey);
     const title = str(b.title);
     const expression = str(b.expression);
-    if (ruleKey === undefined) throw pageFail('E_RULE_KEY_REQUIRED', 'ruleKey 不能为空');
-    if (title === undefined) throw pageFail('E_TITLE_REQUIRED', 'title 不能为空');
-    if (expression === undefined) throw pageFail('E_EXPRESSION_REQUIRED', 'expression 不能为空');
+    if (ruleKey === undefined) throw pageFail('E_RULE_KEY_REQUIRED', '请填写规则键');
+    if (title === undefined) throw pageFail('E_TITLE_REQUIRED', '请填写标题');
+    if (expression === undefined) throw pageFail('E_EXPRESSION_REQUIRED', '请填写表达式');
 
     // 幂等键优先取 header（前端就是放 header 的），缺失则用 ruleKey 兜底
     const idemKey = str(headers?.['idempotency-key']) ?? ruleKey;

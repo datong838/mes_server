@@ -63,11 +63,11 @@ export function createShopObservationsHandlers(pool: Pool): Map<string, HandlerF
     const detail = str(b.detail);
     const observer = str(b.observer);
     const observedAt = str(b.observedAt);
-    if (!shopId) throw pageFail('INVALID_PARAM', 'shopId 不能为空');
-    if (!title) throw pageFail('INVALID_PARAM', 'title 不能为空');
-    if (!detail) throw pageFail('INVALID_PARAM', 'detail 不能为空');
-    if (!observer) throw pageFail('INVALID_PARAM', 'observer 不能为空');
-    if (!observedAt) throw pageFail('INVALID_PARAM', 'observedAt 不能为空');
+    if (!shopId) throw pageFail('INVALID_PARAM', '请选择门店');
+    if (!title) throw pageFail('INVALID_PARAM', '请填写标题');
+    if (!detail) throw pageFail('INVALID_PARAM', '请填写详情');
+    if (!observer) throw pageFail('INVALID_PARAM', '请填写观察人');
+    if (!observedAt) throw pageFail('INVALID_PARAM', '请填写观察时间');
 
     // 前端此页没有显式幂等键：用业务四元组派生，重复提交同一观察不重复建单
     const idemKey = str(headers?.['idempotency-key']) ?? `${shopId}:${title}:${observedAt}`;

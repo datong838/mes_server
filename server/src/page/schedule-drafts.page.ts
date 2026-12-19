@@ -430,7 +430,7 @@ export function createScheduleDraftHandlers(pool: Pool): Map<string, HandlerFn> 
           where tenant_id = $1 and command_code = 'schedule.publishDraft' and idempotency_key = $2`,
         [tenantId, idempotencyKey],
       );
-      if (dup.rows[0]) throw pageFail('IDEMPOTENCY_CONFLICT', `幂等键 ${idempotencyKey} 已用于其它排程发布请求`, 409);
+      if (dup.rows[0]) throw pageFail('IDEMPOTENCY_CONFLICT', '这次排程发布已经提交过，请勿重复提交', 409);
       const receiptId = randomUUID();
       await client.query(
         `insert into command_receipt

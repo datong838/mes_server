@@ -56,9 +56,9 @@ export function createEnergySharingHandlers(pool: Pool): Map<string, HandlerFn> 
     const sourceId = str(b.sourceId);
     const targetSiteId = str(b.targetSiteId);
     const kwh = b.energyKwh;
-    if (!requestId) throw pageFail('INVALID_ARGUMENT', 'requestId 不能为空（幂等键）');
-    if (!sourceId) throw pageFail('INVALID_ARGUMENT', 'sourceId 不能为空');
-    if (!targetSiteId) throw pageFail('INVALID_ARGUMENT', 'targetSiteId 不能为空');
+    if (!requestId) throw pageFail('INVALID_ARGUMENT', '本次提交缺少提交编号，请刷新页面后重试');
+    if (!sourceId) throw pageFail('INVALID_ARGUMENT', '请选择来源');
+    if (!targetSiteId) throw pageFail('INVALID_ARGUMENT', '请选择目标场地');
     if (typeof kwh !== 'number' || !Number.isFinite(kwh) || kwh <= 0) {
       throw pageFail('INVALID_ARGUMENT', 'energyKwh 必须是正数');
     }

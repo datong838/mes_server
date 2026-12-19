@@ -40,7 +40,8 @@ function bodyOf(input: unknown): Record<string, unknown> {
 
 function needStr(v: unknown, name: string): string {
   const s = typeof v === 'string' ? v.trim() : '';
-  if (!s) throw pageFail('INVALID_ARGUMENT', `${name} 不能为空`, 400);
+const FIELD_LABELS: Record<string, string> = {roleCode: '岗位编码', roleName: '岗位名称', trialFactor: '试用系数'};
+  if (!s) throw pageFail('INVALID_ARGUMENT', `请填写${FIELD_LABELS[name] ?? '必填项'}`, 400);
   return s;
 }
 
@@ -128,7 +129,7 @@ export function createJobFactorHandlers(pool: Pool): Map<string, HandlerFn> {
     const roleCode = needStr(b.roleCode, 'roleCode');
     const roleName = needStr(b.roleName, 'roleName');
     const factor = numOrNull(b.factor, 'factor', 0, 10);
-    if (factor === null) throw pageFail('INVALID_ARGUMENT', 'factor 不能为空', 400);
+    if (factor === null) throw pageFail('INVALID_ARGUMENT', '请填写系数', 400);
     const trialFactor = numOrNull(b.trialFactor, 'trialFactor', 0, 10);
     const payKind = (str(b.payKind) ?? 'piece').toLowerCase();
     if (!PAY_KINDS.includes(payKind)) {

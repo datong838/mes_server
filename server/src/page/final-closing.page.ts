@@ -864,7 +864,7 @@ export function createFinalClosingHandlers(pool: Pool): Map<string, HandlerFn> {
       total: segments.reduce((s, x) => s + x.count, 0),
       asOf: today(),
       ...(segParam ? { segment: segParam, itemTotal, items } : {}),
-      note: '四段前置 SQL 与 messageCenter 同源（pending-sources.ts）；悬单任务批次 POST page/collaboration/pending-batch，幂等键 B02-pending-<段>-<来源哈希>。',
+      note: '四段前置数据与消息中心同源；悬单任务批次按段与来源记录登记，同一段与来源只登记一次。',
     };
   });
 

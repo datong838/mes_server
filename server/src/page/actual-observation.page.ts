@@ -75,13 +75,13 @@ export function createActualObservationHandlers(pool: Pool): Map<string, Handler
     const riskLevel = str(b.riskLevel);
     const handoverNote = str(b.handoverNote) ?? '';
     const requestId = str(b.requestId);
-    if (!shift || !SHIFTS.includes(shift as ShiftCode)) throw pageFail('INVALID_INPUT', `shift 非法：${String(shift)}`);
-    if (!area) throw pageFail('INVALID_INPUT', 'area 不能为空');
-    if (!observer) throw pageFail('INVALID_INPUT', 'observer 不能为空');
-    if (!observedAt) throw pageFail('INVALID_INPUT', 'observedAt 不能为空');
-    if (!content) throw pageFail('INVALID_INPUT', 'content 不能为空');
-    if (!riskLevel || !RISKS.includes(riskLevel as RiskLevel)) throw pageFail('INVALID_INPUT', `riskLevel 非法：${String(riskLevel)}`);
-    if (!requestId) throw pageFail('INVALID_INPUT', 'requestId 不能为空（幂等键）');
+    if (!shift || !SHIFTS.includes(shift as ShiftCode)) throw pageFail('INVALID_INPUT', '班次不在可选范围内');
+    if (!area) throw pageFail('INVALID_INPUT', '请填写区域');
+    if (!observer) throw pageFail('INVALID_INPUT', '请填写观察人');
+    if (!observedAt) throw pageFail('INVALID_INPUT', '请填写观察时间');
+    if (!content) throw pageFail('INVALID_INPUT', '请填写观察内容');
+    if (!riskLevel || !RISKS.includes(riskLevel as RiskLevel)) throw pageFail('INVALID_INPUT', '风险等级不在可选范围内');
+    if (!requestId) throw pageFail('INVALID_INPUT', '本次提交缺少提交编号，请刷新页面后重试');
 
     const s = storeOf(pool);
     const idem = await s.get<{ response: ObservationItem }>(KIND_IDEM_CREATE, requestId);

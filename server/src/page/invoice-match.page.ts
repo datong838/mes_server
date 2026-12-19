@@ -92,7 +92,7 @@ export function createInvoiceMatchHandlers(pool: Pool): Map<string, HandlerFn> {
         && typeof (p as Record<string, unknown>).settlementId === 'string'
         && typeof (p as Record<string, unknown>).invoiceId === 'string')
       : [];
-    if (pairs.length === 0) throw pageFail('INVALID_PAIRS', 'pairs 不能为空');
+    if (pairs.length === 0) throw pageFail('INVALID_PAIRS', '请填写匹配项');
 
     const s = storeOf(pool);
     const results: MatchResult[] = [];

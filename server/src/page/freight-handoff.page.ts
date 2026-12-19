@@ -59,9 +59,9 @@ export function createFreightHandoffHandlers(pool: Pool): Map<string, HandlerFn>
     const carrierName = str(b.carrierName);
     const currency = str(b.currency);
     const amountRaw = b.freightAmount;
-    if (!shipmentNo) throw pageFail('INVALID_SHIPMENT_NO', 'shipmentNo 不能为空');
-    if (!carrierName) throw pageFail('INVALID_CARRIER_NAME', 'carrierName 不能为空');
-    if (!currency) throw pageFail('INVALID_CURRENCY', 'currency 不能为空');
+    if (!shipmentNo) throw pageFail('INVALID_SHIPMENT_NO', '请填写发运单号');
+    if (!carrierName) throw pageFail('INVALID_CARRIER_NAME', '请填写承运商');
+    if (!currency) throw pageFail('INVALID_CURRENCY', '请选择币种');
     if (typeof amountRaw !== 'number' || !Number.isFinite(amountRaw) || amountRaw <= 0) {
       throw pageFail('INVALID_AMOUNT', 'freightAmount 必须是正数');
     }

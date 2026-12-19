@@ -61,7 +61,7 @@ export function createWarehouseReceivingHandlers(pool: Pool): Map<string, Handle
     const { body } = asPageInput(input);
     const b = (body ?? {}) as { lineId?: unknown };
     const lineId = str(b.lineId);
-    if (lineId === undefined) throw pageFail('E_LINE_ID_REQUIRED', 'lineId 不能为空');
+    if (lineId === undefined) throw pageFail('E_LINE_ID_REQUIRED', '请选择明细行');
 
     const store = storeOf(pool);
     const cur = await store.get<ReceivingLineDoc>(KIND_RECEIVING_LINE, lineId);

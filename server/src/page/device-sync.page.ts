@@ -63,10 +63,10 @@ export function createDeviceSyncHandlers(pool: Pool): Map<string, HandlerFn> {
     const deviceName = str(b.deviceName);
     const payload = str(b.payload);
     const idemKey = str(b.idempotencyKey) ?? str(headers?.['idempotency-key']);
-    if (!deviceId) throw pageFail('INVALID_ARGUMENT', 'deviceId 不能为空');
-    if (!deviceName) throw pageFail('INVALID_ARGUMENT', 'deviceName 不能为空');
-    if (!payload) throw pageFail('INVALID_ARGUMENT', 'payload 不能为空');
-    if (!idemKey) throw pageFail('INVALID_ARGUMENT', 'idempotencyKey 不能为空（幂等键）');
+    if (!deviceId) throw pageFail('INVALID_ARGUMENT', '请选择设备');
+    if (!deviceName) throw pageFail('INVALID_ARGUMENT', '请填写设备名称');
+    if (!payload) throw pageFail('INVALID_ARGUMENT', '提交内容不能为空');
+    if (!idemKey) throw pageFail('INVALID_ARGUMENT', '本次提交缺少提交编号，请刷新页面后重试');
 
     const s = storeOf(pool);
     const idem = await s.get<{ response: SyncTask }>(KIND_IDEM_SYNC, idemKey);

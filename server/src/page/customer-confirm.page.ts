@@ -107,8 +107,8 @@ export function createCustomerConfirmHandlers(pool: Pool): Map<string, HandlerFn
 
     const docId = asString(body?.docId);
     const requestId = asString(body?.requestId);
-    if (docId === undefined) throw fail('E_INVALID_DOC_ID', 'docId 不能为空');
-    if (requestId === undefined) throw fail('E_INVALID_REQUEST_ID', 'requestId 不能为空（幂等键）');
+    if (docId === undefined) throw fail('E_INVALID_DOC_ID', '请先选择要确认的文件');
+    if (requestId === undefined) throw fail('E_INVALID_REQUEST_ID', '本次提交缺少提交编号，请刷新页面后重试');
 
     const tenantId = currentTenantId();
     const store = storeOf(pool);
@@ -121,7 +121,7 @@ export function createCustomerConfirmHandlers(pool: Pool): Map<string, HandlerFn
     }
 
     const cur = await store.get<Doc>(KIND_DOC, docId);
-    if (cur === undefined) throw fail('E_DOC_NOT_FOUND', `客户工程资料不存在：${docId}`, 404);
+    if (cur === undefined) throw fail('E_DOC_NOT_FOUND', '所选客户工程资料不存在', 404);
     if (cur.doc.status === 'CONFIRMED') {
       const same = { docId, status: 'CONFIRMED', confirmedAt: cur.doc.confirmedAt ?? null, replayed: true };
       await store.put(KIND_IDEM, requestId, { response: same });

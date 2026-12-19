@@ -508,7 +508,7 @@ export function createQuoteSupplierHandlers(pool: Pool): Map<string, HandlerFn> 
     const b = bodyOf(input);
     const requestId = need(str(b.requestId), 'requestId');
     const supplierIds = Array.isArray(b.supplierIds) ? b.supplierIds.filter((x): x is string => typeof x === 'string') : [];
-    if (supplierIds.length === 0) throw pageFail('EMPTY_SUPPLIERS', 'supplierIds 不能为空', 400);
+    if (supplierIds.length === 0) throw pageFail('EMPTY_SUPPLIERS', '请选择供应商', 400);
     const store = storeOf();
     const existing = await store.get<Record<string, unknown>>(KIND_SUPPLIER_REVIEW, requestId);
     if (existing) return { ...existing.doc, replayed: true };

@@ -47,7 +47,7 @@ const KIND_AUDIT = 'auditEvent';
 
 function assertWritableKind(raw: string | undefined): string {
   const v = (raw ?? '').trim();
-  if (!v || !KIND_RE.test(v)) throw pageFail('INVALID_KIND', `kind 非法：${raw}`, 400);
+  if (!v || !KIND_RE.test(v)) throw pageFail('INVALID_KIND', '数据类型不在可选范围内', 400);
   if (READONLY_PREFIXES.some((p) => v.startsWith(p))) {
     throw pageFail('READONLY_KIND', `${v} 是历史快照，只读；请写业务 kind`, 403);
   }

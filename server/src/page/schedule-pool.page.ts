@@ -187,7 +187,7 @@ export function createSchedulePoolHandlers(pool: Pool): Map<string, HandlerFn> {
     const { body } = asPageInput(input);
     const b = (body ?? {}) as Record<string, unknown>;
     const ids = Array.isArray(b.orderIds) ? b.orderIds.filter((x): x is string => typeof x === 'string') : [];
-    if (!ids.length) throw pageFail('INVALID_ARGUMENT', 'orderIds 不能为空');
+    if (!ids.length) throw pageFail('INVALID_ARGUMENT', '请选择订单');
     // orderIds 形如 "2026110829#1"（单号#行号）；只传单号（不带#）表示该单全部行
     const lineKeys = new Set(ids.filter((x) => x.includes('#')).map((x) => x.trim()));
     const wfOnly = new Set(ids.filter((x) => !x.includes('#')).map((x) => x.trim()));

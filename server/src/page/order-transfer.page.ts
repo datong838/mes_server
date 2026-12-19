@@ -52,7 +52,8 @@ function bodyOf(input: unknown): Record<string, unknown> {
 
 function needStr(v: unknown, name: string): string {
   const s = typeof v === 'string' ? v.trim() : '';
-  if (!s) throw pageFail('INVALID_ARGUMENT', `${name} 不能为空`, 400);
+const FIELD_LABELS: Record<string, string> = {orderNo: '订单号', toSpec: '目标规格', id: '要操作的记录', fromSpec: '原规格'};
+  if (!s) throw pageFail('INVALID_ARGUMENT', `请填写${FIELD_LABELS[name] ?? '必填项'}`, 400);
   return s;
 }
 

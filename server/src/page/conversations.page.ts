@@ -73,7 +73,7 @@ export function createConversationsHandlers(pool: Pool): Map<string, HandlerFn> 
   routes.set('GET conversations/{}/messages', async (input) => {
     const boxed = asPageInput(input) as { path?: string; params?: Record<string, string> };
     const conversationId = boxed.params?.id ?? conversationIdFrom(boxed.path);
-    if (!conversationId) throw pageFail('INVALID_CONVERSATION_ID', '会话 ID 不能为空');
+    if (!conversationId) throw pageFail('INVALID_CONVERSATION_ID', '请选择会话');
     const res = await readList<MessageDoc>({
       pool, kind: KIND_CONVERSATION_MESSAGE,
       filters: [['conversationId', conversationId]],
@@ -88,7 +88,7 @@ export function createConversationsHandlers(pool: Pool): Map<string, HandlerFn> 
       path?: string; params?: Record<string, string>; body?: unknown; headers?: Record<string, string | undefined>;
     };
     const conversationId = boxed.params?.id ?? conversationIdFrom(boxed.path);
-    if (!conversationId) throw pageFail('INVALID_CONVERSATION_ID', '会话 ID 不能为空');
+    if (!conversationId) throw pageFail('INVALID_CONVERSATION_ID', '请选择会话');
 
     const b = (boxed.body ?? {}) as Record<string, unknown>;
     const content = str(b.content)?.trim();
@@ -97,7 +97,7 @@ export function createConversationsHandlers(pool: Pool): Map<string, HandlerFn> 
     if (content.length > MAX_CONTENT_LENGTH) {
       throw pageFail('CONTENT_TOO_LONG', `消息内容不能超过 ${MAX_CONTENT_LENGTH} 字符`);
     }
-    if (!authorId) throw pageFail('INVALID_ARGUMENT', 'authorId 不能为空');
+    if (!authorId) throw pageFail('INVALID_ARGUMENT', '请选择作者');
     const authorName = str(b.authorName) ?? authorId;
 
     const idemKey = str(boxed.headers?.['idempotency-key']);

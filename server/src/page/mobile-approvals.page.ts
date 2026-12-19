@@ -60,10 +60,10 @@ export function createMobileApprovalsHandlers(pool: Pool): Map<string, HandlerFn
     const payload = (b.payload ?? {}) as Record<string, unknown>;
     const id = str(payload.id);
     const action = str(payload.action);
-    if (!idemKey) throw pageFail('INVALID_INPUT', 'idempotencyKey 不能为空（幂等键）');
-    if (!id) throw pageFail('INVALID_INPUT', 'payload.id 不能为空');
+    if (!idemKey) throw pageFail('INVALID_INPUT', '本次提交缺少提交编号，请刷新页面后重试');
+    if (!id) throw pageFail('INVALID_INPUT', '缺少要审批的记录');
     if (action !== 'approve' && action !== 'reject') {
-      throw pageFail('INVALID_INPUT', `payload.action 非法：${String(action)}`);
+      throw pageFail('INVALID_INPUT', '审批动作不在可选范围内');
     }
 
     const s = storeOf(pool);
@@ -73,7 +73,7 @@ export function createMobileApprovalsHandlers(pool: Pool): Map<string, HandlerFn
     if (idem !== undefined) return { ...idem.doc.response, replayed: true };
 
     const cur = await s.get<ApprovalDoc>(KIND_APPROVAL, id);
-    if (cur === undefined) throw pageFail('NOT_FOUND', `审批单不存在：${id}`, 404);
+    if (cur === undefined) throw pageFail('NOT_FOUND', '所选审批单不存在', 404);
     if (cur.doc.status !== 'pending') {
       throw pageFail('CONFLICT', `审批单已处理（${cur.doc.status}），不能重复动作`, 409);
     }

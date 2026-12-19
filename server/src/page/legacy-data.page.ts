@@ -44,7 +44,7 @@ const KIND_RE = /^[A-Za-z0-9_.]{1,80}$/;
 
 function normalizeKind(raw: string | undefined): string {
   const v = (raw ?? '').trim();
-  if (!v || !KIND_RE.test(v)) throw pageFail('INVALID_KIND', `kind 非法：${raw}`, 400);
+  if (!v || !KIND_RE.test(v)) throw pageFail('INVALID_KIND', '数据类型不在可选范围内', 400);
   if (v.startsWith(PREFIX) || v.startsWith(SCHEMA_PREFIX) || v.startsWith('legacy.')) return v;
   // 短名优先当老表（legacy.full.<名>），但不硬套：写入通道产生的业务 kind（如 orderDraft）
   // 也叫短名，硬补前缀就查不到自己刚写的数据。

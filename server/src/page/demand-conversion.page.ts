@@ -62,9 +62,9 @@ export function createDemandConversionHandlers(pool: Pool): Map<string, HandlerF
     const { body, headers } = asPageInput(input);
     const b = (body ?? {}) as Record<string, unknown>;
     const ids = Array.isArray(b.demandIds) ? b.demandIds.filter((x): x is string => typeof x === 'string') : [];
-    if (ids.length === 0) throw pageFail('INVALID_ARGUMENT', 'demandIds 不能为空');
+    if (ids.length === 0) throw pageFail('INVALID_ARGUMENT', '请先选择要转单的需求');
     const idemKey = str(b.idempotencyKey) ?? str(headers?.['idempotency-key']);
-    if (!idemKey) throw pageFail('INVALID_ARGUMENT', 'idempotencyKey 不能为空（幂等键）');
+    if (!idemKey) throw pageFail('INVALID_ARGUMENT', '本次提交缺少提交编号，请刷新页面后重试');
 
     const s = storeOf(pool);
     const idem = await s.get<{ response: { orderId: string; convertedCount: number; idempotencyKey: string } }>(
@@ -75,7 +75,7 @@ export function createDemandConversionHandlers(pool: Pool): Map<string, HandlerF
     const converted: string[] = [];
     for (const id of ids) {
       const cur = await s.get<DemandDoc>(KIND_DEMAND_CONVERSION, id);
-      if (cur === undefined) throw pageFail('NOT_FOUND', `预测需求不存在：${id}`, 404);
+      if (cur === undefined) throw pageFail('NOT_FOUND', '所选预测需求不存在', 404);
       if (cur.doc.status === 'CONVERTED') { converted.push(id); continue; }
       if (cur.doc.status === 'REJECTED') {
         throw pageFail('CONFLICT', `预测需求已驳回，不能转换：${id}`, 409);

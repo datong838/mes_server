@@ -65,11 +65,11 @@ export function createAdminTaskRoutesHandlers(pool: Pool): Map<string, HandlerFn
     const terminalId = str(b.terminalId);
     const profileId = str(b.profileId);
     const status = str(b.status) ?? 'enabled';
-    if (!name) throw pageFail('INVALID_INPUT', 'name 不能为空');
-    if (!accountId) throw pageFail('INVALID_INPUT', 'accountId 不能为空');
-    if (!terminalId) throw pageFail('INVALID_INPUT', 'terminalId 不能为空');
-    if (!profileId) throw pageFail('INVALID_INPUT', 'profileId 不能为空');
-    if (!STATUSES.includes(status as RouteStatus)) throw pageFail('INVALID_INPUT', `status 取值非法：${status}`);
+    if (!name) throw pageFail('INVALID_INPUT', '请填写名称');
+    if (!accountId) throw pageFail('INVALID_INPUT', '请选择账号');
+    if (!terminalId) throw pageFail('INVALID_INPUT', '请选择终端');
+    if (!profileId) throw pageFail('INVALID_INPUT', '请选择方案');
+    if (!STATUSES.includes(status as RouteStatus)) throw pageFail('INVALID_INPUT', '状态取值不在可选范围内');
 
     const s = storeOf(pool);
     const id = `TR-${randomUUID()}`;
@@ -84,16 +84,16 @@ export function createAdminTaskRoutesHandlers(pool: Pool): Map<string, HandlerFn
   routes.set('PUT admin/task-routes/{}', async (input) => {
     const boxed = asPageInput(input) as { params?: Record<string, string>; body?: unknown };
     const id = boxed.params?.id ?? '';
-    if (!id) throw pageFail('INVALID_INPUT', '任务路由 ID 不能为空');
+    if (!id) throw pageFail('INVALID_INPUT', '请选择任务路由');
     const b = (boxed.body ?? {}) as Record<string, unknown>;
     const status = str(b.status);
     if (!status || !STATUSES.includes(status as RouteStatus)) {
-      throw pageFail('INVALID_INPUT', `status 取值非法：${String(status)}`);
+      throw pageFail('INVALID_INPUT', '状态取值不在可选范围内');
     }
 
     const s = storeOf(pool);
     const cur = await s.get<TaskRouteDoc>(KIND_TASK_ROUTE, id);
-    if (cur === undefined) throw pageFail('NOT_FOUND', `任务路由不存在：${id}`, 404);
+    if (cur === undefined) throw pageFail('NOT_FOUND', '所选任务路由不存在', 404);
     const next: TaskRouteDoc = { ...cur.doc, status: status as RouteStatus, updatedAt: new Date().toISOString() };
     // 这里用 put（整行覆盖）而不是 patch：该 doc 没有业务版本字段，
     // patch 会因"无可 CAS 版本"显式失败（JsonStore 的既定规则），不是偷懒。

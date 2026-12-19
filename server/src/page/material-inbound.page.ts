@@ -131,7 +131,7 @@ export function createMaterialInboundHandlers(pool: Pool): Map<string, HandlerFn
     const supplierCode = need(str(b.supplierCode), 'supplierCode');
     const receiptMode = str(b.receiptMode) ?? '01';
     if (!RECEIPT_MODES.includes(receiptMode as (typeof RECEIPT_MODES)[number])) {
-      throw pageFail('INVALID_RECEIPT_MODE', `入库方式非法：${receiptMode}（01 材料采购 / 02 材料回收）`, 400);
+      throw pageFail('INVALID_RECEIPT_MODE', '入库方式不在可选范围内（可选：材料采购、材料回收）', 400);
     }
     const rawLines = Array.isArray(b.lines) ? (b.lines as Record<string, unknown>[]) : [];
     if (rawLines.length === 0) throw pageFail('EMPTY_LINES', '入库单至少一行', 400);

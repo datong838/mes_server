@@ -77,19 +77,19 @@ export function createControlledOutputsHandlers(pool: Pool): Map<string, Handler
     const format = str(b.format);
     const requestedBy = str(b.requestedBy);
     const idemKey = str(b.idempotencyKey);
-    if (!templateId) throw pageFail('INVALID_INPUT', 'templateId 不能为空');
+    if (!templateId) throw pageFail('INVALID_INPUT', '请选择模板');
     if (!format || !FORMATS.includes(format as OutFormat)) {
-      throw pageFail('INVALID_INPUT', `format 非法：${String(format)}`);
+      throw pageFail('INVALID_INPUT', '输出格式不在可选范围内');
     }
-    if (!requestedBy) throw pageFail('INVALID_INPUT', 'requestedBy 不能为空');
-    if (!idemKey) throw pageFail('INVALID_INPUT', 'idempotencyKey 不能为空（幂等键）');
+    if (!requestedBy) throw pageFail('INVALID_INPUT', '请填写申请人');
+    if (!idemKey) throw pageFail('INVALID_INPUT', '本次提交缺少提交编号，请刷新页面后重试');
 
     const s = storeOf(pool);
     const idem = await s.get<{ response: OutputDoc }>(KIND_IDEM_OUTPUT, idemKey);
     if (idem !== undefined) return { ...idem.doc.response, replayed: true };
 
     const tpl = await s.get<TemplateDoc>(KIND_REPORT_TEMPLATE, templateId);
-    if (tpl === undefined) throw pageFail('NOT_FOUND', `报表模板不存在：${templateId}`, 404);
+    if (tpl === undefined) throw pageFail('NOT_FOUND', '所选模板不存在', 404);
 
     const doc: OutputDoc = {
       id: `OUT-${idemKey}`, templateId, templateName: tpl.doc.name,

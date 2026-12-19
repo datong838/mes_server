@@ -62,17 +62,17 @@ export function createComplaintMeasuresHandlers(pool: Pool): Map<string, Handler
     const issue = str(b.issue);
     const measure = str(b.measure);
     const owner = str(b.owner);
-    if (!complaintId) throw pageFail('INVALID_PARAM', 'complaintId 不能为空');
-    if (!customerName) throw pageFail('INVALID_PARAM', 'customerName 不能为空');
-    if (!issue) throw pageFail('INVALID_PARAM', 'issue 不能为空');
-    if (!measure) throw pageFail('INVALID_PARAM', 'measure 不能为空');
-    if (!owner) throw pageFail('INVALID_PARAM', 'owner 不能为空');
+    if (!complaintId) throw pageFail('INVALID_PARAM', '请选择客诉单');
+    if (!customerName) throw pageFail('INVALID_PARAM', '请填写客户名称');
+    if (!issue) throw pageFail('INVALID_PARAM', '请填写问题');
+    if (!measure) throw pageFail('INVALID_PARAM', '请填写措施');
+    if (!owner) throw pageFail('INVALID_PARAM', '请填写责任岗');
     const status = str(b.status) ?? 'OPEN';
     if (!STATUSES.includes(status as (typeof STATUSES)[number])) {
-      throw pageFail('INVALID_PARAM', `status 非法：${status}`);
+      throw pageFail('INVALID_PARAM', '状态取值不在可选范围内');
     }
     const requestId = str(b.requestId);
-    if (!requestId) throw pageFail('INVALID_PARAM', 'requestId 不能为空（幂等键）');
+    if (!requestId) throw pageFail('INVALID_PARAM', '本次提交缺少提交编号，请刷新页面后重试');
 
     const s = storeOf(pool);
     const idem = await s.get<{ response: MeasureDoc }>(KIND_IDEM_CREATE, requestId);

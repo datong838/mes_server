@@ -188,7 +188,7 @@ const SPECS: LedgerSpec[] = [
     statusValues: ['draft', 'submitted'],
     transitions: { draft: ['submitted'] },
     note:
-      '能源用量草稿台账：clientRequestId 做幂等键（同键重复提交返回已有草稿，不重复建）。',
+      '能源用量草稿台账：按提交编号防重复（同一编号重复提交返回已有草稿，不重复建）。',
   },
   {
     kind: KIND_NC_DISPOSITION,

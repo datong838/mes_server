@@ -134,7 +134,7 @@ export function createMaterialOutboundHandlers(pool: Pool): Map<string, HandlerF
     const outboundKind = str(b.outboundKind) ?? '01';
     if (!OUTBOUND_KINDS[outboundKind]) {
       throw pageFail('INVALID_OUTBOUND_KIND',
-        `出库类型非法：${outboundKind}。合法值：${Object.entries(OUTBOUND_KINDS).map(([k, v]) => `${k}=${v}`).join(' ')}`, 400);
+        '出库类型不在可选范围内（可选：生产领用、盘亏、报废、转卖、部门领用、部门调拨）', 400);
     }
     const rawLines = Array.isArray(b.lines) ? (b.lines as Record<string, unknown>[]) : [];
     if (rawLines.length === 0) throw pageFail('EMPTY_LINES', '出库单至少一行', 400);

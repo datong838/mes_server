@@ -156,7 +156,7 @@ export function createStocktakeHandlers(pool: Pool): Map<string, HandlerFn> {
     const stocktakeNo = need(paramsOf(input)['0'], 'stocktakeNo');
     const b = bodyOf(input);
     const counts = Array.isArray(b.counts) ? (b.counts as Record<string, unknown>[]) : [];
-    if (!counts.length) throw pageFail('EMPTY_COUNTS', 'counts 不能为空', 400);
+    if (!counts.length) throw pageFail('EMPTY_COUNTS', '请填写盘点数量', 400);
     const store = storeOf();
     const cur = await store.get<StocktakeDoc>(KIND_STOCKTAKE, stocktakeNo);
     if (!cur) throw pageFail('NOT_FOUND', `盘点单 ${stocktakeNo} 不存在`, 404);

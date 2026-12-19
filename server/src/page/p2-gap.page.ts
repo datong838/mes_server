@@ -715,7 +715,7 @@ export function createP2GapHandlers(pool: Pool): Map<string, HandlerFn> {
     if (!Number.isFinite(quotaHours) || quotaHours <= 0 || quotaHours > 24 * 31) {
       throw pageFail('E_INVALID_QUOTA', 'quotaHours 必须在 0..744（小时/月）', 400);
     }
-    if (!requestId) throw pageFail('E_INVALID_REQUEST_ID', '缺少 requestId（幂等键）', 400);
+    if (!requestId) throw pageFail('E_INVALID_REQUEST_ID', '本次提交缺少提交编号，请刷新页面后重试', 400);
     const tenantId = currentTenantId();
     // 员工必须真实存在
     const emp = await pool.query<{ c: string }>(

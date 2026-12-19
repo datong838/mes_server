@@ -103,7 +103,7 @@ const RULES: Record<string, RuleFn> = {
       subjectNo: String(x.khddbh),
       subjectLabel: '客户单号',
       metric: `${cn(n(x.cnt))} 行使用该单号`,
-      anomaly: '客户单号为空或为占位符，无法与客户对账',
+      anomaly: '客户单号尚未填写，无法与客户对账',
       severity: n(x.cnt),
       action: '核该批订单的真实客户单号来源，补齐后可用于对账与交期承诺',
       checks: ['客户单号', '工单号', '交期'],
