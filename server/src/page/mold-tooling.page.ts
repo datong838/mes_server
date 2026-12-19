@@ -634,7 +634,7 @@ export function createMoldToolingHandlers(pool: Pool): Map<string, HandlerFn> {
       maintenances: repairs.map((r) => ({ id: r.key, ...(r.doc as Record<string, unknown>) })),
       molds: items.slice(start, start + pageSize),
       total: items.length, page, pageSize,
-      note: 'overdueMaintenance 恒 0：现有数据没有保养计划表（mold 模块只记返修），要算逾期需先建保养周期',
+      note: '现有数据没有保养计划，逾期保养显示为 0 是因为还没有保养周期（不是已保养），要算逾期需先建保养周期。',
     };
   });
 
