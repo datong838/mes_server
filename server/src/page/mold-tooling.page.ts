@@ -828,7 +828,7 @@ export function createMoldToolingHandlers(pool: Pool): Map<string, HandlerFn> {
     const start = (page - 1) * pageSize;
     return {
       items: items.slice(start, start + pageSize), total: items.length, page, pageSize,
-      note: 'designLife 来自 moldLifePolicy；未配则 UNLIMITED（不假装有设计寿命）',
+      note: '设计寿命未登记的模具，剩余寿命显示「—」，不估算上限（状态记为未设寿命上限）。',
     };
   });
 
