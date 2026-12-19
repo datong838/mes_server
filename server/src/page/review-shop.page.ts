@@ -1086,7 +1086,7 @@ export function createReviewShopHandlers(pool: Pool): Map<string, HandlerFn> {
         recordCount: Number(x.cnt), observedAt: x.last,
       })),
       total: Number(totalR.rows[0]?.c ?? 0), page, pageSize,
-      source: 'legacy.full.produceFinishDetails',
+      source: '按完工明细汇总',
     };
   });
 
