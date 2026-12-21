@@ -36,8 +36,8 @@ const RENDERER = join(ROOT, 'client/renderer/src');
 const PAGE_DIR = join(ROOT, 'cloud/server/src/page');
 const CONTRACTS_INDEX = join(ROOT, 'cloud/contracts/schemas/INDEX.json');
 const MANIFEST = join(ROOT, 'cloud/server/src/http/handler-manifest.json');
-const OUT_MD = join(ROOT, 'tasknet/M4-端点对照表.md');
-const OUT_JSON = join(ROOT, 'tasknet/M4-端点对照表.json');
+const OUT_MD = join(ROOT, 'tasknet/散文件归档-20261221/M3M4方案族/M4-端点对照表.md');
+const OUT_JSON = join(ROOT, 'tasknet/散文件归档-20261221/M3M4方案族/M4-端点对照表.json');
 
 const HTTP_METHODS = new Set(['get', 'post', 'put', 'patch', 'delete', 'head', 'options']);
 

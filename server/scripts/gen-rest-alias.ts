@@ -21,7 +21,7 @@ import { fileURLToPath } from 'node:url';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, '..', '..', '..'); // mrpmes/
-const ENDPOINTS = join(ROOT, 'tasknet/M4-端点对照表.json');
+const ENDPOINTS = join(ROOT, 'tasknet/散文件归档-20261221/M3M4方案族/M4-端点对照表.json');
 const CONTRACTS = join(ROOT, 'cloud/contracts/schemas/INDEX.json');
 const OUT = join(HERE, '..', 'src', 'http', 'rest-alias.json');
 

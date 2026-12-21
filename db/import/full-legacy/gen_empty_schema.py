@@ -31,7 +31,7 @@ import csv, json, os, collections
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '../../../..'))
 META = os.path.join(ROOT, 'docs/dbmodule/旭德MES解析/MES数据库解析/数据导出')
 OUT = os.path.join(os.path.dirname(__file__), '_jsonl')
-LEDGER = os.path.join(ROOT, 'tasknet/收尾探查-承接台账.csv')
+LEDGER = os.path.join(ROOT, 'tasknet/散文件归档-20261221/收尾探查族/收尾探查-承接台账.csv')
 
 cols = collections.defaultdict(list)
 with open(os.path.join(META, 'columns.csv'), encoding='utf-8-sig') as f:
