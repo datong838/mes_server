@@ -34,6 +34,7 @@ import { readLegacyPage } from './legacy-query.js';
 import { currentTenantId } from '../http/request-context.js';
 import { createJsonStore } from '../db/json-store.js';
 import { KIND_ORDER } from './legacy-write.page.js';
+import { queryConfirmedDemandLines } from './demand-shared.js';
 
 export interface OrderProdRouteDef {
   path: string;
@@ -52,6 +53,8 @@ export const ORDER_PRODUCTION_PAGES: OrderProdRouteDef[] = [
   { path: 'page/salesFeeSettlement/settle', method: 'POST', kind: 'command' },
   { path: 'demand/authorizeDraft', method: 'POST', kind: 'command' },
   { path: 'production/demands', method: 'GET', kind: 'query' },
+  { path: 'production/demand-lines', method: 'GET', kind: 'query' },
+  { path: 'production/demand-pool', method: 'GET', kind: 'query' },
   { path: 'production/allocations', method: 'POST', kind: 'command' },
   { path: 'production-remainder', method: 'GET', kind: 'query' },
   { path: 'production/task/page', method: 'GET', kind: 'query' },
@@ -523,6 +526,216 @@ export function createOrderProductionHandlers(pool: Pool): Map<string, HandlerFn
    *      把排模号当产品名是错位。
    *   ③ 派工记录在新实体（KIND_PROD_ALLOCATION），当前 0 条 —— 780 组全部未派工。
    */
+  // X21 · 正向需求行池（需求列表换源）：与排期池同口径
+  // khddml.zt='05' join khddnr，dhsl>0 且 dhsl>sjfhsl；状态按 在制未完>已产未发>已派工>已排期>未进车间 判定
+  routes.set('GET production/demand-pool', async (input) => {
+    const { query } = asPageInput(input);
+    const tenantId = currentTenantId();
+    const page = Math.max(1, num(query?.page, 1));
+    const pageSize = Math.min(200, Math.max(1, num(query?.pageSize, 20)));
+    const view = ['all', 'wip', 'produced', 'dispatched', 'planned', 'pending', 'overdue'].includes(String(query?.view ?? ''))
+      ? String(query?.view) : 'all';
+    const kw = (str(query?.keyword) ?? '').trim().toLowerCase();
+    const khdm = (str(query?.customer) ?? '').trim();
+    const oneId = (str(query?.id) ?? '').trim();
+
+    // B113 · 口径 SQL 抽共享模块 demand-shared（与 demand-lines 同一份，防口径漂移）
+    const r = await queryConfirmedDemandLines(pool);
+
+    // 在制未完 / 已产未发 键：(产品|计划支数)
+    const openR = await pool.query<{ k: string }>(
+      `select distinct btrim(doc->>'cpdm') || '|' || coalesce(nullif(doc->>'ypcsl','')::numeric,0)::text k
+         from records_data where tenant_id = $1::uuid and kind = 'legacy.full.khddPmDetails'
+          and coalesce(nullif(doc->>'ypcsl','')::numeric,0) > 0
+          and coalesce(nullif(doc->>'ywgsl','')::numeric,0) < coalesce(nullif(doc->>'ypcsl','')::numeric,0)`,
+      [tenantId],
+    ).catch(() => ({ rows: [] as Array<{ k: string }> }));
+    const doneR = await pool.query<{ k: string }>(
+      `select distinct btrim(doc->>'cpdm') || '|' || coalesce(nullif(doc->>'ypcsl','')::numeric,0)::text k
+         from records_data where tenant_id = $1::uuid and kind = 'legacy.full.khddPmDetails'
+          and coalesce(nullif(doc->>'ypcsl','')::numeric,0) > 0
+          and coalesce(nullif(doc->>'ywgsl','')::numeric,0) >= coalesce(nullif(doc->>'ypcsl','')::numeric,0)`,
+      [tenantId],
+    ).catch(() => ({ rows: [] as Array<{ k: string }> }));
+    const openKeys = new Set(openR.rows.map((x) => x.k));
+    const doneKeys = new Set(doneR.rows.map((x) => x.k));
+
+    // 排期：schedulePlanDay/Release assignments[].orderId
+    // 性能：原用 jsonb_array_elements 把每行 assignments（单 doc 可达 1MB / 1431 元素）展开成上千 SQL 行，
+    // 再 distinct，实测 ~2s。改用 jsonb_path_query_array 在服务端一次提取 orderId 数组（同样数据 ~8ms），
+    // 语义不变（orderId→date 配对），只是不再产生中间展开行。
+    const planR = await pool.query<{ d: string; ids: string[] }>(
+      `select left(doc->>'date',10) d, jsonb_path_query_array(doc->'assignments', '$.orderId') ids
+         from records_data
+        where tenant_id = $1::uuid and kind in ('schedulePlanDay','schedulePlanRelease')
+          and jsonb_typeof(doc->'assignments') = 'array'`,
+      [tenantId],
+    ).catch(() => ({ rows: [] as Array<{ d: string; ids: string[] }> }));
+    const planMap = new Map<string, string[]>();
+    for (const x of planR.rows) {
+      const d = x.d ?? '';
+      for (const k of x.ids ?? []) {
+        if (!k) continue;
+        const arr = planMap.get(k) ?? [];
+        if (d && !arr.includes(d)) arr.push(d);
+        planMap.set(k, arr);
+      }
+    }
+
+    // 派工：dispatch_item.order_no（订单级）→ dispatch_no
+    const dspR = await pool.query<{ o: string; no: string }>(
+      `select distinct i.order_no o, o2.dispatch_no no
+         from dispatch_item i join dispatch_order o2 on o2.id = i.dispatch_order_id
+        where i.tenant_id = $1::uuid and coalesce(i.order_no,'') <> ''`,
+      [tenantId],
+    ).catch(() => ({ rows: [] as Array<{ o: string; no: string }> }));
+    const dspMap = new Map<string, string[]>();
+    for (const x of dspR.rows) {
+      const arr = dspMap.get(x.o) ?? [];
+      if (x.no && !arr.includes(x.no)) arr.push(x.no);
+      dspMap.set(x.o, arr);
+    }
+
+    interface PoolRow {
+      id: string; orderNo: string; lineNo: string; moldNo: string; productCode: string; productName: string;
+      customerOrderNo: string; customerCode: string; customerName: string; customerShort: string;
+      orderedQtyKg: number; shippedQtyKg: number; remainQtyKg: number; remainPieces: number;
+      dueDate: string; overdueDays: number; status: string; statusLabel: string;
+      planDates: string[]; dispatchNos: string[];
+    }
+    const STATUS_LABEL: Record<string, string> = {
+      WIP: '在制未完', PRODUCED: '已产未发', DISPATCHED: '已派工', PLANNED: '已排期', PENDING: '未进车间',
+    };
+    const baseDateR = await pool.query<{ d: string | null }>(
+      `select max(starts_at::date)::text d from labor_entry where tenant_id = $1::uuid`, [tenantId],
+    ).catch(() => ({ rows: [{ d: null }] }));
+    const baseDate = baseDateR.rows[0]?.d || new Date().toISOString().slice(0, 10);
+
+    const all: PoolRow[] = r.map((x) => {
+      const dh = Number(x.dh ?? 0), sj = Number(x.sj ?? 0), hs = Number(x.hs ?? 0);
+      const key = `${x.cp}|${hs}`;
+      const planKey = `khdd:${x.wf}#${x.cx}`;
+      const planDates = (planMap.get(planKey) ?? []).sort();
+      const dispatchNos = dspMap.get(x.wf) ?? [];
+      let status = 'PENDING';
+      if (openKeys.has(key)) status = 'WIP';
+      else if (doneKeys.has(key)) status = 'PRODUCED';
+      else if (dispatchNos.length > 0) status = 'DISPATCHED';
+      else if (planDates.length > 0) status = 'PLANNED';
+      const remain = dh - sj;
+      return {
+        id: planKey, orderNo: x.wf, lineNo: x.cx, moldNo: x.pmno || '',
+        productCode: x.cp, productName: x.wlmc || '',
+        customerOrderNo: x.khddbh || '', customerCode: x.khdm || '',
+        customerName: x.khqc || x.khjc || x.khdm || '', customerShort: x.khjc || x.khdm || '',
+        orderedQtyKg: round2(dh), shippedQtyKg: round2(sj), remainQtyKg: round2(remain),
+        remainPieces: hs > 0 && dh > 0 ? Math.round(remain * (hs / dh)) : 0,
+        dueDate: x.due || '',
+        overdueDays: x.due && x.due < baseDate
+          ? Math.floor((new Date(`${baseDate}T00:00:00Z`).getTime() - new Date(`${x.due}T00:00:00Z`).getTime()) / 86400000) : 0,
+        status, statusLabel: STATUS_LABEL[status], planDates, dispatchNos,
+      };
+    });
+
+    // 汇总按全量（不受筛选/分页）
+    const byStatus = { wip: 0, produced: 0, dispatched: 0, planned: 0, pending: 0 };
+    let remainQty = 0, remainPieces = 0, overdueRows = 0;
+    const custSet = new Set<string>(), orderSet = new Set<string>();
+    for (const x of all) {
+      if (x.status === 'WIP') byStatus.wip++;
+      else if (x.status === 'PRODUCED') byStatus.produced++;
+      else if (x.status === 'DISPATCHED') byStatus.dispatched++;
+      else if (x.status === 'PLANNED') byStatus.planned++;
+      else byStatus.pending++;
+      remainQty += x.remainQtyKg; remainPieces += x.remainPieces;
+      if (x.overdueDays > 0) overdueRows++;
+      if (x.customerCode) custSet.add(x.customerCode);
+      orderSet.add(x.orderNo);
+    }
+    const summary = {
+      rows: all.length, orders: orderSet.size, customers: custSet.size,
+      remainQty: round2(remainQty), remainPieces, byStatus, overdueRows,
+      window: { from: '', base: baseDate },
+    };
+
+    // 默认选中：第一条「已派工」或「已排期」∈ 行键；都没有退回第一条
+    const def = all.find((x) => x.status === 'DISPATCHED' || x.status === 'PLANNED') || all[0] || null;
+
+    const filtered = all.filter((x) => {
+      if (oneId && x.id !== oneId) return false;
+      if (khdm && x.customerCode !== khdm) return false;
+      if (view === 'overdue') { if (x.overdueDays <= 0) return false; }
+      else if (view === 'wip' && x.status !== 'WIP') return false;
+      else if (view === 'produced' && x.status !== 'PRODUCED') return false;
+      else if (view === 'dispatched' && x.status !== 'DISPATCHED') return false;
+      else if (view === 'planned' && x.status !== 'PLANNED') return false;
+      else if (view === 'pending' && x.status !== 'PENDING') return false;
+      if (kw && !`${x.orderNo} ${x.customerOrderNo} ${x.productCode} ${x.productName} ${x.customerName}`.toLowerCase().includes(kw)) return false;
+      return true;
+    });
+    const start = (page - 1) * pageSize;
+    return {
+      items: filtered.slice(start, start + pageSize),
+      total: filtered.length,
+      page, pageSize,
+      summary,
+      defaultSelectedId: def?.id ?? '',
+      customers: [...custSet].map((c) => ({ code: c, name: all.find((x) => x.customerCode === c)?.customerName || c })).sort((a, b) => a.name.localeCompare(b.name)),
+      note: '只列已确认客户订单里还有未发余量的行；状态按排期、派工、车间在制实况判定，与排期台同一口径。',
+    };
+  });
+
+
+  // X07 · 正向需求行（与排期池同口径）：khddml.zt='05' 且 dhsl>0 且 dhsl>sjfhsl，按确认订单正向取
+  routes.set('GET production/demand-lines', async (input) => {
+    const { query } = asPageInput(input);
+    const page = Math.max(1, num(query?.page, 1));
+    const pageSize = Math.min(500, Math.max(10, num(query?.pageSize, 50)));
+    const kw = (str(query?.keyword) ?? '').trim().toLowerCase();
+    const khdm = (str(query?.khdm) ?? '').trim();
+    const lineKey = (str(query?.id) ?? '').trim();
+    // B113 · 口径 SQL 抽共享模块 demand-shared（与 demand-pool 同一份，防口径漂移）。
+    // 注意：共享行含 pmno/hs 超集字段，本接口返回结构保持原样（不吐 pmno/hs）。
+    const r = await queryConfirmedDemandLines(pool);
+    interface Line {
+      id: string; wfddbh: string; cx: string; productCode: string; productName: string;
+      customerCode: string; customerName: string; customerOrderNo: string;
+      orderedQty: number; shippedQty: number; remainQty: number; dueDate: string; overdue: boolean; confirmState: string;
+    }
+    const today = new Date().toISOString().slice(0, 10);
+    const all: Line[] = r.map((x) => ({
+      id: `khdd:${x.wf}#${x.cx}`,
+      wfddbh: x.wf, cx: x.cx,
+      productCode: x.cp, productName: x.wlmc || '',
+      customerCode: x.khdm || '', customerName: x.khqc || x.khjc || x.khdm || '',
+      customerOrderNo: x.khddbh || '',
+      orderedQty: round2(Number(x.dh ?? 0)), shippedQty: round2(Number(x.sj ?? 0)), remainQty: round2(Number(x.remain ?? 0)),
+      dueDate: x.due || '', overdue: !!x.due && x.due < today,
+      confirmState: 'zt=05 已确认',
+    }));
+    const filtered = all.filter((x) =>
+      (!khdm || x.customerCode === khdm) &&
+      (!lineKey || x.id === lineKey) &&
+      (!kw || `${x.wfddbh} ${x.customerOrderNo} ${x.productCode} ${x.productName} ${x.customerName}`.toLowerCase().includes(kw)));
+    const start = (page - 1) * pageSize;
+    const sumQty = (f: (x: Line) => number) => round2(filtered.reduce((a, x) => a + f(x), 0));
+    return {
+      items: filtered.slice(start, start + pageSize),
+      total: filtered.length,
+      page, pageSize,
+      summary: {
+        lines: filtered.length,
+        orders: new Set(filtered.map((x) => x.wfddbh)).size,
+        customers: new Set(filtered.map((x) => x.customerCode)).size,
+        orderedQty: sumQty((x) => x.orderedQty),
+        shippedQty: sumQty((x) => x.shippedQty),
+        remainQty: sumQty((x) => x.remainQty),
+        overdueLines: filtered.filter((x) => x.overdue).length,
+      },
+      note: '正向需求行：按客户订单确认（已确认订单）取订货大于0、尚未发完的行；一行=一个订单行。',
+    };
+  });
+
   routes.set('GET production/demands', async (input) => {
     const { query } = asPageInput(input);
     const page = Math.max(1, num(query?.page, 1));
