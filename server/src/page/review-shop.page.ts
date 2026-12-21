@@ -1623,7 +1623,7 @@ export function createReviewShopHandlers(pool: Pool): Map<string, HandlerFn> {
         different: new Set(versions.map((v) => String(v.expression))).size > 1,
       })),
       total: byKey.size,
-      note: 'ruleDraft 表当前为空时返回空集；对比对象是同 ruleKey 的多个版本',
+      note: '当前没有规则草稿记录；调整对照是同一规则的不同版本之间的比较',
       page: 1, pageSize: 200,
     };
   });

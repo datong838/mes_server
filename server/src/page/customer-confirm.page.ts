@@ -97,7 +97,8 @@ export function createCustomerConfirmHandlers(pool: Pool): Map<string, HandlerFn
         limit $${args.length + 1} offset $${args.length + 2}`,
       [...args, pageSize, (page - 1) * pageSize],
     );
-    return { items: rows.rows.map((r) => r.doc), total: Number(totalRow.rows[0]?.c ?? 0) };
+    const total = Number(totalRow.rows[0]?.c ?? 0);
+    return { items: rows.rows.map((r) => r.doc), total, reason: total === 0 ? '客户确认记录按需求行只读展示；本域不产生确认数据（已确认订单在订单域，客户工程资料确认在 wlmz 链路）' : '' };
   });
 
   routes.set('POST page/customerConfirm/confirm', async (input: unknown) => {

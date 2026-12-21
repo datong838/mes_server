@@ -88,8 +88,8 @@ export function createEnergyQualificationHandlers(pool: Pool): Map<string, Handl
       allocationAvailable: summary.runs > 0,
       qualificationReason: summary.acceptances > 0 || summary.commissionings > 0
         ? '现有数据已有验收/投用记录，可按实际单据办理。'
-        : `现有数据没有设备验收与投用记录：equipment_acceptance ${summary.acceptances} 张、验收测试 ${summary.acceptanceTests} 条、`
-          + `equipment_commissioning ${summary.commissionings} 张、维修完工 ${summary.maintenanceCompletions} 条、维修事件 ${summary.maintenanceEvents} 条、`
+        : `现有数据没有设备验收与投用记录：设备验收 ${summary.acceptances} 张、验收测试 ${summary.acceptanceTests} 条、`
+          + `投用 ${summary.commissionings} 张、维修完工 ${summary.maintenanceCompletions} 条、维修事件 ${summary.maintenanceEvents} 条、`
           + `停机 ${summary.downtimes} 条。可核对的是设备台账 ${summary.equipments} 台（在用 ${summary.equipmentsActive} 台）。`
           + '本页的八种情形只作口径对照，不产生验收、恢复或停机记录。',
       allocationReason: summary.runs > 0

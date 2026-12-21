@@ -786,9 +786,9 @@ export function createPageAggregateHandlers(pool: Pool): Map<string, HandlerFn> 
       delivery: { deliveries: Number(dlv.rows[0]?.deliveries ?? 0), lines: Number(dlv.rows[0]?.lines ?? 0), weightKg: Number(dlv.rows[0]?.kg ?? 0) },
       settlement: { count: Number(settle.rows[0]?.n ?? 0) },
       notes: [
-        '生产工单按工单号与销售订单同号关联（实测 8,198 条可对上）；对不上的订单表示未下推生产。',
-        '发货明细回指到对应的订单行；来源单据上没有订单号的发货（9,699 行）不计入。',
-        '结算：本系统里的结算记录目前是 0 笔，现有结算数据还没有承接过来，此处如实返回 0。',
+        '生产工单按工单号与销售订单同号关联（按同号关联的工单 8,198 张）；对不上的订单表示未下推生产。',
+        '发货明细回指到对应的订单行；未带订单号的发货单 9,699 张不计入本单。',
+        '结算：本系统暂无结算记录，显示 0（现有结算数据尚未承接）。',
       ],
     };
   });

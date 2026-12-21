@@ -10,8 +10,8 @@
  *   page/collaboration                       GET
  *   page/collaboration/tasks                 GET/POST
  *   page/configurationGovernance             GET/POST
- *   page/customerConfirm/list                GET
- *   page/customerConfirm/{}/confirm          POST
+ *   page/qualityDocs/list                GET
+ *   page/qualityDocs/{}/confirm          POST
  *   shop-observations                        GET/POST
  *   shop-observations/{}                     PATCH
  *   tooling/handovers                        GET/POST
@@ -79,8 +79,8 @@ export const FINAL_CLOSING_PAGES: ClosingRouteDef[] = [
   { path: 'page/collaboration/tasks/{}', method: 'PATCH', kind: 'command' },
   { path: 'page/configurationGovernance', method: 'GET', kind: 'query' },
   { path: 'page/configurationGovernance', method: 'POST', kind: 'command' },
-  { path: 'page/customerConfirm/list', method: 'GET', kind: 'query' },
-  { path: 'page/customerConfirm/{}/confirm', method: 'POST', kind: 'command' },
+  { path: 'page/qualityDocs/list', method: 'GET', kind: 'query' },
+  { path: 'page/qualityDocs/{}/confirm', method: 'POST', kind: 'command' },
   { path: 'shop-observations', method: 'GET', kind: 'query' },
   { path: 'shop-observations', method: 'POST', kind: 'command' },
   { path: 'shop-observations/{}', method: 'PATCH', kind: 'command' },
@@ -997,9 +997,9 @@ export function createFinalClosingHandlers(pool: Pool): Map<string, HandlerFn> {
   });
 
   // ══════════════════════════════════════════════════════════════
-  // 7) 客户工程资料确认 —— docFileDetails 22 行（无客户字段）
+  // 7) 体系文件（文件与审阅域）—— docFileDetails 22 行（无客户字段），原名 customerConfirm 已改名 qualityDocs
   // ══════════════════════════════════════════════════════════════
-  routes.set('GET page/customerConfirm/list', async (input) => {
+  routes.set('GET page/qualityDocs/list', async (input) => {
     const { query } = asPageInput(input);
     const page = Math.max(1, num(query?.page, 1));
     const pageSize = Math.min(200, num(query?.pageSize, 20));
@@ -1056,11 +1056,11 @@ export function createFinalClosingHandlers(pool: Pool): Map<string, HandlerFn> {
       items: items.slice(start, start + pageSize),
       total: items.length, page, pageSize,
       docTypes: [...new Set(items.map((x) => x.docType).filter(Boolean))],
-      note: 'docFileDetails 无客户字段（实测），customerCode/customerName 一律留空并标 customerMissing；docType 由标题前缀推导',
+      note: '体系文件（文件与审阅域）：原有文件无客户字段（customerMissing），docType 由标题前缀推导',
     };
   });
 
-  routes.set('POST page/customerConfirm/{}/confirm', async (input) => {
+  routes.set('POST page/qualityDocs/{}/confirm', async (input) => {
     const docId = need(paramsOf(input)['0'], 'docId');
     const b = bodyOf(input);
     const hit = await pool.query<{ caption: string; flow: string; version: string; state: string }>(
