@@ -1,0 +1,6 @@
+90e7185
+commit 90e7185896dfa6e9721dcce1173598c7c51e8a60
+Author: datong838 <datong838@users.noreply.github.com>
+Date:   Fri Dec 18 16:01:39 2026 +0800
+
+    角色映射: MES系统支持改挂ROLE-26系统运维管理; 角色工作台补ROLE-26系统规模指标
